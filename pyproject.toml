@@ -1,0 +1,41 @@
+[project]
+name = "amn-asistente"
+version = "0.1.0"
+description = "Asistente de compra para tienda.amn.com.ar — Proyecto integrador de Modelos de Lenguaje (UTN FRM, Grupo 10)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+    "langchain>=1.0",
+    "langchain-ollama>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+# No es un paquete instalable: se corre desde la raíz del repo con `python -m ...`.
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "ollama: necesita un servidor Ollama corriendo con el modelo configurado",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# El prompt es texto para el modelo: no se corta en líneas.
+"agente/prompts.py" = ["E501"]

@@ -1,0 +1,11 @@
+# Esquema de atributos: Almacenamiento (agregado al esquema de CLAUDE.md porque es un lugar del armado)
+categoria: almacenamiento
+nombre: Almacenamiento
+sinonimos: [almacenamiento, disco, discos, disco solido, discos solidos, disco rigido, discos rigidos, ssd, hdd]
+atributos:
+  tipo:
+    tipo: texto
+    valores: [NVMe, SSD SATA, HDD]
+  capacidad_gb:
+    tipo: entero
+    unidad: GB

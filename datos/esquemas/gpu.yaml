@@ -1,0 +1,15 @@
+# Esquema de atributos: Placa de video
+categoria: gpu
+nombre: Placa de video
+sinonimos: [placa de video, placas de video, tarjeta grafica, tarjetas graficas, tarjeta de video, gpu, vga]
+atributos:
+  vram_gb:
+    tipo: entero
+    unidad: GB
+  consumo_w:
+    tipo: entero
+    unidad: W
+    descripcion: Consumo total de la placa (TBP), no la fuente recomendada.
+  largo_mm:
+    tipo: entero
+    unidad: mm

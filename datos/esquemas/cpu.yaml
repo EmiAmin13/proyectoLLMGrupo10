@@ -1,0 +1,17 @@
+# Esquema de atributos: Procesador
+categoria: cpu
+nombre: Procesador
+# Nombres con los que puede venir la categoría desde la fuente (se comparan sin tildes ni mayúsculas)
+sinonimos: [procesador, procesadores, micro, micros, microprocesador, microprocesadores, cpu]
+atributos:
+  socket:
+    tipo: texto
+    valores: [AM4, AM5, LGA1200, LGA1700, LGA1851]
+    descripcion: Zócalo donde se monta el procesador.
+  nucleos:
+    tipo: entero
+    unidad: núcleos
+  tdp_w:
+    tipo: entero
+    unidad: W
+    descripcion: Potencia térmica de diseño. Se usa para estimar el consumo.

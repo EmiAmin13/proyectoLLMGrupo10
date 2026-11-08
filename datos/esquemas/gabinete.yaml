@@ -1,0 +1,16 @@
+# Esquema de atributos: Gabinete
+categoria: gabinete
+nombre: Gabinete
+sinonimos: [gabinete, gabinetes, case, chasis]
+atributos:
+  formatos_admitidos:
+    tipo: lista
+    valores: [E-ATX, ATX, Micro-ATX, Mini-ITX]
+    descripcion: >
+      Formatos de placa que entran. Un gabinete que admite un formato admite también los más
+      chicos (E-ATX > ATX > Micro-ATX > Mini-ITX), así que se guarda la lista completa.
+  largo_max_gpu_mm:
+    tipo: entero
+    unidad: mm
+    opcional: true
+    descripcion: Largo máximo de placa de video. Agregado al esquema de CLAUDE.md para la regla de largo.

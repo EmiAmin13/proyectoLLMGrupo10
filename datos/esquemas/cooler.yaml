@@ -1,0 +1,12 @@
+# Esquema de atributos: Cooler de CPU (agregado al esquema de CLAUDE.md porque es un lugar del armado)
+categoria: cooler
+nombre: Cooler
+sinonimos: [cooler, coolers, cooler cpu, refrigeracion, refrigeracion liquida, disipador, disipadores, water cooling]
+atributos:
+  sockets:
+    tipo: lista
+    valores: [AM4, AM5, LGA1200, LGA1700, LGA1851]
+  altura_mm:
+    tipo: entero
+    unidad: mm
+    opcional: true

@@ -1,0 +1,14 @@
+# Esquema de atributos: Motherboard (placa madre)
+categoria: motherboard
+nombre: Motherboard
+sinonimos: [motherboard, motherboards, mother, mothers, placa madre, placas madre, placa base, mainboard]
+atributos:
+  socket:
+    tipo: texto
+    valores: [AM4, AM5, LGA1200, LGA1700, LGA1851]
+  tipo_ram:
+    tipo: texto
+    valores: [DDR4, DDR5]
+  formato:
+    tipo: texto
+    valores: [E-ATX, ATX, Micro-ATX, Mini-ITX]

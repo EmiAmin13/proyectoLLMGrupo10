@@ -1,0 +1,15 @@
+# Esquema de atributos: Memoria RAM
+categoria: ram
+nombre: Memoria RAM
+sinonimos: [memoria, memorias, memoria ram, memorias ram, ram]
+atributos:
+  tipo:
+    tipo: texto
+    valores: [DDR4, DDR5]
+  capacidad_gb:
+    tipo: entero
+    unidad: GB
+    descripcion: Capacidad total (en un kit 2x8GB es 16).
+  frecuencia_mhz:
+    tipo: entero
+    unidad: MHz

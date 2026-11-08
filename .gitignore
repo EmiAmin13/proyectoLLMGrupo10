@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secretos (token de la API de la tienda, claves de búsqueda web)
+.env
+
+# Datos generados o reales: no se suben al repo
+datos/*.sqlite
+datos/*.sqlite-*
+datos/caches/*
+!datos/caches/.gitkeep
+datos/catalogo_real/
+
+# Fine-tuning
+finetuning/salidas/
+*.gguf
+
+# Resultados de las evaluaciones (se regeneran)
+evaluacion/resultados/
