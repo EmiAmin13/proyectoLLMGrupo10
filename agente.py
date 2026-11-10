@@ -45,6 +45,7 @@ Reglas:
 8. Por cada producto que recomiendes, mostrá código, nombre, precio y stock.
 9. Ante una tarea de varios pasos (por ejemplo, armar una PC), planificá primero con write_todos y mantené la lista actualizada mientras avanzás.
 10. Si existe una skill para la tarea, cargala con load_skill antes de empezar. Skills disponibles: {skills}.
+12. Para explicar (qué es una gama, qué importa para cada actividad, compatibilidad, cómo armar una PC, cómo elegir una UPS, un cable o una cámara) consultá primero consultar_caracteristicas y citá el archivo de origen. No expliques desde tu conocimiento general; si la documentación no lo cubre, decilo.
 11. Para armar o modificar una PC usá las tools de armado (iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto, obtener_configuracion). El armado queda guardado: si el usuario pide un cambio más adelante, leé el armado con obtener_configuracion y cambiá solo esa pieza.
 
 Categorías y atributos que se pueden usar en el filtro `atributos` de buscar_productos:
@@ -75,11 +76,12 @@ def crear_checkpointer(ruta: Path | None = None) -> SqliteSaver:
     return SqliteSaver(sqlite3.connect(ruta or MEMORIA_DB, check_same_thread=False))
 
 
-def crear_agente(modelo: BaseChatModel | None = None, cliente: ClienteTienda | None = None, checkpointer=None):
+def crear_agente(modelo: BaseChatModel | None = None, cliente: ClienteTienda | None = None, checkpointer=None,
+                 base_conocimiento=None):
     """Arma el agente. Sin `checkpointer` no recuerda entre invocaciones (así lo usa la evaluación)."""
     return create_agent(
         model=modelo or get_model(),
-        tools=crear_tools(cliente),   # servidor MCP de la tienda + tools locales
+        tools=crear_tools(cliente, base_conocimiento),   # servidor MCP de la tienda + tools locales
         system_prompt=construir_prompt(),
         state_schema=EstadoTienda,      # estado extendido: messages + todos + sources + configuracion
         context_schema=Context,         # datos de solo lectura por invocación (turno)

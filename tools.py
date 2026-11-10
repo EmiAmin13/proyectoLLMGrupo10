@@ -10,6 +10,7 @@ tienda (mcp_tienda/servidor.py) y el agente los usa a través de mcp_tienda/clie
 
 import json
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -110,6 +111,57 @@ def read_todos(runtime: ToolRuntime[Context]) -> str:
     return "\n".join(f"[{t['status']}] {t['task']}" for t in todos)
 
 
+# --- RAG: documentación propia ---------------------------------------------------
+
+@cache
+def _base_conocimiento():
+    """Abre la base vectorial la primera vez que se usa (no al importar, para poder testear sin ella)."""
+    from rag.store import DB_DIR, get_store
+
+    if not DB_DIR.exists():
+        raise RuntimeError("Falta la base vectorial del RAG. Ejecutá: python -m rag.ingest")
+    return get_store()
+
+
+def crear_tool_rag(base_conocimiento=None) -> BaseTool:
+    """`consultar_caracteristicas` es el search_knowledge_base de la cátedra sobre nuestra documentación."""
+
+    @tool
+    def consultar_caracteristicas(query: str, runtime: ToolRuntime[Context]) -> Command:
+        """Busca en la documentación propia de la tienda: qué es cada gama (baja, media, alta), qué
+        características importan para cada actividad (oficina, juegos, diseño, edición), la tabla de
+        CPU y GPU por gama, la guía de compatibilidad, el tutorial para armar una PC y las guías de
+        compra (UPS, cables, cámaras).
+
+        Devuelve fragmentos numerados con su archivo de origen. Usala para explicar y para ubicar un
+        pedido en una gama; citá el archivo de cada dato que uses.
+        """
+        try:
+            chunks = (base_conocimiento or _base_conocimiento()).similarity_search(query, k=4)
+        except Exception as e:   # noqa: BLE001  (base sin crear, servidor de embeddings apagado...)
+            return _respond(runtime, f"No se pudo consultar la documentación: {e}")
+        texto = "\n\n".join(
+            f"[{i}] Fuente: {c.metadata['source']}\n{c.page_content}"
+            for i, c in enumerate(chunks, 1)
+        ) or "Sin resultados."
+        turno = runtime.context.turn
+        fuentes = [
+            {
+                "turn": turno,
+                "title": f"Documentación: {c.metadata['source']}",
+                "url": f"rag/docs/{c.metadata['source']}",   # ruta local, no un link
+            }
+            for c in chunks
+        ]
+        reporte = [
+            {"archivo": c.metadata["source"], "fragmento": c.page_content[:150].replace("\n", " ")}
+            for c in chunks
+        ]
+        return _respond(runtime, texto, artifact=reporte, sources=fuentes)
+
+    return consultar_caracteristicas
+
+
 # --- Armado de PC: la configuración vive en el estado -----------------------------
 
 def _json(datos) -> str:
@@ -203,12 +255,13 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
 TOOLS_LOCALES: list[BaseTool] = [write_todos, read_todos, load_skill]
 
 
-def crear_tools(cliente: ClienteTienda | None = None) -> list[BaseTool]:
+def crear_tools(cliente: ClienteTienda | None = None, base_conocimiento=None) -> list[BaseTool]:
     """Tools del agente: las del servidor MCP de la tienda más las locales.
 
     Del servidor MCP llegan buscar_productos, obtener_producto y verificar_compatibilidad.
-    Las de armado guardan la configuración en el estado.
+    Las de armado guardan la configuración en el estado. `base_conocimiento` permite pasar otra
+    base vectorial (lo usan los tests).
     No hay ninguna tool para confirmar el pedido: eso lo hace el usuario en la interfaz.
     """
     cliente = cliente or get_cliente()
-    return [*cliente.tools(), *crear_tools_armado(cliente), *TOOLS_LOCALES]
+    return [*cliente.tools(), *crear_tools_armado(cliente), crear_tool_rag(base_conocimiento), *TOOLS_LOCALES]

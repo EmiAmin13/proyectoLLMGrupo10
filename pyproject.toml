@@ -36,6 +36,8 @@ testpaths = ["tests"]
 pythonpath = ["."]
 markers = [
     "ollama: necesita un servidor Ollama corriendo con el modelo configurado",
+    "embeddings: necesita el modelo de embeddings local",
+    "tavily: necesita TAVILY_API_KEY y conexión",
 ]
 
 [tool.ruff]
