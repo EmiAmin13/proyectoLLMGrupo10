@@ -17,7 +17,7 @@ Hay que construir el agente de `CLAUDE.md` sin tener todavía la API ni la BD de
 | 1 | 3. Servidor MCP y puente | Hecho |
 | 1 | 4. Armado de PC en el estado | Hecho. Falta medir con el modelo local (`evaluacion/armado.py`) |
 | 2 | 5. RAG (`consultar_caracteristicas`) | Hecho el código. **Faltan los documentos de `rag/docs/`: los escribe el grupo** |
-| 2 | 6. Búsqueda web | Pendiente |
+| 2 | 6. Búsqueda web (`buscar_especificaciones_web`) | Hecho con dominios permitidos, fuentes y caché. Falta la extracción estructurada de requisitos |
 | 2 | Búsqueda semántica del catálogo, cámaras, respaldo LLM | Pendiente |
 | 3 | 7. `app.py` en Streamlit | Pendiente |
 | 4–5 | Fine-tuning, evaluación e informe | Pendiente |
