@@ -19,8 +19,14 @@ Acá no se calcula nada «a ojo»: los productos, la compatibilidad y el total s
 servidor MCP de la tienda. El modelo solo aporta el lugar y el código del producto.
 """
 
+import json
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA
 from mcp_tienda.cliente import ClienteTienda
+from mcp_tienda.config import DIR_DATOS
 from mcp_tienda.modelos import SLOTS, SLOTS_OBLIGATORIOS
 
 TOPE_ITERACIONES = 8
@@ -214,6 +220,74 @@ def ajustar_presupuesto(config: dict, cliente: ClienteTienda, tope: int = TOPE_I
         informe["nota"] = (f"No se reemplazaron {', '.join(sorted(sin_gama))}: no están en la tabla de gamas "
                            "y no se puede asegurar que el reemplazo sea de la misma gama.")
     return _avanzar(config, actual, [c["lugar"] for c in cambios]), informe
+
+
+# --- Confirmar el pedido (solo desde la interfaz, nunca desde una tool) --------------
+
+class PedidosLocales:
+    """Destino del pedido en el escenario B: se guarda en una base local.
+
+    Cuando la tienda defina qué es «Confirmar» (carrito o aviso al vendedor), se escribe otra clase
+    con el mismo método `enviar` y se cambia acá.
+    """
+
+    def __init__(self, ruta: Path | None = None):
+        self.ruta = Path(ruta or DIR_DATOS / "pedidos.sqlite")
+
+    def _conectar(self) -> sqlite3.Connection:
+        self.ruta.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self.ruta)
+        conn.execute("CREATE TABLE IF NOT EXISTS pedidos (id INTEGER PRIMARY KEY AUTOINCREMENT, fecha TEXT, "
+                     "referencia TEXT, total REAL, codigos TEXT, configuracion TEXT)")
+        return conn
+
+    def enviar(self, config: dict, referencia: str = "") -> str:
+        with self._conectar() as conn:
+            cursor = conn.execute(
+                "INSERT INTO pedidos (fecha, referencia, total, codigos, configuracion) VALUES (?, ?, ?, ?, ?)",
+                (datetime.now().isoformat(timespec="seconds"), referencia, config["total"],
+                 json.dumps(codigos(config)), json.dumps(config, ensure_ascii=False)))
+            return f"P-{cursor.lastrowid:05d}"
+
+    def listar(self) -> list[dict]:
+        with self._conectar() as conn:
+            filas = conn.execute("SELECT id, fecha, referencia, total, codigos FROM pedidos ORDER BY id").fetchall()
+        return [{"id": f"P-{f[0]:05d}", "fecha": f[1], "referencia": f[2], "total": f[3], "codigos": json.loads(f[4])}
+                for f in filas]
+
+
+def motivos_para_no_confirmar(config: dict) -> list[str]:
+    """Por qué todavía no se puede confirmar (lista vacía = se puede)."""
+    motivos = []
+    componentes = config.get("componentes", {})
+    faltan = [s for s in SLOTS_OBLIGATORIOS if s not in componentes]
+    if faltan:
+        motivos.append(f"Faltan piezas: {', '.join(faltan)}")
+    for regla in (config.get("reporte") or {}).get("resultados", []):
+        if regla["estado"] == "no_cumple":
+            motivos.append(f"Incompatible: {regla['detalle']}")
+    sin_stock = [f"{p['codigo']} ({lugar})" for lugar, p in componentes.items() if p["stock"] <= 0]
+    if sin_stock:
+        motivos.append(f"Sin stock: {', '.join(sin_stock)}")
+    return motivos
+
+
+def confirmar_pedido(config: dict, cliente: ClienteTienda, destino: PedidosLocales, referencia: str = "") -> dict:
+    """Confirma el pedido que el usuario está viendo. La llama solo el botón de la interfaz.
+
+    Antes de enviar vuelve a pedirle a la tienda precio, stock y compatibilidad. Si algo cambió
+    respecto de lo que el usuario tenía en pantalla (por ejemplo, el total), NO confirma: devuelve
+    la configuración actualizada para que la vea y decida de nuevo.
+
+    Devuelve {"confirmado", "pedido", "configuracion", "motivos"}.
+    """
+    fresca = _avanzar(config, verificar(config, cliente), [])
+    motivos = motivos_para_no_confirmar(fresca)
+    if fresca["total"] != config.get("total"):
+        motivos.append(f"El total cambió de {config.get('total')} a {fresca['total']}: revisalo y confirmá de nuevo")
+    if motivos:
+        return {"confirmado": False, "pedido": None, "configuracion": fresca, "motivos": motivos}
+    return {"confirmado": True, "pedido": destino.enviar(fresca, referencia), "configuracion": fresca, "motivos": []}
 
 
 # --- Lo que lee el modelo -----------------------------------------------------------
