@@ -1,0 +1,187 @@
+"""Servidor MCP «tienda-amn»: catálogo de la tienda y reglas deterministas de compatibilidad.
+
+Expone tres tools y nada más:
+- buscar_productos y obtener_producto: consultan el catálogo local (datos/catalogo.sqlite), que se
+  llena desde el catálogo de prueba o desde la API de la tienda.
+- verificar_compatibilidad: aplica las reglas de armado/reglas.py y calcula el total.
+
+No guarda estado: la configuración de PC vive en el estado del agente. Tampoco confirma pedidos.
+
+Cada tool devuelve dos cosas (ver CallToolResult):
+- un texto corto en JSON, que es lo que lee el modelo;
+- `structuredContent` con los datos completos, que llega a la interfaz como `artifact`.
+
+Se ejecuta solo (lo levanta mcp_tienda/cliente.py):  python -m mcp_tienda.servidor
+"""
+
+import json
+from typing import Literal
+
+from mcp.server.fastmcp import FastMCP
+from mcp.types import CallToolResult, TextContent
+from pydantic import ValidationError
+
+from mcp_tienda.armado.candidatos import filtros_compatibles
+from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
+from mcp_tienda.catalogo import Catalogo, FiltroInvalido
+from mcp_tienda.ingesta.extraccion import limpiar_texto
+from mcp_tienda.modelos import SLOTS, Configuracion, Producto
+
+Categoria = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuente", "gabinete",
+                    "cooler", "ups", "cables", "otros"]
+
+mcp = FastMCP("tienda-amn", log_level="WARNING")
+
+
+def _resultado(para_el_modelo: dict, para_la_interfaz: dict | None = None) -> CallToolResult:
+    texto = json.dumps(para_el_modelo, ensure_ascii=False)
+    return CallToolResult(content=[TextContent(type="text", text=texto)],
+                          structuredContent=para_la_interfaz if para_la_interfaz is not None else para_el_modelo)
+
+
+def _error(mensaje: str) -> CallToolResult:
+    """Los errores vuelven como dato, no como excepción: así el modelo puede corregir la llamada."""
+    return _resultado({"error": mensaje})
+
+
+def producto_completo(producto: Producto) -> dict:
+    """El producto con todo lo que necesita una tarjeta de la interfaz."""
+    datos = producto.model_dump()
+    datos["descripcion"] = limpiar_texto(producto.descripcion)   # sin HTML
+    return datos
+
+
+def _cargar_componentes(catalogo: Catalogo, codigos: dict[str, str | None]) -> dict[str, Producto] | str:
+    """Trae del catálogo los productos de un armado. Devuelve un mensaje de error si algo no cierra."""
+    componentes = {}
+    for slot, codigo in codigos.items():
+        if not codigo:
+            continue
+        if slot not in SLOTS:
+            return f"'{slot}' no es un lugar del armado. Lugares: {', '.join(SLOTS)}"
+        producto = catalogo.obtener(codigo)
+        if producto is None:
+            return f"No existe un producto con código {codigo}"
+        if producto.categoria != slot:
+            return f"El producto {codigo} es de categoría '{producto.categoria}' y no puede ir en el lugar '{slot}'"
+        componentes[slot] = producto
+    return componentes
+
+
+@mcp.tool()
+def buscar_productos(
+    texto: str | None = None,
+    categoria: Categoria | None = None,
+    precio_max: float | None = None,
+    precio_min: float | None = None,
+    marca: str | None = None,
+    atributos: dict[str, str | float | list[str]] | None = None,
+    compatible_con: dict[str, str] | None = None,
+    solo_con_stock: bool = True,
+    limite: int = 5,
+) -> CallToolResult:
+    """Busca productos en el catálogo de la tienda. Combiná texto con filtros.
+
+    Args:
+        texto: palabras clave del producto, por ejemplo "hdmi" o "rtx 4060".
+        categoria: categoría del producto.
+        precio_max: precio máximo en pesos.
+        precio_min: precio mínimo en pesos.
+        marca: marca exacta, por ejemplo "Kingston".
+        atributos: filtros por atributo, p. ej. {"socket": "AM4"} o {"potencia_w__min": 650}.
+        compatible_con: piezas ya elegidas, como {"cpu": "CPU002", "gabinete": "GAB004"}. Con esto y
+            `categoria`, devuelve solo productos compatibles con esas piezas.
+        solo_con_stock: si es true, solo devuelve productos con stock.
+        limite: cantidad máxima de resultados (1 a 20).
+    """
+    catalogo = Catalogo()
+    filtros = dict(atributos or {})
+    notas: list[str] = []
+    if compatible_con:
+        if not categoria:
+            return _error("Para usar compatible_con hay que indicar la categoría que se busca")
+        componentes = _cargar_componentes(catalogo, compatible_con)
+        if isinstance(componentes, str):
+            return _error(componentes)
+        por_compatibilidad, notas = filtros_compatibles(categoria, componentes)
+        filtros.update(por_compatibilidad)
+    comunes = dict(categoria=categoria, precio_min=precio_min, precio_max=precio_max, marca=marca,
+                   solo_con_stock=solo_con_stock)
+    try:
+        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=max(1, min(limite, 20)), **comunes)
+        sin_dato = catalogo.contar_sin_dato(filtros, **comunes)
+    except (FiltroInvalido, ValueError) as e:
+        return _error(str(e))
+
+    extra = {}
+    if sin_dato:
+        extra["sin_dato"] = sin_dato
+        notas.append(f"{sin_dato} productos quedaron afuera porque no informan el dato filtrado: "
+                     "no se sabe si cumplen. Avisale al usuario.")
+    if notas:
+        extra["notas"] = notas
+    return _resultado(
+        {"cantidad": len(productos), "productos": [p.resumen() for p in productos], **extra},
+        {"productos": [producto_completo(p) for p in productos], "filtros_aplicados": filtros, **extra},
+    )
+
+
+@mcp.tool()
+def obtener_producto(codigo: str) -> CallToolResult:
+    """Devuelve un producto del catálogo por su código, con sus atributos, precio, stock y descripción.
+
+    Args:
+        codigo: código del producto, por ejemplo "CAB002".
+    """
+    producto = Catalogo().obtener(codigo)
+    if producto is None:
+        return _error(f"No existe un producto con código {codigo}")
+    completo = producto_completo(producto)
+    resumen = producto.resumen()
+    # La descripción es texto externo: entra como dato, no como instrucción.
+    resumen["descripcion_texto_externo"] = completo["descripcion"][:600]
+    return _resultado(resumen, {"producto": completo})
+
+
+@mcp.tool()
+def verificar_compatibilidad(
+    cpu: str | None = None,
+    motherboard: str | None = None,
+    ram: str | None = None,
+    gpu: str | None = None,
+    almacenamiento: str | None = None,
+    fuente: str | None = None,
+    gabinete: str | None = None,
+    cooler: str | None = None,
+) -> CallToolResult:
+    """Verifica con reglas fijas si un armado de PC es compatible y calcula el total.
+
+    Args:
+        cpu: código del procesador.
+        motherboard: código de la motherboard.
+        ram: código de la memoria RAM.
+        gpu: código de la placa de video (opcional).
+        almacenamiento: código del disco.
+        fuente: código de la fuente.
+        gabinete: código del gabinete.
+        cooler: código del cooler (opcional).
+    """
+    codigos = {"cpu": cpu, "motherboard": motherboard, "ram": ram, "gpu": gpu,
+               "almacenamiento": almacenamiento, "fuente": fuente, "gabinete": gabinete, "cooler": cooler}
+    componentes = _cargar_componentes(Catalogo(), codigos)
+    if isinstance(componentes, str):
+        return _error(componentes)
+    try:
+        config = Configuracion(componentes=componentes)
+    except ValidationError as e:
+        return _error(e.errors()[0]["msg"].removeprefix("Value error, "))
+    reporte = aplicar_reglas(config).como_dict()
+    reporte["total"] = config.total
+    return _resultado(
+        reporte,
+        {**reporte, "componentes": {slot: producto_completo(p) for slot, p in componentes.items()}},
+    )
+
+
+if __name__ == "__main__":
+    mcp.run()   # transporte stdio

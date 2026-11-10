@@ -49,8 +49,11 @@ class FiltroInvalido(ValueError):
     """Filtro con un atributo que no existe en el esquema."""
 
 
-def _consulta_fts(texto: str) -> str | None:
-    """Pasa el texto del usuario a una consulta FTS5: palabras útiles, con prefijo, unidas con OR."""
+def _consulta_fts(texto: str, operador: str = "OR") -> str | None:
+    """Pasa el texto del usuario a una consulta FTS5: palabras útiles, con prefijo.
+
+    `operador` es "AND" (tienen que estar todas las palabras) u "OR" (alcanza con una).
+    """
     terminos = []
     for palabra in re.findall(r"\w+", normalizar_texto(texto)):
         if palabra in PALABRAS_VACIAS:
@@ -60,7 +63,7 @@ def _consulta_fts(texto: str) -> str | None:
         elif len(palabra) > 4 and palabra.endswith("s"):
             palabra = palabra[:-1]
         terminos.append(f'"{palabra}"*')
-    return " OR ".join(dict.fromkeys(terminos)) or None
+    return f" {operador} ".join(dict.fromkeys(terminos)) or None
 
 
 class Catalogo:
@@ -129,7 +132,38 @@ class Catalogo:
         `atributos` filtra por atributos extraídos. Igualdad: {"socket": "AM4"}. Rango numérico:
         sufijos `__min` y `__max`, p. ej. {"potencia_w__min": 650}. En atributos de tipo lista
         (formatos_admitidos, sockets) la igualdad significa «contiene».
+        Sufijo `__en` para aceptar varios valores: {"formato__en": ["ATX", "Micro-ATX"]}.
         """
+        condiciones, parametros = self._condiciones(categoria, precio_min, precio_max, marca, solo_con_stock)
+        for clave, valor in (atributos or {}).items():
+            sql, params = self._condicion_atributo(clave, valor, categoria)
+            condiciones.append(sql)
+            parametros += params
+        donde = (" AND " + " AND ".join(condiciones)) if condiciones else ""
+        limite = max(1, min(int(limite), 50))
+
+        with self._conectar() as conn:
+            if not (texto and _consulta_fts(texto)):
+                sql = f"SELECT p.* FROM productos p WHERE 1=1{donde} ORDER BY p.precio LIMIT ?"
+                filas = conn.execute(sql, [*parametros, limite]).fetchall()
+            else:
+                # Primero los productos que tienen TODAS las palabras; si no alcanzan, se completa
+                # con los que tienen alguna. Así «fuente corsair» no trae antes un gabinete Corsair.
+                sql = (f"SELECT p.* FROM productos p JOIN productos_fts f ON f.codigo = p.codigo "
+                       f"WHERE productos_fts MATCH ?{donde} "
+                       f"ORDER BY bm25(productos_fts, {PESOS_BM25}), p.precio LIMIT ?")
+                filas, vistos = [], set()
+                for operador in ("AND", "OR"):
+                    for fila in conn.execute(sql, [_consulta_fts(texto, operador), *parametros, limite]):
+                        if fila["codigo"] not in vistos and len(filas) < limite:
+                            vistos.add(fila["codigo"])
+                            filas.append(fila)
+                    if len(filas) >= limite:
+                        break
+        return [self._a_producto(f) for f in filas]
+
+    @staticmethod
+    def _condiciones(categoria, precio_min, precio_max, marca, solo_con_stock) -> tuple[list[str], list]:
         condiciones, parametros = [], []
         if categoria:
             condiciones.append("p.categoria = ?")
@@ -145,28 +179,38 @@ class Catalogo:
             parametros.append(marca)
         if solo_con_stock:
             condiciones.append("p.stock > 0")
-        for clave, valor in (atributos or {}).items():
-            sql, params = self._condicion_atributo(clave, valor, categoria)
-            condiciones.append(sql)
-            parametros += params
+        return condiciones, parametros
 
-        consulta_fts = _consulta_fts(texto) if texto else None
-        if consulta_fts:
-            sql = ("SELECT p.* FROM productos p JOIN productos_fts f ON f.codigo = p.codigo "
-                   "WHERE productos_fts MATCH ?")
-            parametros = [consulta_fts, *parametros]
-            orden = f"bm25(productos_fts, {PESOS_BM25}), p.precio"
-        else:
-            sql = "SELECT p.* FROM productos p WHERE 1=1"
-            orden = "p.precio"
-        if condiciones:
-            sql += " AND " + " AND ".join(condiciones)
-        sql += f" ORDER BY {orden} LIMIT ?"
-        parametros.append(max(1, min(int(limite), 50)))
+    def contar_sin_dato(
+        self,
+        atributos: dict | None,
+        categoria: str | None = None,
+        precio_min: float | None = None,
+        precio_max: float | None = None,
+        marca: str | None = None,
+        solo_con_stock: bool = True,
+    ) -> int:
+        """Cuántos productos quedan fuera de un filtro por atributos porque NO informan el dato.
 
+        No es que no cumplan: no se sabe. El agente tiene que poder decírselo al usuario.
+        """
+        nombres = list(dict.fromkeys(clave.partition("__")[0] for clave in (atributos or {})))
+        if not nombres:
+            return 0
+        for clave, valor in atributos.items():
+            self._condicion_atributo(clave, valor, categoria)   # valida nombres y operadores
+        condiciones, parametros = self._condiciones(categoria, precio_min, precio_max, marca, solo_con_stock)
+        nulos = " OR ".join("json_extract(p.atributos, ?) IS NULL" for _ in nombres)
+        condiciones.append(f"({nulos})")
+        parametros += [f"$.{n}" for n in nombres]
+        if categoria is None:
+            # Sin categoría, solo cuentan las categorías que tienen ese atributo en su esquema.
+            con_atributo = [c for c, e in cargar_esquemas().items() if any(n in e.atributos for n in nombres)]
+            condiciones.append(f"p.categoria IN ({','.join('?' * len(con_atributo))})")
+            parametros += con_atributo
+        sql = "SELECT count(*) FROM productos p WHERE " + " AND ".join(condiciones)
         with self._conectar() as conn:
-            filas = conn.execute(sql, parametros).fetchall()
-        return [self._a_producto(f) for f in filas]
+            return conn.execute(sql, parametros).fetchone()[0]
 
     @staticmethod
     def _condicion_atributo(clave: str, valor, categoria: str | None) -> tuple[str, list]:
@@ -176,10 +220,14 @@ class Catalogo:
         definiciones = [e.atributos[nombre] for e in candidatos if nombre in e.atributos]
         if not definiciones:
             raise FiltroInvalido(f"El atributo '{nombre}' no existe para la categoría '{categoria}'")
-        if operador not in ("", "min", "max"):
-            raise FiltroInvalido(f"Operador '{operador}' no válido: usá __min o __max")
+        if operador not in ("", "min", "max", "en"):
+            raise FiltroInvalido(f"Operador '{operador}' no válido: usá __min, __max o __en")
         definicion = definiciones[0]
         ruta = f"$.{nombre}"  # seguro: `nombre` ya se validó contra el esquema
+        if operador == "en":
+            valores = [str(v).lower() for v in (valor if isinstance(valor, list) else [valor])]
+            marcas = ",".join("?" * len(valores))
+            return f"lower(json_extract(p.atributos, ?)) IN ({marcas})", [ruta, *valores]
         if definicion.tipo == "lista":
             return ("EXISTS (SELECT 1 FROM json_each(p.atributos, ?) WHERE lower(value) = lower(?))",
                     [ruta, str(valor)])

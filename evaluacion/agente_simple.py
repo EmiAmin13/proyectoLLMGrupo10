@@ -73,7 +73,7 @@ def cargar_pedidos() -> list[dict]:
 
 def main() -> None:
     catalogo = Catalogo()
-    r = evaluar(crear_agente(catalogo=catalogo), catalogo, cargar_pedidos())
+    r = evaluar(crear_agente(), catalogo, cargar_pedidos())
     modelo = os.getenv("MODEL_NAME", "qwen3:4b")
     for x in r["resultados"]:
         marca = "OK " if x["exito"] else "MAL"

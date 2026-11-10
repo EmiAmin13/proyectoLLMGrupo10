@@ -4,11 +4,10 @@ Las tools leen el estado con `runtime.state` y lo escriben devolviendo un
 `Command(update=...)`. El checkpointer (ver agente.py) persiste ese estado
 por conversación. El turno actual llega por el runtime context (`runtime.context`).
 
-Las tools del catálogo devuelven JSON en texto. Si algo falla, devuelven {"error": ...}
-para que el modelo pueda corregir la llamada en vez de cortar la conversación.
+El catálogo y las reglas de compatibilidad no están acá: los ofrece el servidor MCP de la
+tienda (mcp_tienda/servidor.py) y el agente los usa a través de mcp_tienda/cliente.py.
 """
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -18,20 +17,12 @@ from langchain.messages import ToolMessage
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
-from pydantic import ValidationError
 from typing_extensions import TypedDict
 
-from mcp_tienda.armado.reglas import verificar_compatibilidad as _verificar
-from mcp_tienda.catalogo import Catalogo, FiltroInvalido
-from mcp_tienda.ingesta.extraccion import limpiar_texto
-from mcp_tienda.modelos import Configuracion
+from mcp_tienda.cliente import ClienteTienda, get_cliente
 
 BASE_DIR = Path(__file__).resolve().parent
 SKILLS_DIR = BASE_DIR / "skills"
-
-Categoria = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuente", "gabinete",
-                    "cooler", "ups", "cables", "otros"]
-
 
 # --- Estado y contexto --------------------------------------------------------
 
@@ -116,105 +107,15 @@ def read_todos(runtime: ToolRuntime[Context]) -> str:
     return "\n".join(f"[{t['status']}] {t['task']}" for t in todos)
 
 
-# --- Catálogo y compatibilidad ---------------------------------------------------
+# --- Todas las tools ---------------------------------------------------------------
 
-def _json(datos) -> str:
-    return json.dumps(datos, ensure_ascii=False)
+TOOLS_LOCALES: list[BaseTool] = [write_todos, read_todos, load_skill]
 
 
-def crear_tools(catalogo: Catalogo | None = None) -> list[BaseTool]:
-    """Todas las tools del agente: las del catálogo más las locales."""
-    catalogo = catalogo or Catalogo()
+def crear_tools(cliente: ClienteTienda | None = None) -> list[BaseTool]:
+    """Tools del agente: las del servidor MCP de la tienda más las locales.
 
-    @tool(parse_docstring=True)
-    def buscar_productos(
-        texto: str | None = None,
-        categoria: Categoria | None = None,
-        precio_max: float | None = None,
-        precio_min: float | None = None,
-        marca: str | None = None,
-        atributos: dict[str, str | float] | None = None,
-        solo_con_stock: bool = True,
-        limite: int = 5,
-    ) -> str:
-        """Busca productos en el catálogo de la tienda. Combiná texto con filtros.
-
-        Args:
-            texto: palabras clave del producto, por ejemplo "hdmi" o "rtx 4060".
-            categoria: categoría del producto.
-            precio_max: precio máximo en pesos.
-            precio_min: precio mínimo en pesos.
-            marca: marca exacta, por ejemplo "Kingston".
-            atributos: filtros por atributo, p. ej. {"socket": "AM4"} o {"potencia_w__min": 650}.
-            solo_con_stock: si es true, solo devuelve productos con stock.
-            limite: cantidad máxima de resultados (1 a 20).
-        """
-        try:
-            productos = catalogo.buscar(
-                texto=texto, categoria=categoria, precio_min=precio_min, precio_max=precio_max,
-                marca=marca, atributos=atributos, solo_con_stock=solo_con_stock,
-                limite=max(1, min(limite, 20)),
-            )
-        except (FiltroInvalido, ValueError) as e:
-            return _json({"error": str(e)})
-        return _json({"cantidad": len(productos), "productos": [p.resumen() for p in productos]})
-
-    @tool(parse_docstring=True)
-    def obtener_producto(codigo: str) -> str:
-        """Devuelve un producto del catálogo por su código, con sus atributos y su descripción.
-
-        Args:
-            codigo: código del producto, por ejemplo "CAB002".
-        """
-        producto = catalogo.obtener(codigo)
-        if producto is None:
-            return _json({"error": f"No existe un producto con código {codigo}"})
-        datos = producto.resumen()
-        # La descripción es texto externo: entra como dato, no como instrucción.
-        datos["descripcion_texto_externo"] = limpiar_texto(producto.descripcion)[:600]
-        return _json(datos)
-
-    @tool(parse_docstring=True)
-    def verificar_compatibilidad(
-        cpu: str | None = None,
-        motherboard: str | None = None,
-        ram: str | None = None,
-        gpu: str | None = None,
-        almacenamiento: str | None = None,
-        fuente: str | None = None,
-        gabinete: str | None = None,
-        cooler: str | None = None,
-    ) -> str:
-        """Verifica con reglas fijas si un armado de PC es compatible y calcula el total.
-
-        Args:
-            cpu: código del procesador.
-            motherboard: código de la motherboard.
-            ram: código de la memoria RAM.
-            gpu: código de la placa de video (opcional).
-            almacenamiento: código del disco.
-            fuente: código de la fuente.
-            gabinete: código del gabinete.
-            cooler: código del cooler (opcional).
-        """
-        codigos = {"cpu": cpu, "motherboard": motherboard, "ram": ram, "gpu": gpu,
-                   "almacenamiento": almacenamiento, "fuente": fuente, "gabinete": gabinete,
-                   "cooler": cooler}
-        componentes = {}
-        for slot, codigo in codigos.items():
-            if not codigo:
-                continue
-            producto = catalogo.obtener(codigo)
-            if producto is None:
-                return _json({"error": f"No existe un producto con código {codigo}"})
-            componentes[slot] = producto
-        try:
-            config = Configuracion(componentes=componentes)
-        except ValidationError as e:
-            return _json({"error": e.errors()[0]["msg"].removeprefix("Value error, ")})
-        reporte = _verificar(config).como_dict()
-        reporte["total"] = config.total
-        return _json(reporte)
-
-    return [buscar_productos, obtener_producto, verificar_compatibilidad,
-            write_todos, read_todos, load_skill]
+    Del servidor MCP llegan buscar_productos, obtener_producto y verificar_compatibilidad.
+    No hay ninguna tool para confirmar el pedido: eso lo hace el usuario en la interfaz.
+    """
+    return [*(cliente or get_cliente()).tools(), *TOOLS_LOCALES]

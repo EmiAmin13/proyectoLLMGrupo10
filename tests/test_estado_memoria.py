@@ -26,20 +26,20 @@ def _archivos_temporales(tmp_path, monkeypatch):
     monkeypatch.setattr(modulo_agente, "CONV_FILE", tmp_path / "conversaciones.txt")
 
 
-def test_los_todos_y_los_mensajes_sobreviven_a_reabrir_la_memoria(catalogo, tmp_path):
+def test_los_todos_y_los_mensajes_sobreviven_a_reabrir_la_memoria(cliente, tmp_path):
     ruta = tmp_path / "memoria.db"
     config = new_thread()
 
     # Turno 1: el agente escribe el plan. Lo ejecuta una «sesión» del programa.
     agente_1 = crear_agente(modelo_con(llamada("write_todos", {"todos": TODOS}), texto("Plan armado.")),
-                            catalogo, crear_checkpointer(ruta))
+                            cliente, crear_checkpointer(ruta))
     evs = list(stream_turn("Armame una PC", config, 1, agente_1))
     assert [e["tipo"] for e in evs] == ["llamada", "resultado", "texto"]
     assert evs[1]["texto"] == "TODOs actualizados (2 items)."
 
     # Se «cierra el programa»: agente nuevo y conexión nueva sobre el mismo archivo.
     agente_2 = crear_agente(modelo_con(llamada("read_todos", {}), texto("Seguimos con la fuente.")),
-                            catalogo, crear_checkpointer(ruta))
+                            cliente, crear_checkpointer(ruta))
     estado = saved_state(config, agente_2)
     assert estado["todos"] == TODOS
     assert [m.type for m in estado["messages"]] == ["human", "ai", "tool", "ai"]
@@ -54,10 +54,10 @@ def test_los_todos_y_los_mensajes_sobreviven_a_reabrir_la_memoria(catalogo, tmp_
     assert [e["tipo"] for e in turnos[1][1]] == ["llamada", "resultado", "texto"]
 
 
-def test_conversaciones_separadas_no_comparten_estado(catalogo, tmp_path):
+def test_conversaciones_separadas_no_comparten_estado(cliente, tmp_path):
     saver = crear_checkpointer(tmp_path / "memoria.db")
     agente = crear_agente(modelo_con(llamada("write_todos", {"todos": TODOS}), texto("ok"), texto("hola")),
-                          catalogo, saver)
+                          cliente, saver)
     conversacion_a = new_thread()
     list(stream_turn("Armame una PC", conversacion_a, 1, agente))
     conversacion_b = new_thread()
@@ -72,14 +72,14 @@ def test_conversaciones_separadas_no_comparten_estado(catalogo, tmp_path):
     assert resume_thread() == conversacion_a
 
 
-def test_sin_memoria_cada_invocacion_arranca_de_cero(catalogo):
+def test_sin_memoria_cada_invocacion_arranca_de_cero(cliente):
     """Así lo usa la evaluación: un pedido, una conversación."""
-    agente = crear_agente(modelo_con(llamada("write_todos", {"todos": TODOS}), texto("ok")), catalogo)
+    agente = crear_agente(modelo_con(llamada("write_todos", {"todos": TODOS}), texto("ok")), cliente)
     resultado = agente.invoke({"messages": [("user", "Armame una PC")]}, context=tools.Context(turn=1))
     assert resultado["todos"] == TODOS
 
 
-def test_eventos_llevan_el_artifact_y_el_modelo_no_lo_recibe(catalogo):
+def test_eventos_llevan_el_artifact_y_el_modelo_no_lo_recibe(cliente):
     @tools.tool
     def con_datos(runtime: tools.ToolRuntime[tools.Context]) -> tools.Command:
         """Tool de prueba que manda datos a la interfaz."""
