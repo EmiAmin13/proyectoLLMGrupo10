@@ -15,7 +15,7 @@ Hay que construir el agente de `CLAUDE.md` sin tener todavía la API ni la BD de
 | 1 | 1. Estructura de la cátedra y `model.py` | Hecho |
 | 1 | 2. Estado, memoria, TODOs y skills | Hecho |
 | 1 | 3. Servidor MCP y puente | Hecho |
-| 1 | 4. Armado de PC en el estado | Pendiente |
+| 1 | 4. Armado de PC en el estado | Hecho. Falta medir con el modelo local (`evaluacion/armado.py`) |
 | 2 | 5. RAG · 6. Búsqueda web · búsqueda semántica | Pendiente |
 | 3 | 7. `app.py` en Streamlit | Pendiente |
 | 4–5 | Fine-tuning, evaluación e informe | Pendiente |
@@ -93,6 +93,8 @@ Decisiones de diseño:
 - **Gama por reglas.** `gamas.py` lee la tabla de `rag/docs/tabla_cpu_gpu_por_gama.md`. Mientras la tabla esté vacía, la gama es «sin datos» y `ajustar_presupuesto` no reemplaza esas piezas y lo dice. **Es el primer documento que conviene escribir.**
 - **Búsqueda:** primero todas las palabras, después cualquiera; y cuando se filtra por un atributo, se informa cuántos productos quedaron afuera por no tener el dato.
 - **Nunca confirma:** no existe ninguna tool de confirmar; un test lo verifica.
+- **Varias piezas en un mismo mensaje.** Si el modelo pide agregar dos piezas a la vez, las dos tools parten del mismo estado. El estado tiene un «reducer» (`armado.fusionar`) que aplica los dos cambios en vez de perder uno; la compatibilidad queda «sin verificar» hasta la siguiente lectura.
+- **Al abaratar no se pierde capacidad:** CPU y GPU no cambian de gama; RAM y disco no bajan de capacidad ni cambian de tipo.
 
 **Medición:** `evaluacion/armado.py` sobre ~20 pedidos (presupuesto + uso + gama esperada): % compatible, % dentro del presupuesto, % en la gama pedida, llamadas por armado.
 

@@ -22,6 +22,7 @@ from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 
 from mcp_tienda.armado.candidatos import filtros_compatibles
+from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA, clasificar_gama
 from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
 from mcp_tienda.catalogo import Catalogo, FiltroInvalido
 from mcp_tienda.ingesta.extraccion import limpiar_texto
@@ -48,6 +49,16 @@ def producto_completo(producto: Producto) -> dict:
     """El producto con todo lo que necesita una tarjeta de la interfaz."""
     datos = producto.model_dump()
     datos["descripcion"] = limpiar_texto(producto.descripcion)   # sin HTML
+    if producto.categoria in COMPONENTES_CON_GAMA:
+        datos["gama"] = clasificar_gama(producto.nombre, producto.categoria)   # None = sin datos
+    return datos
+
+
+def producto_resumido(producto: Producto) -> dict:
+    """Lo que lee el modelo: sin descripción (es texto externo y largo) y con la gama por reglas."""
+    datos = producto.resumen()
+    if producto.categoria in COMPONENTES_CON_GAMA:
+        datos["gama"] = clasificar_gama(producto.nombre, producto.categoria) or "sin datos"
     return datos
 
 
@@ -77,6 +88,7 @@ def buscar_productos(
     marca: str | None = None,
     atributos: dict[str, str | float | list[str]] | None = None,
     compatible_con: dict[str, str] | None = None,
+    gama: Literal["baja", "media", "alta"] | None = None,
     solo_con_stock: bool = True,
     limite: int = 5,
 ) -> CallToolResult:
@@ -91,10 +103,14 @@ def buscar_productos(
         atributos: filtros por atributo, p. ej. {"socket": "AM4"} o {"potencia_w__min": 650}.
         compatible_con: piezas ya elegidas, como {"cpu": "CPU002", "gabinete": "GAB004"}. Con esto y
             `categoria`, devuelve solo productos compatibles con esas piezas.
+        gama: baja, media o alta. Solo para cpu y gpu; sale de la tabla de referencia, no se adivina.
         solo_con_stock: si es true, solo devuelve productos con stock.
         limite: cantidad máxima de resultados (1 a 20).
     """
     catalogo = Catalogo()
+    if gama and categoria not in COMPONENTES_CON_GAMA:
+        return _error("El filtro de gama solo aplica a las categorías cpu y gpu")
+    limite = max(1, min(limite, 20))
     filtros = dict(atributos or {})
     notas: list[str] = []
     if compatible_con:
@@ -108,12 +124,19 @@ def buscar_productos(
     comunes = dict(categoria=categoria, precio_min=precio_min, precio_max=precio_max, marca=marca,
                    solo_con_stock=solo_con_stock)
     try:
-        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=max(1, min(limite, 20)), **comunes)
+        # La gama no está en la base: se calcula con la tabla, así que se filtra después de buscar.
+        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=50 if gama else limite, **comunes)
         sin_dato = catalogo.contar_sin_dato(filtros, **comunes)
     except (FiltroInvalido, ValueError) as e:
         return _error(str(e))
 
     extra = {}
+    if gama:
+        gamas = {p.codigo: clasificar_gama(p.nombre, p.categoria) for p in productos}
+        sin_gama = sum(g is None for g in gamas.values())
+        productos = [p for p in productos if gamas[p.codigo] == gama][:limite]
+        if sin_gama:
+            notas.append(f"{sin_gama} productos no están en la tabla de gamas: no se sabe su gama.")
     if sin_dato:
         extra["sin_dato"] = sin_dato
         notas.append(f"{sin_dato} productos quedaron afuera porque no informan el dato filtrado: "
@@ -121,7 +144,7 @@ def buscar_productos(
     if notas:
         extra["notas"] = notas
     return _resultado(
-        {"cantidad": len(productos), "productos": [p.resumen() for p in productos], **extra},
+        {"cantidad": len(productos), "productos": [producto_resumido(p) for p in productos], **extra},
         {"productos": [producto_completo(p) for p in productos], "filtros_aplicados": filtros, **extra},
     )
 
@@ -137,7 +160,7 @@ def obtener_producto(codigo: str) -> CallToolResult:
     if producto is None:
         return _error(f"No existe un producto con código {codigo}")
     completo = producto_completo(producto)
-    resumen = producto.resumen()
+    resumen = producto_resumido(producto)
     # La descripción es texto externo: entra como dato, no como instrucción.
     resumen["descripcion_texto_externo"] = completo["descripcion"][:600]
     return _resultado(resumen, {"producto": completo})

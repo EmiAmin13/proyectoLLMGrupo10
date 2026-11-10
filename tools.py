@@ -8,6 +8,7 @@ El catálogo y las reglas de compatibilidad no están acá: los ofrece el servid
 tienda (mcp_tienda/servidor.py) y el agente los usa a través de mcp_tienda/cliente.py.
 """
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -19,7 +20,9 @@ from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from typing_extensions import TypedDict
 
+import armado
 from mcp_tienda.cliente import ClienteTienda, get_cliente
+from mcp_tienda.modelos import Slot
 
 BASE_DIR = Path(__file__).resolve().parent
 SKILLS_DIR = BASE_DIR / "skills"
@@ -47,7 +50,7 @@ class EstadoTienda(AgentState):
     """Estado del agente: `messages` (heredado) + TODOs + fuentes + configuración de PC."""
     todos: list[Todo]
     sources: Annotated[list[dict], _merge_sources]   # fuentes, cada una con su turno
-    configuracion: dict                              # armado de PC (lo escriben las tools de armado)
+    configuracion: Annotated[dict, armado.fusionar]  # armado de PC (lo escriben las tools de armado y la interfaz)
 
 
 def _respond(runtime: ToolRuntime[Any, Any], texto: str, artifact=None, **update) -> Command:
@@ -107,6 +110,94 @@ def read_todos(runtime: ToolRuntime[Context]) -> str:
     return "\n".join(f"[{t['status']}] {t['task']}" for t in todos)
 
 
+# --- Armado de PC: la configuración vive en el estado -----------------------------
+
+def _json(datos) -> str:
+    return json.dumps(datos, ensure_ascii=False)
+
+
+def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
+    """Tools que leen y escriben `configuracion` en el estado.
+
+    El modelo solo dice qué producto va en qué lugar. El producto real, la compatibilidad y el
+    total se le piden al servidor MCP (ver armado.py).
+    """
+
+    def _guardar(runtime: ToolRuntime, config: dict, **extra) -> Command:
+        """Responde con el resumen (para el modelo), manda la configuración completa a la interfaz
+        (artifact) y la guarda en el estado."""
+        return _respond(runtime, _json({"configuracion": armado.resumen(config), **extra}),
+                        artifact={"configuracion": config}, configuracion=config)
+
+    def _error(runtime: ToolRuntime, mensaje: str) -> Command:
+        return _respond(runtime, _json({"error": mensaje}))
+
+    @tool
+    def iniciar_configuracion(
+        runtime: ToolRuntime[Context], presupuesto: float | None = None, perfil_uso: str | None = None
+    ) -> Command:
+        """Empieza un armado de PC nuevo y vacío (borra el anterior, si había).
+
+        `presupuesto` es el máximo a gastar, en pesos. `perfil_uso` es para qué se va a usar
+        (por ejemplo "oficina", "juegos 1080p", "edición de video").
+        """
+        anterior = runtime.state.get("configuracion")
+        config = armado.nueva(presupuesto, perfil_uso)
+        config["version"] = (anterior or {}).get("version", 0) + 1
+        config["ultimos_cambios"] = ["presupuesto", "perfil_uso", *(anterior or {}).get("componentes", {})]
+        return _guardar(runtime, config)
+
+    @tool
+    def agregar_o_reemplazar_componente(lugar: Slot, codigo: str, runtime: ToolRuntime[Context]) -> Command:
+        """Pone un producto del catálogo en un lugar del armado; si el lugar estaba ocupado, lo reemplaza.
+
+        `lugar` es cpu, motherboard, ram, gpu, almacenamiento, fuente, gabinete o cooler.
+        `codigo` es el código de un producto devuelto por buscar_productos.
+        Devuelve la configuración con el total y la compatibilidad ya verificados por la tienda.
+        """
+        try:
+            config = armado.poner_componente(runtime.state.get("configuracion"), lugar, codigo, cliente)
+        except armado.ErrorArmado as e:
+            return _error(runtime, str(e))
+        return _guardar(runtime, config)
+
+    @tool
+    def ajustar_presupuesto(runtime: ToolRuntime[Context]) -> Command:
+        """Abarata el armado actual hasta entrar en el presupuesto, sin bajar de gama.
+
+        Reemplaza piezas por otras más baratas, compatibles y de la misma gama. Devuelve qué cambió
+        (para explicarle al usuario qué se cedió) o por qué no se pudo llegar.
+        """
+        config = runtime.state.get("configuracion")
+        if not config or not config.get("componentes"):
+            return _error(runtime, "No hay ningún armado para ajustar")
+        try:
+            config, informe = armado.ajustar_presupuesto(config, cliente)
+        except armado.ErrorArmado as e:
+            return _error(runtime, str(e))
+        return _guardar(runtime, config, ajuste=informe)
+
+    @tool
+    def obtener_configuracion(runtime: ToolRuntime[Context]) -> Command:
+        """Lee el armado actual: piezas, total, presupuesto y compatibilidad.
+
+        Usala antes de cambiar algo y al terminar, para contarle al usuario cómo quedó.
+        """
+        config = runtime.state.get("configuracion")
+        if not config:
+            return _respond(runtime, "No hay ningún armado iniciado.")
+        try:
+            verificada = armado.asegurar_verificada(config, cliente)
+        except armado.ErrorArmado as e:
+            return _error(runtime, str(e))
+        if verificada is config:
+            return _respond(runtime, _json({"configuracion": armado.resumen(config)}),
+                            artifact={"configuracion": config})
+        return _guardar(runtime, verificada)
+
+    return [iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto, obtener_configuracion]
+
+
 # --- Todas las tools ---------------------------------------------------------------
 
 TOOLS_LOCALES: list[BaseTool] = [write_todos, read_todos, load_skill]
@@ -116,6 +207,8 @@ def crear_tools(cliente: ClienteTienda | None = None) -> list[BaseTool]:
     """Tools del agente: las del servidor MCP de la tienda más las locales.
 
     Del servidor MCP llegan buscar_productos, obtener_producto y verificar_compatibilidad.
+    Las de armado guardan la configuración en el estado.
     No hay ninguna tool para confirmar el pedido: eso lo hace el usuario en la interfaz.
     """
-    return [*(cliente or get_cliente()).tools(), *TOOLS_LOCALES]
+    cliente = cliente or get_cliente()
+    return [*cliente.tools(), *crear_tools_armado(cliente), *TOOLS_LOCALES]

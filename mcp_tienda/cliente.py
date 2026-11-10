@@ -34,9 +34,12 @@ TIEMPO_MAXIMO_S = 60
 
 
 class ClienteTienda:
-    def __init__(self, catalogo_db: Path | str | None = None):
-        """Levanta el servidor MCP. `catalogo_db` permite apuntarlo a otra base (lo usan los tests)."""
-        entorno = dict(os.environ)
+    def __init__(self, catalogo_db: Path | str | None = None, entorno: dict[str, str] | None = None):
+        """Levanta el servidor MCP.
+
+        `catalogo_db` lo apunta a otra base y `entorno` le agrega variables (lo usan los tests).
+        """
+        entorno = {**os.environ, **(entorno or {})}
         if catalogo_db is not None:
             entorno["AMN_CATALOGO_DB"] = str(catalogo_db)
         self._conexion = {
