@@ -22,13 +22,15 @@ from langchain_core.messages import HumanMessage
 from agente import crear_agente, llamadas_a_tools
 from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.config import RAIZ
+from tools import Context
 
 PATRON_CODIGO = re.compile(r"\b[A-Z]{3}\d{3}\b")
 
 
 def evaluar_pedido(agente, catalogo: Catalogo, pedido: dict) -> dict:
     inicio = time.perf_counter()
-    resultado = agente.invoke({"messages": [HumanMessage(pedido["pedido"])]})
+    # Cada pedido es una conversación nueva de un solo turno (el agente se crea sin memoria).
+    resultado = agente.invoke({"messages": [HumanMessage(pedido["pedido"])]}, context=Context(turn=1))
     mensajes = resultado["messages"]
     respuesta = str(mensajes[-1].content)
     mencionados = set(PATRON_CODIGO.findall(respuesta))

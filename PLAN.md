@@ -13,7 +13,7 @@ Hay que construir el agente de `CLAUDE.md` sin tener todavía la API ni la BD de
 |---|---|---|
 | 0 | Catálogo de prueba, búsqueda, compatibilidad, agente mínimo | Hecha. Falta el smoke con el modelo local en una máquina del grupo |
 | 1 | 1. Estructura de la cátedra y `model.py` | Hecho |
-| 1 | 2. Estado, memoria, TODOs y skills | Pendiente |
+| 1 | 2. Estado, memoria, TODOs y skills | Hecho |
 | 1 | 3. Servidor MCP y puente | Pendiente |
 | 1 | 4. Armado de PC en el estado | Pendiente |
 | 2 | 5. RAG · 6. Búsqueda web · búsqueda semántica | Pendiente |

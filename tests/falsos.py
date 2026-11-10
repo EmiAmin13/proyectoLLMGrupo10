@@ -1,0 +1,22 @@
+"""Modelo falso para probar el agente sin LLM: devuelve, en orden, las respuestas que se le cargan."""
+
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
+
+
+class ModeloFalso(GenericFakeChatModel):
+    def bind_tools(self, tools, **kwargs):
+        return self
+
+
+def llamada(nombre: str, args: dict, id_: str = "c1") -> AIMessage:
+    """Mensaje del «modelo» que pide ejecutar una tool."""
+    return AIMessage(content="", tool_calls=[{"name": nombre, "args": args, "id": id_}])
+
+
+def texto(contenido: str) -> AIMessage:
+    return AIMessage(content=contenido)
+
+
+def modelo_con(*mensajes: AIMessage) -> ModeloFalso:
+    return ModeloFalso(messages=iter(mensajes))

@@ -11,21 +11,13 @@ import os
 import urllib.request
 
 import pytest
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from agente import crear_agente
 from evaluacion.agente_simple import evaluar_pedido
+from tests.falsos import ModeloFalso
+from tests.falsos import llamada as _llamada
 from tools import crear_tools
-
-
-class ModeloFalso(GenericFakeChatModel):
-    def bind_tools(self, tools, **kwargs):
-        return self
-
-
-def _llamada(nombre: str, args: dict, id_: str = "c1") -> AIMessage:
-    return AIMessage(content="", tool_calls=[{"name": nombre, "args": args, "id": id_}])
 
 
 def test_agente_llama_a_buscar_y_responde(catalogo):
@@ -51,20 +43,20 @@ def test_evaluacion_detecta_codigo_inventado_y_llamada_con_error(catalogo):
 
 
 def test_tools_devuelven_errores_como_dato(catalogo):
-    buscar, obtener, verificar = crear_tools(catalogo)
+    buscar, obtener, verificar = crear_tools(catalogo)[:3]
     assert "error" in json.loads(buscar.invoke({"atributos": {"color": "rojo"}, "categoria": "cpu"}))
     assert "error" in json.loads(obtener.invoke({"codigo": "NOEXISTE"}))
     assert "error" in json.loads(verificar.invoke({"cpu": "GPU001"}))
 
 
 def test_obtener_producto_marca_descripcion_como_texto_externo(catalogo):
-    _, obtener, _ = crear_tools(catalogo)
+    _, obtener, _ = crear_tools(catalogo)[:3]
     datos = json.loads(obtener.invoke({"codigo": "GPU003"}))
     assert "descripcion_texto_externo" in datos and "<" not in datos["descripcion_texto_externo"]
 
 
 def test_verificar_compatibilidad_tool(catalogo):
-    _, _, verificar = crear_tools(catalogo)
+    _, _, verificar = crear_tools(catalogo)[:3]
     datos = json.loads(verificar.invoke({
         "cpu": "CPU002", "motherboard": "MOT003", "ram": "RAM003", "gpu": "GPU003",
         "almacenamiento": "ALM003", "fuente": "FUE006", "gabinete": "GAB004"}))
