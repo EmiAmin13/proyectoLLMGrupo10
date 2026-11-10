@@ -1,4 +1,4 @@
-"""Modelos de datos compartidos por la ingesta, el servidor MCP, el agente y el front.
+"""Modelos de datos compartidos por la ingesta, el servidor MCP, el agente y la interfaz.
 
 - ProductoCrudo: lo que entrega cualquier fuente (catálogo de prueba, export, API). Es el contrato.
 - Producto: el producto ya normalizado, con categoría propia y atributos extraídos.

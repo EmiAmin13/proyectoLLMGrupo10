@@ -11,7 +11,7 @@ Salidas (determinísticas, con semilla fija):
 - datos/catalogo_prueba/productos_crudos.json  lista de ProductoCrudo
 - datos/catalogo_prueba/etiquetas.json         la verdad: categoría y atributos por código
 
-Uso:  python -m ingesta.generar_catalogo_prueba
+Uso:  python -m mcp_tienda.ingesta.generar_catalogo_prueba
 """
 
 import json

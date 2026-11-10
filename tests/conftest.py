@@ -1,8 +1,8 @@
 import pytest
 
-from ingesta.cargar import cargar
-from ingesta.fuentes import FuentePrueba
 from mcp_tienda.catalogo import Catalogo
+from mcp_tienda.ingesta.cargar import cargar
+from mcp_tienda.ingesta.fuentes import FuentePrueba
 
 
 @pytest.fixture(scope="session")

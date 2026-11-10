@@ -1,19 +1,19 @@
 """Ingesta: fuente → normalización de categoría → extracción de atributos → SQLite.
 
 Uso:
-    python -m ingesta.cargar --fuente prueba
-    python -m ingesta.cargar --fuente csv --archivo datos/catalogo_real/export.csv
-    python -m ingesta.cargar --fuente api          (cuando esté implementada)
+    python -m mcp_tienda.ingesta.cargar --fuente prueba
+    python -m mcp_tienda.ingesta.cargar --fuente csv --archivo datos/catalogo_real/export.csv
+    python -m mcp_tienda.ingesta.cargar --fuente api          (cuando esté implementada)
 """
 
 import argparse
 from collections import Counter
 from pathlib import Path
 
-from ingesta.extraccion import extraer_atributos
-from ingesta.fuentes import FuenteCatalogo, obtener_fuente
 from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.esquemas import normalizar_categoria
+from mcp_tienda.ingesta.extraccion import extraer_atributos
+from mcp_tienda.ingesta.fuentes import FuenteCatalogo, obtener_fuente
 from mcp_tienda.modelos import Producto, ProductoCrudo
 
 

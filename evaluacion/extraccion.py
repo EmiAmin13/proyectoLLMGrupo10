@@ -17,9 +17,9 @@ import argparse
 import json
 from collections import defaultdict
 
-from ingesta.extraccion import extraer_atributos
 from mcp_tienda.config import DIR_CATALOGO_PRUEBA, RAIZ
 from mcp_tienda.esquemas import normalizar_categoria
+from mcp_tienda.ingesta.extraccion import extraer_atributos
 
 
 def _iguales(extraido, esperado) -> bool:

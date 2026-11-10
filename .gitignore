@@ -21,3 +21,10 @@ finetuning/salidas/
 
 # Resultados de las evaluaciones (se regeneran)
 evaluacion/resultados/
+
+# Memoria del agente y base vectorial del RAG (se generan al usar la app)
+memoria.db
+memoria.db-*
+conversaciones.txt
+rag/chroma_db/
+datos/pedidos.sqlite

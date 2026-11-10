@@ -14,9 +14,9 @@ import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
-from agente.agente import crear_agente
-from agente.tools import crear_tools
+from agente import crear_agente
 from evaluacion.agente_simple import evaluar_pedido
+from tools import crear_tools
 
 
 class ModeloFalso(GenericFakeChatModel):
@@ -74,8 +74,8 @@ def test_verificar_compatibilidad_tool(catalogo):
 
 
 def _ollama_disponible() -> bool:
-    url = os.getenv("AMN_OLLAMA_URL", "http://localhost:11434")
-    modelo = os.getenv("AMN_MODELO", "qwen3:4b")
+    url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+    modelo = os.getenv("MODEL_NAME", "qwen3:4b")
     try:
         with urllib.request.urlopen(f"{url}/api/tags", timeout=2) as respuesta:
             modelos = [m["name"] for m in json.load(respuesta)["models"]]

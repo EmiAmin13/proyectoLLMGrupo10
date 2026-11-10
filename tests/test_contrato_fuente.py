@@ -7,8 +7,8 @@ import os
 
 import pytest
 
-from ingesta.fuentes import FuenteAPI, FuenteCSV, FuentePrueba
-from ingesta.fuentes.export_csv import parsear_precio
+from mcp_tienda.ingesta.fuentes import FuenteAPI, FuenteCSV, FuentePrueba
+from mcp_tienda.ingesta.fuentes.export_csv import parsear_precio
 from mcp_tienda.modelos import ProductoCrudo
 
 CSV_EJEMPLO = """Código;Producto;Detalle;Rubro;Marca;Precio;Stock

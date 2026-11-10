@@ -2,10 +2,10 @@
 
 import os
 
-from ingesta.fuentes.api import FuenteAPI
-from ingesta.fuentes.base import FuenteCatalogo
-from ingesta.fuentes.export_csv import FuenteCSV
-from ingesta.fuentes.prueba import FuentePrueba
+from mcp_tienda.ingesta.fuentes.api import FuenteAPI
+from mcp_tienda.ingesta.fuentes.base import FuenteCatalogo
+from mcp_tienda.ingesta.fuentes.export_csv import FuenteCSV
+from mcp_tienda.ingesta.fuentes.prueba import FuentePrueba
 
 
 def obtener_fuente(nombre: str, archivo: str | None = None) -> FuenteCatalogo:

@@ -10,6 +10,15 @@ dependencies = [
     "python-dotenv>=1.0",
     "langchain>=1.0",
     "langchain-ollama>=1.0",
+    "langgraph>=1.0",
+    "langgraph-checkpoint-sqlite>=3.0",
+    "streamlit>=1.40",
+    "langchain-chroma>=1.0",
+    "langchain-text-splitters>=1.0",
+    "langchain-tavily>=0.2",
+    "langchain-openai>=1.0",
+    "mcp>=1.24",
+    "langchain-mcp-adapters>=0.3",
 ]
 
 [dependency-groups]
@@ -38,4 +47,6 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
 # El prompt es texto para el modelo: no se corta en líneas.
-"agente/prompts.py" = ["E501"]
+"agente.py" = ["E501"]
+# Copiado tal cual del ejemplo de la cátedra.
+"chat_lmstudio.py" = ["B905"]

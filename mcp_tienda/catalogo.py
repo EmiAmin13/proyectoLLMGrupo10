@@ -70,7 +70,7 @@ class Catalogo:
     def _conectar(self) -> sqlite3.Connection:
         if not self.ruta_db.exists():
             raise FileNotFoundError(
-                f"No existe {self.ruta_db}. Corré primero: uv run python -m ingesta.cargar --fuente prueba"
+                f"No existe {self.ruta_db}. Corré primero: uv run python -m mcp_tienda.ingesta.cargar --fuente prueba"
             )
         conn = sqlite3.connect(self.ruta_db)
         conn.row_factory = sqlite3.Row

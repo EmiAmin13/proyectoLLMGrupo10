@@ -13,9 +13,9 @@ from typing import Literal
 from langchain_core.tools import BaseTool, tool
 from pydantic import ValidationError
 
-from ingesta.extraccion import limpiar_texto
 from mcp_tienda.armado.reglas import verificar_compatibilidad as _verificar
 from mcp_tienda.catalogo import Catalogo, FiltroInvalido
+from mcp_tienda.ingesta.extraccion import limpiar_texto
 from mcp_tienda.modelos import Configuracion
 
 Categoria = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuente", "gabinete",

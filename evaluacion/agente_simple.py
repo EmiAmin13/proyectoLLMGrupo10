@@ -8,7 +8,7 @@ Métricas por pedido y en total:
 Es el germen de la métrica «Agente» de CLAUDE.md: en la Fase 4 se corre igual con el modelo
 base y con el afinado.
 
-Uso:  python -m evaluacion.agente_simple       (necesita Ollama con AMN_MODELO)
+Uso:  python -m evaluacion.agente_simple       (necesita el modelo local del .env)
 """
 
 import json
@@ -19,7 +19,7 @@ import time
 import yaml
 from langchain_core.messages import HumanMessage
 
-from agente.agente import crear_agente, llamadas_a_tools
+from agente import crear_agente, llamadas_a_tools
 from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.config import RAIZ
 
@@ -72,7 +72,7 @@ def cargar_pedidos() -> list[dict]:
 def main() -> None:
     catalogo = Catalogo()
     r = evaluar(crear_agente(catalogo=catalogo), catalogo, cargar_pedidos())
-    modelo = os.getenv("AMN_MODELO", "qwen3:4b")
+    modelo = os.getenv("MODEL_NAME", "qwen3:4b")
     for x in r["resultados"]:
         marca = "OK " if x["exito"] else "MAL"
         print(f"[{marca}] {x['pedido']}  ({x['llamadas']} llamadas, {x['llamadas_con_error']} con error, "

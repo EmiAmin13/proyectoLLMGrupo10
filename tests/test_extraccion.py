@@ -4,10 +4,10 @@ import pytest
 import yaml
 
 from evaluacion.extraccion import evaluar
-from ingesta.extraccion import EXTRACTORES, extraer_atributos, limpiar_texto
-from ingesta.generar_catalogo_prueba import generar
 from mcp_tienda.config import DIR_CATALOGO_PRUEBA
 from mcp_tienda.esquemas import cargar_esquemas, normalizar_categoria
+from mcp_tienda.ingesta.extraccion import EXTRACTORES, extraer_atributos, limpiar_texto
+from mcp_tienda.ingesta.generar_catalogo_prueba import generar
 
 
 def test_cada_atributo_del_esquema_tiene_extractor():
@@ -128,7 +128,8 @@ def test_catalogo_generado_esta_al_dia():
     semillas = yaml.safe_load((DIR_CATALOGO_PRUEBA / "semillas.yaml").read_text(encoding="utf-8"))
     productos, etiquetas = generar(semillas)
     en_disco = json.loads((DIR_CATALOGO_PRUEBA / "productos_crudos.json").read_text(encoding="utf-8"))
-    assert [p.model_dump() for p in productos] == en_disco, "Corré: python -m ingesta.generar_catalogo_prueba"
+    al_dia = [p.model_dump() for p in productos] == en_disco
+    assert al_dia, "Corré: python -m mcp_tienda.ingesta.generar_catalogo_prueba"
 
 
 def test_extraccion_sobre_catalogo_de_prueba():

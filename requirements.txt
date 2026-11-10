@@ -1,0 +1,31 @@
+# Para instalar con pip (como el ejemplo de la cátedra). La fuente de verdad es pyproject.toml (uv).
+
+# Núcleo
+langchain>=1.0
+langgraph>=1.0
+python-dotenv>=1.0
+pydantic>=2.7
+pyyaml>=6.0
+
+# Proveedores de modelos (locales)
+langchain-ollama>=1.0         # Ollama
+langchain-openai>=1.0         # LM Studio (servidor local compatible con OpenAI)
+
+# Tools
+langchain-tavily>=0.2         # Búsqueda web (Tavily)
+mcp>=1.24                     # Servidor MCP de la tienda
+langchain-mcp-adapters>=0.3   # Usar el servidor MCP desde el agente
+
+# UI
+streamlit>=1.40
+
+# Memoria de corto plazo
+langgraph-checkpoint-sqlite>=3.0
+
+# RAG
+langchain-chroma>=1.0           # Base vectorial (ChromaDB)
+langchain-text-splitters>=1.0   # Chunking
+
+# Desarrollo
+pytest>=8.0
+ruff>=0.6
