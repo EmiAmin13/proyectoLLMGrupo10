@@ -1,7 +1,7 @@
 # Reparto del presupuesto por componente
 
 > **Título:** Reparto del presupuesto por componente  
-> **Fecha:** 2026-11-13  
+> **Fecha:** 13-11-2026  
 > **Fuente:** precios del catálogo de Todo Computación al 2026-11-13 (511 piezas de PC, productos con y sin stock (la tienda también vende a pedido)). Calculado con `evaluacion/reparto_presupuesto.py`; no usa precios de internet.
 
 ## Para qué sirve

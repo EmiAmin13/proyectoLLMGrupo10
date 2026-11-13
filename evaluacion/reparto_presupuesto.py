@@ -38,7 +38,7 @@ RESULTADOS = RAIZ / "evaluacion" / "resultados" / "reparto_presupuesto.json"
 
 COMPONENTES = ["gpu", "ram", "cpu", "motherboard", "disco", "fuente", "gabinete", "cooler"]
 NOMBRES = {"gpu": "Placa de video", "ram": "Memoria RAM", "cpu": "Procesador", "motherboard": "Placa madre",
-           "disco": "Disco (SSD NVMe)", "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
+           "disco": "Disco (SSD M.2 NVMe o SSD 2,5\")", "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
 
 # Qué entra en cada gama. Los procesadores salen de rag/docs/gamas.md; el resto es el criterio del
 # grupo y se puede cambiar acá. `gabinete` y `cooler` son franjas de precio (0 = el más barato,
@@ -46,27 +46,28 @@ NOMBRES = {"gpu": "Placa de video", "ram": "Memoria RAM", "cpu": "Procesador", "
 CRITERIOS = {
     "baja": {
         "titulo": "Gama baja",
-        "resumen": "procesador con video integrado, 16 GB DDR4, sin placa de video",
+        "resumen": "procesador con video integrado, 8 GB DDR4, sin placa de video",
         "cpu": r"CELERON|PENTIUM|CORE I3|RYZEN 3", "sockets": ["AM4", "LGA1200", "LGA1700"],
-        "solo_con_video": True, "ddr": ["DDR4"], "ram_gb": [16], "gpu": None, "disco_gb": (480, 512),
+        "solo_con_video": True, "ddr": ["DDR4"], "ram_gb": [8], "gpu": None, "disco_gb": (240, 512),
+        "discos": ["NVMe", "SSD SATA"],
         "chipsets": "AH", "fuente_min_w": 500, "fuente_ventana_w": 100, "fuente_certificada": False,
         "gabinete": (0.0, 1 / 3), "cooler": "si_falta", "cooler_franja": (0.0, 1 / 3),
     },
     "media": {
         "titulo": "Gama media",
-        "resumen": "16 o 32 GB de memoria y placa de video de entrada",
+        "resumen": "16 GB de memoria y placa de video de entrada",
         "cpu": r"CORE I5|RYZEN 5", "sockets": ["AM4", "AM5", "LGA1200", "LGA1700"],
-        "solo_con_video": False, "ddr": ["DDR4", "DDR5"], "ram_gb": [16, 32],
-        "gpu": r"GTX1650|RTX3050|RX580|RX7600|RTX5050", "disco_gb": (1000, 1000),
+        "solo_con_video": False, "ddr": ["DDR4", "DDR5"], "ram_gb": [16],
+        "gpu": r"GTX1650|RTX3050|RX580|RX7600|RTX5050", "disco_gb": (512, 1000), "discos": ["NVMe"],
         "chipsets": "AHB", "fuente_min_w": 500, "fuente_ventana_w": 150, "fuente_certificada": False,
         "gabinete": (0.0, 2 / 3), "cooler": "si_falta", "cooler_franja": (0.0, 1 / 3),
     },
     "alta": {
         "titulo": "Gama alta",
-        "resumen": "32 GB DDR5 y placa de video media o alta",
-        "cpu": r"CORE I7|CORE I9|RYZEN 7|RYZEN 9 (?!99[05]0X)", "sockets": ["AM5", "LGA1700"],
-        "solo_con_video": False, "ddr": ["DDR5"], "ram_gb": [32],
-        "gpu": r"RTX5060\b|RTX5060TI|RTX5070\b", "disco_gb": (1000, 2000),
+        "resumen": "32 GB DDR4 o DDR5 y placa de video media o alta",
+        "cpu": r"CORE I7|CORE I9|RYZEN 7|RYZEN 9 (?!99[05]0X)", "sockets": ["AM4", "AM5", "LGA1700"],
+        "solo_con_video": False, "ddr": ["DDR4", "DDR5"], "ram_gb": [32],
+        "gpu": r"RTX5060\b|RTX5060TI|RTX5070\b", "disco_gb": (1000, 2000), "discos": ["NVMe"],
         "chipsets": "BXZ", "fuente_min_w": 650, "fuente_ventana_w": 200, "fuente_certificada": True,
         "gabinete": (1 / 3, 1.0), "cooler": "siempre", "cooler_franja": (0.0, 2 / 3),
     },
@@ -75,7 +76,7 @@ CRITERIOS = {
         "resumen": "64 GB DDR5 y placa de video RTX serie 50 de las más potentes",
         "cpu": r"ULTRA 9|RYZEN 9 99[05]0X", "sockets": ["AM5", "LGA1851"],
         "solo_con_video": False, "ddr": ["DDR5"], "ram_gb": [64],
-        "gpu": r"RTX5070\b|RTX5070TI", "disco_gb": (2000, 2000),
+        "gpu": r"RTX5070\b|RTX5070TI", "disco_gb": (2000, 2000), "discos": ["NVMe"],
         "chipsets": "XZ", "fuente_min_w": 750, "fuente_ventana_w": 250, "fuente_certificada": True,
         "gabinete": (2 / 3, 1.0), "cooler": "siempre", "cooler_franja": (0.5, 1.0),
     },
@@ -141,9 +142,14 @@ def armar(piezas: dict[str, list[dict]], c: dict, azar: random.Random) -> dict[s
                 and p.get("capacidad_gb") and p["capacidad_gb"] * n == objetivo
                 and (p.get("modulos") or 1) * n <= placa["ranuras_ram"]]
     discos = [p for p in piezas.get("almacenamiento", [])
-              if p.get("tipo") == "NVMe" and c["disco_gb"][0] <= (p.get("capacidad_gb") or 0) <= c["disco_gb"][1]]
-    if not memorias or not discos or not placa.get("ranuras_m2"):
+              if p.get("tipo") in c["discos"] and c["disco_gb"][0] <= (p.get("capacidad_gb") or 0) <= c["disco_gb"][1]]
+    if not memorias or not discos:
         return None
+    if not placa.get("ranuras_m2"):
+        # sin ranura M.2 solo sirve un SSD SATA de 2,5"
+        discos = [d for d in discos if d.get("tipo") == "SSD SATA"]
+        if not discos:
+            return None
     armado = {"cpu": (cpu, 1), "motherboard": (placa, 1), "ram": azar.choice(memorias),
               "disco": (azar.choice(discos), 1)}
 
@@ -313,11 +319,12 @@ def documento(resultado: dict, productos: int, solo_con_stock: bool) -> str:
         "",
         "## Qué se consideró en cada gama",
         "",
-        "- Gama baja: Celeron, Pentium, Core i3 o Ryzen 3 con video integrado; 16 GB DDR4; disco de 480 a 512 GB; "
+        "- Gama baja: Celeron, Pentium, Core i3 o Ryzen 3 con video integrado; 8 GB DDR4; disco de 240 a 512 GB (SSD M.2 NVMe o SSD 2,5\"); "
         "fuente de 500 a 600 W; gabinete económico.",
-        "- Gama media: Core i5 o Ryzen 5; 16 o 32 GB; disco de 1 TB; placa de video GTX 1650, RTX 3050, RX 580, "
-        "RX 7600 o RTX 5050.",
-        "- Gama alta: Core i7, Core i9, Ryzen 7 o Ryzen 9 con memoria DDR5; 32 GB; disco de 1 a 2 TB; placa de video "
+        "- Gama media: Core i5 o Ryzen 5; 16 GB; disco M.2 NVMe de 512 GB a 1 TB; placa de video GTX 1650, RTX 3050, "
+        "RX 580, RX 7600 o RTX 5050.",
+        "- Gama alta: Core i7, Core i9, Ryzen 7 o Ryzen 9 con memoria DDR4 o DDR5; 32 GB; disco M.2 NVMe de 1 a 2 TB "
+        "(el disco secundario SSD 2,5\" o HDD no entra en el reparto); placa de video "
         "RTX 5060, RTX 5060 Ti o RTX 5070; fuente certificada; cooler aparte.",
         "- Gama premium: Core Ultra 9 o Ryzen 9 9900X / 9950X; 64 GB DDR5; disco de 2 TB; placa de video RTX 5070 "
         "o RTX 5070 Ti; fuente certificada de 750 W o más; cooler de los más potentes.",
