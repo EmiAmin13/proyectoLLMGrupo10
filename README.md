@@ -7,6 +7,13 @@ Sigue la estructura del agente investigador que mostró la cátedra ([fmaya02/Ag
 
 Todavía sin API de la tienda: el sistema funciona entero con el catálogo de prueba (escenario B). El estado de cada paso está en `PLAN.md`.
 
+### Principio de diseño: El modelo propone, el código verifica
+Para evitar alucinaciones en decisiones críticas, este proyecto no le permite al LLM inventar la gama de los componentes. La clasificación se hace por código puro leyendo una tabla estricta (`tabla_cpu_gpu_por_gama.md`).
+* **Origen de los datos:** Los puntajes de rendimiento salen empíricamente de los rankings *GPU Benchmarks Hierarchy 2026* y *CPU Benchmarks Hierarchy 2026* de Tom's Hardware.
+* **Cortes de gama:** Los umbrales (ej: 42 y 58 fps en 1440p para GPU; 50 y 75 puntos relativos para CPU) fueron definidos en conjunto por el Grupo 10 y TodoComputacion, cruzando las métricas de rendimiento con los componentes citados en la base de conocimiento (`gamas.md`).
+* **Hardware legacy y exclusiones:** Los componentes antiguos se trajeron a la escala actual mediante factorizaciones y regresiones lineales (R² ≈ 0.98). Si un procesador o placa no tiene datos oficiales, se excluye de la tabla y el sistema responde «sin datos», bloqueando cualquier intento del LLM de adivinar por nombre o antigüedad.
+* **Trazabilidad:** Toda la matemática detrás de las estimaciones y el error típico está documentada y reproducible mediante el script `construir_tabla_gamas.py` y el archivo `gamas_trazabilidad.csv`.
+
 ## Requisitos
 
 - Python 3.11 o superior
