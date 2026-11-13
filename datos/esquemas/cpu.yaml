@@ -15,3 +15,24 @@ atributos:
     tipo: entero
     unidad: W
     descripcion: Potencia térmica de diseño. Se usa para estimar el consumo.
+  # --- Datos que hoy solo trae el catálogo real de la tienda (los lee ingesta/formato_amn.py) ---
+  generacion:
+    tipo: texto
+    opcional: true
+    descripcion: >
+      Generación según la numeración de la tienda («[12va]» → 12). La placa madre lista las que soporta:
+      mismo socket no alcanza (una placa puede necesitar otro BIOS para una generación más nueva).
+  consumo_max_w:
+    tipo: entero
+    unidad: W
+    opcional: true
+    descripcion: Consumo máximo (en Intel, el segundo número de «65/117w»). Si hay un solo dato, es igual a tdp_w.
+  incluye_cooler:
+    tipo: texto
+    valores: [si, "no"]
+    opcional: true
+  video_integrado:
+    tipo: texto
+    valores: [si, "no"]
+    opcional: true
+    descripcion: Si es «no», la PC necesita placa de video sí o sí.

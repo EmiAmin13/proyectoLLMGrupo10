@@ -56,7 +56,9 @@ Se cambia en el `.env`, sin tocar código (`model.py`):
 
 | Qué | Comando |
 |---|---|
-| Interfaz web (chat + panel «Armá tu PC») | `uv run streamlit run app.py` |
+| Banco de pruebas en Streamlit (chat + panel «Armá tu PC») | `uv run streamlit run app.py` |
+| **Servicio del agente** (lo que integra la tienda) | `uv run python -m uvicorn servicio:app --port 8000` |
+| Página de prueba en Next.js con el chat (necesita Node.js) | `cd web`, `npm install`, `npm run dev` |
 | Chat por consola | `uv run python agente.py` |
 | Indexar la documentación del RAG (cada vez que cambie `rag/docs/`) | `uv run python -m rag.ingest` |
 | Tests (sin LLM, sin internet) | `uv run pytest` |
@@ -64,6 +66,7 @@ Se cambia en el `.env`, sin tocar código (`model.py`):
 | RAG con embeddings reales | `uv run pytest -m embeddings` |
 | Búsqueda web real (Tavily) | `uv run pytest -m tavily` |
 | Exactitud de la extracción | `uv run python -m evaluacion.extraccion --detalle` |
+| Calidad del catálogo real (qué se pudo leer, qué corregir) | `uv run python -m evaluacion.calidad_catalogo` |
 | Agente sobre pedidos simples | `uv run python -m evaluacion.agente_simple` |
 
 Los resultados de las evaluaciones quedan en `evaluacion/resultados/`.
@@ -76,10 +79,27 @@ Los resultados de las evaluaciones quedan en `evaluacion/resultados/`.
 
 Para explicar («¿qué es una gama media?») y para ajustar el presupuesto sin bajar de gama hacen falta los documentos de `rag/docs/`, que escribe el grupo. El primero es `tabla_cpu_gpu_por_gama.md`.
 
+### Qué se le entrega a la tienda
+
+El módulo que suma el grupo es **solo el agente**. La página y su lógica son de la tienda (Next.js + NestJS).
+
+| Entregable | Dónde |
+|---|---|
+| El agente como servicio HTTP, con respuesta en flujo de eventos | `servicio.py` |
+| El componente del chat (botón flotante + panel), sin dependencias fuera de React | `web/components/chat-agente/` |
+| Guía para integrarlo: qué mostrar y qué no, el puente en NestJS, cómo cargar el armado | `docs/GUIA_INTEGRACION.md` |
+| Mejoras propuestas a la API y al armado de PC | `docs/MEJORAS_API_ARMADO_PC.md` |
+
+La página de `web/` es una maqueta para probar el chat; a la tienda va solo la carpeta del componente.
+Copiar `web/.env.example` a `web/.env.local` para indicar dónde está el servicio.
+
 ## Estructura
 
 ```
-├── app.py            UI de Streamlit: chat + panel de configuración
+├── servicio.py       servicio HTTP del agente (FastAPI): es lo que integra la tienda
+├── web/              página de prueba en Next.js y el componente del chat
+├── docs/             guía de integración y mejoras propuestas a la API
+├── app.py            banco de pruebas en Streamlit: chat + panel de configuración
 ├── agente.py         prompt, create_agent, streaming, conversaciones, consola
 ├── tools.py          estado (EstadoTienda) y tools locales
 ├── model.py          get_model() y get_embeddings()
@@ -111,6 +131,7 @@ Para reiniciar los datos, cerrá la app y borrá `memoria.db`, `conversaciones.t
 ## Cuando llegue el catálogo real
 
 - **Export CSV/Excel:** `uv run python -m mcp_tienda.ingesta.cargar --fuente csv --archivo datos/catalogo_real/export.csv` (ajustar el mapeo de columnas en `mcp_tienda/ingesta/fuentes/export_csv.py`). `datos/catalogo_real/` no se sube al repo.
-- **API:** completar `mcp_tienda/ingesta/fuentes/api.py`, definir `AMN_API_URL` y `AMN_API_TOKEN` en `.env` y correr `uv run pytest tests/test_contrato_fuente.py`.
+- **API:** definir `AMN_API_URL` y `AMN_API_COOKIE` en `.env` (los precios solo se ven con una sesión iniciada en la tienda) y correr `uv run python -m mcp_tienda.ingesta.cargar --fuente api`. Las piezas de PC se leen con las convenciones de carga de la tienda (`mcp_tienda/ingesta/formato_amn.py`).
+- **Calidad del catálogo:** `uv run python -m evaluacion.calidad_catalogo` (no necesita sesión) informa qué atributos del armado se pudieron leer y deja en `evaluacion/resultados/calidad_catalogo_avisos.csv` los productos que no siguen la convención, para corregirlos en la tienda.
 
 El checklist completo está en `PLAN.md`.

@@ -28,3 +28,6 @@ memoria.db-*
 conversaciones.txt
 rag/chroma_db/
 datos/pedidos.sqlite
+
+# Configuración local para levantar los servidores de prueba (rutas de esta máquina)
+.claude/launch.json

@@ -366,9 +366,28 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
     return [iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto, obtener_configuracion]
 
 
+# --- Preguntas al usuario -----------------------------------------------------------
+
+MAX_OPCIONES = 4
+
+
+@tool(return_direct=True)   # return_direct: el turno termina acá, a la espera de la respuesta del usuario
+def preguntar_al_usuario(pregunta: str, opciones: list[str], runtime: ToolRuntime[Context]) -> Command:
+    """Le hace al usuario UNA pregunta con pocas respuestas posibles y espera su respuesta.
+
+    Usala cuando te falta un dato para seguir y las respuestas se pueden listar: «¿Intel o AMD?»,
+    «¿Para qué vas a usar la PC?». `opciones` son de 2 a 4 respuestas cortas; el usuario elige una
+    con un clic o escribe otra cosa. Después de llamarla no hagas nada más en este turno.
+    """
+    opciones = list(dict.fromkeys(o.strip() for o in opciones if o and o.strip()))[:MAX_OPCIONES]
+    # El texto de la pregunta queda en el historial (así el modelo sabe qué preguntó);
+    # la interfaz recibe la pregunta y las opciones en `artifact` y dibuja los botones.
+    return _respond(runtime, pregunta, artifact={"pregunta": pregunta, "opciones": opciones})
+
+
 # --- Todas las tools ---------------------------------------------------------------
 
-TOOLS_LOCALES: list[BaseTool] = [write_todos, read_todos, load_skill]
+TOOLS_LOCALES: list[BaseTool] = [write_todos, read_todos, load_skill, preguntar_al_usuario]
 
 
 def crear_tools(cliente: ClienteTienda | None = None, base_conocimiento=None, buscador_web=None,

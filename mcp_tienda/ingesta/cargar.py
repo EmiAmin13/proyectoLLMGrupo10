@@ -3,7 +3,7 @@
 Uso:
     python -m mcp_tienda.ingesta.cargar --fuente prueba
     python -m mcp_tienda.ingesta.cargar --fuente csv --archivo datos/catalogo_real/export.csv
-    python -m mcp_tienda.ingesta.cargar --fuente api          (cuando esté implementada)
+    python -m mcp_tienda.ingesta.cargar --fuente api          (necesita AMN_API_URL y AMN_API_COOKIE)
 """
 
 import argparse
@@ -12,18 +12,42 @@ from pathlib import Path
 
 from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.esquemas import normalizar_categoria
+from mcp_tienda.ingesta import formato_amn
 from mcp_tienda.ingesta.extraccion import extraer_atributos
 from mcp_tienda.ingesta.fuentes import FuenteCatalogo, obtener_fuente
-from mcp_tienda.modelos import Producto, ProductoCrudo
+from mcp_tienda.modelos import SLOTS, Producto, ProductoCrudo, ProductoCrudoAMN
+
+
+def _procesar_amn(crudo: ProductoCrudoAMN) -> tuple[str, str, dict]:
+    """Catálogo real de la tienda: devuelve (categoría, descripción para guardar, atributos).
+
+    Las piezas del armado se reconocen y se leen con las convenciones de la tienda (formato_amn).
+    El resto usa la búsqueda de categoría por nombre y el lector de texto libre, pero NUNCA puede
+    caer en una categoría del armado: un cargador de notebook que está en «Fuentes» no es una
+    fuente de PC, y si lo fuera el armado lo podría ofrecer.
+    """
+    descripcion = formato_amn.descripcion_publica(crudo.descripcion)
+    lectura = formato_amn.leer(crudo.nombre, crudo.descripcion, crudo.descripcion_interna, crudo.categoria_codigo)
+    if lectura.categoria:
+        return lectura.categoria, descripcion, lectura.atributos
+    categoria = normalizar_categoria(crudo.categoria)
+    if categoria in SLOTS:
+        return "otros", descripcion, {}
+    return categoria, descripcion, extraer_atributos(categoria, crudo.nombre, descripcion)
 
 
 def procesar(crudo: ProductoCrudo) -> Producto:
-    categoria = normalizar_categoria(crudo.categoria)
+    if isinstance(crudo, ProductoCrudoAMN):
+        categoria, descripcion, atributos = _procesar_amn(crudo)
+    else:
+        categoria = normalizar_categoria(crudo.categoria)
+        descripcion = crudo.descripcion
+        atributos = extraer_atributos(categoria, crudo.nombre, crudo.descripcion)
     return Producto(
-        codigo=crudo.codigo, nombre=crudo.nombre, descripcion=crudo.descripcion,
+        codigo=crudo.codigo, nombre=crudo.nombre, descripcion=descripcion,
         categoria=categoria, categoria_origen=crudo.categoria, marca=crudo.marca,
         precio=crudo.precio, stock=crudo.stock, url=crudo.url, imagen=crudo.imagen,
-        atributos=extraer_atributos(categoria, crudo.nombre, crudo.descripcion),
+        atributos=atributos,
     )
 
 

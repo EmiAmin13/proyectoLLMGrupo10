@@ -293,10 +293,19 @@ def extraer_atributos(categoria: str, nombre: str, descripcion: str) -> dict[str
     Los valores de tipo texto o lista se validan contra los valores permitidos del esquema:
     si la regex devolvió algo fuera del esquema, se descarta (None).
     """
-    esquema = cargar_esquemas().get(categoria)
-    if esquema is None or categoria not in EXTRACTORES:
+    if categoria not in EXTRACTORES:
         return {}
-    crudos = EXTRACTORES[categoria](limpiar_texto(nombre), limpiar_texto(descripcion))
+    return validar_contra_esquema(categoria, EXTRACTORES[categoria](limpiar_texto(nombre), limpiar_texto(descripcion)))
+
+
+def validar_contra_esquema(categoria: str, crudos: dict) -> dict[str, ValorAtributo]:
+    """Deja solo los atributos del esquema; lo que falta o está fuera de los valores permitidos queda en None.
+
+    La usan los dos lectores: el de texto libre (este archivo) y el del formato de la tienda (formato_amn.py).
+    """
+    esquema = cargar_esquemas().get(categoria)
+    if esquema is None:
+        return {}
     atributos: dict[str, ValorAtributo] = {}
     for clave, definicion in esquema.atributos.items():
         valor = crudos.get(clave)

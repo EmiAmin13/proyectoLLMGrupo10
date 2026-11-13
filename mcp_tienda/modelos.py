@@ -1,6 +1,7 @@
 """Modelos de datos compartidos por la ingesta, el servidor MCP, el agente y la interfaz.
 
 - ProductoCrudo: lo que entrega cualquier fuente (catálogo de prueba, export, API). Es el contrato.
+- ProductoCrudoAMN: lo mismo, con los campos propios del catálogo real de la tienda.
 - Producto: el producto ya normalizado, con categoría propia y atributos extraídos.
 - Configuracion: el armado de PC. Vive fuera del historial del chat.
 - ResultadoRegla / ReporteCompatibilidad: salida de las reglas deterministas.
@@ -29,6 +30,18 @@ class ProductoCrudo(BaseModel):
     stock: int = Field(ge=0)
     url: str | None = None
     imagen: str | None = None
+
+
+class ProductoCrudoAMN(ProductoCrudo):
+    """Producto del catálogo real de la tienda: nombre de 40 columnas y descripción en renglones de 50.
+
+    La ingesta lo lee con las convenciones de la tienda (ingesta/formato_amn.py) en vez del lector de texto libre.
+    """
+
+    categoria_codigo: str | None = Field(default=None, description="Código de categoría de la tienda (333 = CPU)")
+    descripcion_interna: str = Field(
+        default="", description="Campo hdesc: trae datos técnicos y notas del vendedor. Se lee para extraer "
+                                "atributos, pero no se guarda, no se muestra y no se le pasa al modelo.")
 
 
 class Producto(BaseModel):

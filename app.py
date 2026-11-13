@@ -74,6 +74,8 @@ def titulo_llamada(e: dict) -> str:
         return "💸 Ajustó el armado al presupuesto"
     if nombre == "obtener_configuracion":
         return "🖥️ Leyó el armado"
+    if nombre == "preguntar_al_usuario":
+        return "❓ Le hizo una pregunta al usuario"
     return f"🔧 {nombre}"
 
 
@@ -161,6 +163,9 @@ def render_eventos(eventos) -> list[dict]:
             with status:
                 estado = detalle_resultado(llamada, e)
             status.update(state=estado or "complete")
+            if llamada["nombre"] == "preguntar_al_usuario" and e["datos"]:
+                # La pregunta va a la vista: es lo que el usuario tiene que contestar (por chat).
+                st.markdown(f"**{e['datos']['pregunta']}**  \n" + " · ".join(e["datos"]["opciones"]))
         elif tipo == "fuentes":
             with st.expander(f"Fuentes consultadas ({len(e['fuentes'])})"):
                 for s in e["fuentes"]:

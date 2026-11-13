@@ -10,3 +10,9 @@ atributos:
     tipo: entero
     unidad: mm
     opcional: true
+  # --- Dato que hoy solo trae el catálogo real de la tienda (lo lee ingesta/formato_amn.py) ---
+  potencia_enfriamiento_w:
+    tipo: entero
+    unidad: W
+    opcional: true
+    descripcion: Calor que puede disipar. Tiene que cubrir el consumo máximo de la CPU.

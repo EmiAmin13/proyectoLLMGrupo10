@@ -177,9 +177,9 @@ Correr todo `evaluacion/` y armar el informe con las seis tablas de `CLAUDE.md`,
 
 ## Cuando llegue la API (día D)
 
-1. Completar `mcp_tienda/ingesta/fuentes/api.py`; token en `.env`.
-2. `uv run pytest tests/test_contrato_fuente.py` contra la API.
-3. Etiquetar a mano 50 productos reales → medir extracción → ajustar regex.
+1. ~~Completar `mcp_tienda/ingesta/fuentes/api.py`~~ **Hecho** (11/11/2026). Falta la cookie de sesión en `.env` (`AMN_API_COOKIE`): sin sesión la API no muestra precios.
+2. `uv run pytest tests/test_contrato_fuente.py` contra la API (necesita la cookie).
+3. ~~Ajustar la extracción al catálogo real~~ **Hecho** para las piezas de PC: `mcp_tienda/ingesta/formato_amn.py` lee las convenciones de carga de la tienda y `uv run python -m evaluacion.calidad_catalogo` mide la cobertura y lista los productos a corregir. Falta etiquetar a mano 50 productos reales para medir la exactitud (la cobertura dice cuánto se lee, no si se lee bien).
 4. `python -m mcp_tienda.ingesta.cargar --fuente api` → recalcular embeddings.
 5. Re-etiquetar consultas de Recall@5 y pedidos de armado con códigos reales → correr evaluación.
 6. Conectar precio/stock fresco y el destino real de «Confirmar».

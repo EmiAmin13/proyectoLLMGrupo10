@@ -13,3 +13,13 @@ atributos:
   largo_mm:
     tipo: entero
     unidad: mm
+  # --- Datos que hoy solo trae el catálogo real de la tienda (los lee ingesta/formato_amn.py) ---
+  fuente_recomendada_w:
+    tipo: entero
+    unidad: W
+    opcional: true
+    descripcion: Fuente que pide el fabricante para toda la PC («REQUIERE FUENTE 550W»).
+  conectores_energia:
+    tipo: texto
+    opcional: true
+    descripcion: Conectores de energía que necesita, por ejemplo «1x8pin».

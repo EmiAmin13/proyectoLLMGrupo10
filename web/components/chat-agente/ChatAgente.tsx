@@ -1,0 +1,469 @@
+"use client";
+
+/**
+ * Chat del asistente de compra: botón flotante abajo a la derecha + panel de conversación.
+ *
+ * Es lo único que hay que llevar a la tienda: esta carpeta no depende de nada más que de React.
+ * Toma los colores de las variables CSS de la página (--brand-blue, --surface, --foreground...),
+ * así que acompaña el tema claro u oscuro sin tocar nada. Ver docs/GUIA_INTEGRACION.md.
+ */
+
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+
+import estilos from "./ChatAgente.module.css";
+import type { Armado, Fuente, Item, ItemPedido, Producto, Turno } from "./tipos";
+import { useChatAgente } from "./useChatAgente";
+
+export type PropsChatAgente = {
+  /** Ruta del backend que hace de puente con el agente. Tiene que exponer /chat y /conversaciones/:id. */
+  endpoint?: string;
+  titulo?: string;
+  subtitulo?: string;
+  /** Pedidos de ejemplo que se ofrecen cuando el chat está vacío. */
+  sugerencias?: string[];
+  /** Muestra el aviso de lo que el agente está haciendo («Buscando en el catálogo…»). */
+  mostrarEstados?: boolean;
+  /** Texto del botón del armado. El botón solo aparece si se pasa `onConfirmarArmado`. */
+  textoConfirmar?: string;
+  /** El usuario pidió cargar el armado: la página lo lleva a «Armá tu PC» o al carrito. */
+  onConfirmarArmado?: (pedido: ItemPedido[], armado: Armado) => void;
+  /** El usuario tocó un producto: la página decide adónde lo lleva. */
+  onVerProducto?: (producto: Producto) => void;
+  abiertoInicial?: boolean;
+};
+
+const SUGERENCIAS = [
+  "Armame una PC para jugar en 1080p",
+  "Necesito un cable HDMI de 2 metros",
+  "¿Qué es una PC de gama media?",
+];
+
+const LUGARES: Record<string, string> = {
+  cpu: "Procesador",
+  cooler: "Cooler",
+  motherboard: "Placa madre",
+  ram: "Memoria",
+  almacenamiento: "Disco",
+  gpu: "Placa de video",
+  gabinete: "Gabinete",
+  fuente: "Fuente",
+};
+
+const COMPATIBILIDAD: Record<Armado["compatibilidad"]["estado"], { texto: string; tono: string }> = {
+  compatible: { texto: "Compatible", tono: estilos.bien },
+  incompatible: { texto: "Incompatible", tono: estilos.mal },
+  sin_confirmar: { texto: "Compatibilidad sin confirmar", tono: estilos.duda },
+  sin_verificar: { texto: "Sin verificar", tono: estilos.duda },
+};
+
+const pesos = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 });
+
+function precio(valor: number | null): string {
+  return valor == null ? "Consultar" : pesos.format(valor);
+}
+
+// --- Íconos -------------------------------------------------------------------------------
+
+function Icono({ children, tamano = 20 }: { children: ReactNode; tamano?: number }) {
+  return (
+    <svg width={tamano} height={tamano} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+const IconoChat = () => (
+  <Icono tamano={24}>
+    <path d="M20 11.5a7.5 7.5 0 0 1-11.2 6.5L4 19.5l1.5-4.3A7.5 7.5 0 1 1 20 11.5Z" />
+    <path d="M12.5 8.2l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9Z" fill="currentColor" stroke="none" />
+  </Icono>
+);
+const IconoCerrar = () => <Icono><path d="M6 6l12 12M18 6 6 18" /></Icono>;
+const IconoEnviar = () => <Icono><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" /></Icono>;
+const IconoDetener = () => <Icono><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none" /></Icono>;
+const IconoNueva = () => <Icono tamano={18}><path d="M12 5v14M5 12h14" /></Icono>;
+
+// --- Texto del agente: markdown mínimo, sin HTML crudo --------------------------------------
+
+function enLinea(texto: string): ReactNode[] {
+  const partes = texto.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g);
+  return partes.filter(Boolean).map((parte, i) => {
+    if (parte.startsWith("**")) return <strong key={i}>{parte.slice(2, -2)}</strong>;
+    if (parte.startsWith("*")) return <em key={i}>{parte.slice(1, -1)}</em>;
+    if (parte.startsWith("`")) return <code key={i}>{parte.slice(1, -1)}</code>;
+    const enlace = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/.exec(parte);
+    if (enlace) {
+      return <a key={i} href={enlace[2]} target="_blank" rel="noopener noreferrer">{enlace[1]}</a>;
+    }
+    return parte;
+  });
+}
+
+function TextoAgente({ texto }: { texto: string }) {
+  const bloques: ReactNode[] = [];
+  let parrafo: string[] = [];
+  let lista: { ordenada: boolean; items: string[] } | null = null;
+
+  const cerrar = () => {
+    if (parrafo.length) {
+      const lineas = parrafo;
+      bloques.push(
+        <p key={bloques.length}>
+          {lineas.map((linea, i) => (
+            <span key={i}>{enLinea(linea)}{i < lineas.length - 1 && <br />}</span>
+          ))}
+        </p>,
+      );
+      parrafo = [];
+    }
+    if (lista) {
+      const Etiqueta = lista.ordenada ? "ol" : "ul";
+      bloques.push(
+        <Etiqueta key={bloques.length}>
+          {lista.items.map((item, i) => <li key={i}>{enLinea(item)}</li>)}
+        </Etiqueta>,
+      );
+      lista = null;
+    }
+  };
+
+  for (const cruda of texto.split("\n")) {
+    const linea = cruda.trim();
+    const vineta = /^[-*•]\s+(.*)$/.exec(linea);
+    const numerada = /^\d+[.)]\s+(.*)$/.exec(linea);
+    const titulo = /^#{1,6}\s+(.*)$/.exec(linea);
+    if (!linea) {
+      cerrar();
+    } else if (vineta || numerada) {
+      const ordenada = Boolean(numerada);
+      if (parrafo.length || (lista && lista.ordenada !== ordenada)) cerrar();
+      lista ??= { ordenada, items: [] };
+      lista.items.push((vineta ?? numerada)![1]);
+    } else if (titulo) {
+      cerrar();
+      bloques.push(<p key={bloques.length}><strong>{enLinea(titulo[1])}</strong></p>);
+    } else {
+      if (lista) cerrar();
+      parrafo.push(linea);
+    }
+  }
+  cerrar();
+  return <div className={estilos.texto}>{bloques}</div>;
+}
+
+// --- Piezas de una respuesta ----------------------------------------------------------------
+
+function Atributos({ atributos }: { atributos: Producto["atributos"] }) {
+  const visibles = Object.entries(atributos).slice(0, 3);
+  if (!visibles.length) return null;
+  return (
+    <span className={estilos.atributos}>
+      {visibles.map(([clave, valor]) => (
+        <span key={clave} className={estilos.atributo}>
+          {clave.replace(/_/g, " ")}: {Array.isArray(valor) ? valor.join(", ") : String(valor)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function TarjetaProducto({ producto, alTocar }: { producto: Producto; alTocar?: (producto: Producto) => void }) {
+  const sinStock = producto.stock != null && producto.stock <= 0;
+  const contenido = (
+    <>
+      <span className={estilos.miniatura}>
+        {producto.imagen
+          ? <img src={producto.imagen} alt="" loading="lazy" />
+          : <span aria-hidden="true">{(producto.categoria ?? "?").slice(0, 3).toUpperCase()}</span>}
+      </span>
+      <span className={estilos.datosProducto}>
+        <span className={estilos.nombreProducto}>{producto.nombre}</span>
+        <span className={estilos.codigo}>{producto.codigo}{producto.marca ? ` · ${producto.marca}` : ""}</span>
+        <Atributos atributos={producto.atributos} />
+      </span>
+      <span className={estilos.precioProducto}>
+        <strong>{precio(producto.precio)}</strong>
+        <span className={sinStock ? estilos.mal : estilos.bien}>{sinStock ? "Sin stock" : "En stock"}</span>
+      </span>
+    </>
+  );
+  return alTocar
+    ? <button type="button" className={estilos.producto} onClick={() => alTocar(producto)}>{contenido}</button>
+    : <div className={estilos.producto}>{contenido}</div>;
+}
+
+function ListaProductos({ productos, alTocar }: {
+  productos: Producto[]; alTocar?: (producto: Producto) => void;
+}) {
+  const [todos, setTodos] = useState(false);
+  const visibles = todos ? productos : productos.slice(0, 4);
+  return (
+    <div className={estilos.bloque}>
+      {visibles.map((producto) => <TarjetaProducto key={producto.codigo} producto={producto} alTocar={alTocar} />)}
+      {productos.length > visibles.length && (
+        <button type="button" className={estilos.enlace} onClick={() => setTodos(true)}>
+          Ver {productos.length - visibles.length} más
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TarjetaArmado({ armado, vigente, textoConfirmar, alConfirmar }: {
+  armado: Armado; vigente: boolean; textoConfirmar: string;
+  alConfirmar?: (pedido: ItemPedido[], armado: Armado) => void;
+}) {
+  const compatibilidad = COMPATIBILIDAD[armado.compatibilidad.estado] ?? COMPATIBILIDAD.sin_verificar;
+  const pendientes = armado.compatibilidad.reglas.filter((regla) => regla.estado !== "cumple");
+  const excedido = armado.dentro_del_presupuesto === false;
+  return (
+    <div className={estilos.armado}>
+      <div className={estilos.armadoCabecera}>
+        <strong>Tu armado{armado.perfil_uso ? ` · ${armado.perfil_uso}` : ""}</strong>
+        <span className={`${estilos.insignia} ${compatibilidad.tono}`}>{compatibilidad.texto}</span>
+      </div>
+      {armado.componentes.length === 0 && <p className={estilos.nota}>Todavía no tiene piezas.</p>}
+      <ul className={estilos.piezas}>
+        {armado.componentes.map(({ lugar, cantidad, producto }) => (
+          <li key={lugar}>
+            <span className={estilos.lugar}>{LUGARES[lugar] ?? lugar}</span>
+            <span className={estilos.nombrePieza}>
+              {cantidad > 1 ? `${cantidad} × ` : ""}{producto.nombre}
+              <span className={estilos.codigo}>{producto.codigo}</span>
+            </span>
+            <span className={estilos.precioPieza}>{precio(producto.precio)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className={estilos.total}>
+        <span>Total</span>
+        <strong className={excedido ? estilos.mal : undefined}>{precio(armado.total)}</strong>
+      </div>
+      {armado.presupuesto != null && (
+        <p className={estilos.nota}>
+          Presupuesto: {precio(armado.presupuesto)}{excedido ? " — el armado lo supera" : ""}
+        </p>
+      )}
+      {pendientes.length > 0 && (
+        <ul className={estilos.reglas}>
+          {pendientes.map((regla) => (
+            <li key={regla.regla} className={regla.estado === "no_cumple" ? estilos.mal : estilos.duda}>
+              {regla.estado === "no_cumple" ? "No es compatible: " : "Sin datos: "}{regla.detalle}
+            </li>
+          ))}
+        </ul>
+      )}
+      {vigente && alConfirmar && (
+        <>
+          <button type="button" className={estilos.confirmar} disabled={!armado.se_puede_confirmar}
+            onClick={() => alConfirmar(armado.pedido, armado)}>
+            {textoConfirmar}
+          </button>
+          {!armado.se_puede_confirmar && armado.motivos_para_no_confirmar.length > 0 && (
+            <p className={estilos.nota}>Todavía no se puede cargar: {armado.motivos_para_no_confirmar.join(" · ")}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Fuentes({ fuentes }: { fuentes: Fuente[] }) {
+  return (
+    <details className={estilos.fuentes}>
+      <summary>Fuentes consultadas ({fuentes.length})</summary>
+      <ul>
+        {fuentes.map((fuente, i) => (
+          <li key={i}>
+            {fuente.url
+              ? <a href={fuente.url} target="_blank" rel="noopener noreferrer">{fuente.titulo}</a>
+              : fuente.titulo}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+// --- Componente ---------------------------------------------------------------------------
+
+export function ChatAgente({
+  endpoint = "/api/agente",
+  titulo = "Asistente de compra",
+  subtitulo = "Todo Computación",
+  sugerencias = SUGERENCIAS,
+  mostrarEstados = true,
+  textoConfirmar = "Cargar en Armá tu PC",
+  onConfirmarArmado,
+  onVerProducto,
+  abiertoInicial = false,
+}: PropsChatAgente) {
+  const [abierto, setAbierto] = useState(abiertoInicial);
+  const [borrador, setBorrador] = useState("");
+  const { turnos, respondiendo, recuperando, enviar, detener, recuperar, nuevaConversacion } = useChatAgente(endpoint);
+  const idPanel = useId();
+  const lista = useRef<HTMLDivElement>(null);
+  const entrada = useRef<HTMLTextAreaElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!abierto) return;
+    void recuperar();
+    entrada.current?.focus();
+  }, [abierto, recuperar]);
+
+  // Con cada novedad, la conversación baja hasta lo último.
+  useEffect(() => {
+    lista.current?.scrollTo({ top: lista.current.scrollHeight });
+  }, [turnos, abierto]);
+
+  const cerrar = () => {
+    setAbierto(false);
+    boton.current?.focus();
+  };
+
+  const mandar = (texto: string) => {
+    void enviar(texto);
+    setBorrador("");
+    if (entrada.current) entrada.current.style.height = "auto";
+  };
+
+  const alEnviar = (evento: FormEvent) => {
+    evento.preventDefault();
+    mandar(borrador);
+  };
+
+  const alTeclear = (evento: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (evento.key === "Enter" && !evento.shiftKey && !evento.nativeEvent.isComposing) {
+      evento.preventDefault();
+      if (!respondiendo) mandar(borrador);
+    }
+  };
+
+  const ultimo = turnos[turnos.length - 1];
+  // Solo el armado más reciente se puede cargar: los anteriores quedaron viejos.
+  const turnoDelArmado = [...turnos].reverse().find((turno) => turno.items.some((item) => item.tipo === "armado"))?.id;
+
+  const dibujar = (turno: Turno, item: Item, i: number) => {
+    switch (item.tipo) {
+      case "texto":
+        return <TextoAgente key={i} texto={item.texto} />;
+      case "productos":
+        return <ListaProductos key={i} productos={item.productos} alTocar={onVerProducto} />;
+      case "armado":
+        return (
+          <TarjetaArmado key={i} armado={item.armado} vigente={turno.id === turnoDelArmado}
+            textoConfirmar={textoConfirmar} alConfirmar={onConfirmarArmado} />
+        );
+      case "pregunta": {
+        const sePuedeResponder = turno === ultimo && !respondiendo;
+        return (
+          <div key={i} className={estilos.pregunta}>
+            <p>{item.pregunta}</p>
+            <div className={estilos.opciones}>
+              {item.opciones.map((opcion) => (
+                <button key={opcion} type="button" disabled={!sePuedeResponder} onClick={() => mandar(opcion)}>
+                  {opcion}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      }
+      case "fuentes":
+        return <Fuentes key={i} fuentes={item.fuentes} />;
+      case "error":
+        return <p key={i} className={estilos.error} role="alert">{item.mensaje}</p>;
+    }
+  };
+
+  return (
+    <div className={estilos.raiz} onKeyDown={(evento) => evento.key === "Escape" && abierto && cerrar()}>
+      {abierto && (
+        <section id={idPanel} className={estilos.panel} role="dialog" aria-label={titulo}>
+          <header className={estilos.cabecera}>
+            <span className={estilos.avatar} aria-hidden="true"><IconoChat /></span>
+            <span className={estilos.titulos}>
+              <strong>{titulo}</strong>
+              <span>{subtitulo}</span>
+            </span>
+            <button type="button" className={estilos.accion} onClick={nuevaConversacion} disabled={!turnos.length}
+              title="Empezar una conversación nueva" aria-label="Empezar una conversación nueva">
+              <IconoNueva />
+            </button>
+            <button type="button" className={estilos.accion} onClick={cerrar} title="Cerrar" aria-label="Cerrar el chat">
+              <IconoCerrar />
+            </button>
+          </header>
+
+          <div ref={lista} className={estilos.mensajes} aria-live="polite">
+            {turnos.length === 0 && (
+              <div className={estilos.bienvenida}>
+                <p className={estilos.saludo}>¡Hola! Soy el asistente de Todo Computación.</p>
+                <p>
+                  Te ayudo a encontrar productos y a armar una PC compatible con tu presupuesto.
+                  {recuperando ? " Recuperando tu conversación…" : ""}
+                </p>
+                <div className={estilos.sugerencias}>
+                  {sugerencias.map((sugerencia) => (
+                    <button key={sugerencia} type="button" onClick={() => mandar(sugerencia)} disabled={respondiendo}>
+                      {sugerencia}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {turnos.map((turno) => (
+              <div key={turno.id} className={estilos.turno}>
+                <p className={estilos.usuario}>{turno.usuario}</p>
+                <div className={estilos.agente}>
+                  {turno.items.map((item, i) => dibujar(turno, item, i))}
+                  {turno.enCurso && (
+                    <p className={estilos.estado}>
+                      <span className={estilos.puntos} aria-hidden="true"><i /><i /><i /></span>
+                      {mostrarEstados ? (turno.estado ?? "Escribiendo…") : "Escribiendo…"}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <form className={estilos.redactor} onSubmit={alEnviar}>
+            <textarea ref={entrada} rows={1} value={borrador} maxLength={2000}
+              placeholder="Escribí tu consulta…" aria-label="Mensaje para el asistente"
+              onChange={(evento) => {
+                setBorrador(evento.target.value);
+                evento.target.style.height = "auto";
+                evento.target.style.height = `${Math.min(evento.target.scrollHeight, 120)}px`;
+              }}
+              onKeyDown={alTeclear} />
+            {respondiendo ? (
+              <button type="button" className={estilos.enviar} onClick={detener} aria-label="Detener la respuesta"
+                title="Detener">
+                <IconoDetener />
+              </button>
+            ) : (
+              <button type="submit" className={estilos.enviar} disabled={!borrador.trim()} aria-label="Enviar"
+                title="Enviar">
+                <IconoEnviar />
+              </button>
+            )}
+          </form>
+          <p className={estilos.pie}>El asistente puede equivocarse. Precio y stock se confirman al cargar el pedido.</p>
+        </section>
+      )}
+
+      <button ref={boton} type="button" className={`${estilos.boton} ${abierto ? estilos.botonAbierto : ""}`}
+        onClick={() => (abierto ? cerrar() : setAbierto(true))}
+        aria-expanded={abierto} aria-controls={abierto ? idPanel : undefined}
+        aria-label={abierto ? "Cerrar el asistente" : "Abrir el asistente de compra"}>
+        <span className={estilos.botonIcono}>{abierto ? <IconoCerrar /> : <IconoChat />}</span>
+        {!abierto && <span className={estilos.botonTexto}>¿Te ayudo?</span>}
+        {!abierto && <span className={estilos.punto} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}

@@ -10,6 +10,12 @@ from mcp_tienda.ingesta.extraccion import EXTRACTORES, extraer_atributos, limpia
 from mcp_tienda.ingesta.generar_catalogo_prueba import generar
 
 
+def con_dato(atributos: dict) -> dict:
+    """Solo los atributos que se pudieron leer. Los esquemas también tienen atributos que hoy trae
+    solo el catálogo real de la tienda (los lee formato_amn.py): en texto libre quedan en None."""
+    return {clave: valor for clave, valor in atributos.items() if valor is not None}
+
+
 def test_cada_atributo_del_esquema_tiene_extractor():
     for categoria, esquema in cargar_esquemas().items():
         assert categoria in EXTRACTORES, f"falta extractor para {categoria}"
@@ -48,7 +54,7 @@ def test_placa_ignora_conector_atx_de_24_pines():
 
 def test_placa_micro_atx_por_chipset_m():
     a = extraer_atributos("motherboard", "Gigabyte B550M DS3H", "Memoria DDR4")
-    assert a == {"socket": "AM4", "tipo_ram": "DDR4", "formato": "Micro-ATX"}
+    assert con_dato(a) == {"socket": "AM4", "tipo_ram": "DDR4", "formato": "Micro-ATX"}
 
 
 def test_placa_ddr_d4_en_el_nombre():
@@ -61,7 +67,7 @@ def test_ram_kit_suma_capacidad():
 
 def test_gpu_ignora_fuente_recomendada_y_pasa_cm_a_mm():
     a = extraer_atributos("gpu", "RTX 4060 8GB", "Fuente recomendada: 550W. Largo: 22,7 cm. TBP 115 W")
-    assert a == {"vram_gb": 8, "consumo_w": 115, "largo_mm": 227}
+    assert con_dato(a) == {"vram_gb": 8, "consumo_w": 115, "largo_mm": 227}
 
 
 def test_gpu_dimensiones():
@@ -70,7 +76,7 @@ def test_gpu_dimensiones():
 
 def test_fuente_ignora_potencia_pico():
     a = extraer_atributos("fuente", "Fuente genérica", "500W reales. Potencia pico 600W. Sin certificación")
-    assert a == {"potencia_w": 500, "certificacion": "Sin certificación"}
+    assert con_dato(a) == {"potencia_w": 500, "certificacion": "Sin certificación"}
 
 
 def test_fuente_sin_certificacion_80_plus_no_es_white():
@@ -79,14 +85,14 @@ def test_fuente_sin_certificacion_80_plus_no_es_white():
 
 
 def test_fuente_potencia_desde_modelo():
-    assert extraer_atributos("fuente", "Corsair RM750e", "Eficiencia 80+ Gold") == {
+    assert con_dato(extraer_atributos("fuente", "Corsair RM750e", "Eficiencia 80+ Gold")) == {
         "potencia_w": 750, "certificacion": "80 Plus Gold"}
 
 
 def test_gabinete_ignora_fuente_atx_y_expande_formatos():
     a = extraer_atributos("gabinete", "Gabinete Versa H18",
                           "Formato Micro ATX. Soporta fuente ATX (no incluida). VGA hasta 35 cm")
-    assert a == {"formatos_admitidos": ["Micro-ATX", "Mini-ITX"], "largo_max_gpu_mm": 350}
+    assert con_dato(a) == {"formatos_admitidos": ["Micro-ATX", "Mini-ITX"], "largo_max_gpu_mm": 350}
 
 
 def test_gabinete_no_confunde_cooler_con_gpu():

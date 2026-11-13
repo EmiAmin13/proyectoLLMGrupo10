@@ -13,3 +13,14 @@ atributos:
   frecuencia_mhz:
     tipo: entero
     unidad: MHz
+  # --- Datos que hoy solo trae el catálogo real de la tienda (los lee ingesta/formato_amn.py) ---
+  modulos:
+    tipo: entero
+    unidad: módulos
+    opcional: true
+    descripcion: Cuántos módulos trae el producto (un kit 2x8GB trae 2). Cada módulo ocupa una ranura.
+  formato_modulo:
+    tipo: texto
+    valores: [DIMM, SODIMM, ECC]
+    opcional: true
+    descripcion: DIMM es la de PC de escritorio. SODIMM es de notebook y ECC de servidor; no van en el armado.

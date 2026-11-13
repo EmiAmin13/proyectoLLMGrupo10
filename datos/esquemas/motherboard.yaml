@@ -12,3 +12,20 @@ atributos:
   formato:
     tipo: texto
     valores: [E-ATX, ATX, Micro-ATX, Mini-ITX]
+  # --- Datos que hoy solo trae el catálogo real de la tienda (los lee ingesta/formato_amn.py) ---
+  generaciones:
+    tipo: lista
+    opcional: true
+    descripcion: Generaciones de CPU que soporta, con la numeración de la tienda (ver cpu.generacion).
+  ranuras_ram:
+    tipo: entero
+    unidad: ranuras
+    opcional: true
+  puertos_sata:
+    tipo: entero
+    unidad: puertos
+    opcional: true
+  ranuras_m2:
+    tipo: entero
+    unidad: ranuras
+    opcional: true

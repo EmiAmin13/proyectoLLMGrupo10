@@ -14,3 +14,13 @@ atributos:
     unidad: mm
     opcional: true
     descripcion: Largo máximo de placa de video. Agregado al esquema de CLAUDE.md para la regla de largo.
+  # --- Datos que hoy solo trae el catálogo real de la tienda (los lee ingesta/formato_amn.py) ---
+  incluye_fuente:
+    tipo: texto
+    valores: [si, "no"]
+    opcional: true
+  potencia_fuente_w:
+    tipo: entero
+    unidad: W
+    opcional: true
+    descripcion: Potencia de la fuente incluida, si trae.
