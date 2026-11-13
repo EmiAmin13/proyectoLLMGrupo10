@@ -134,8 +134,8 @@ def crear_tool_rag(base_conocimiento=None) -> BaseTool:
     def consultar_caracteristicas(query: str, runtime: ToolRuntime[Context]) -> Command:
         """Busca en la documentación propia de la tienda: qué es cada gama (baja, media, alta), qué
         características importan para cada actividad (oficina, juegos, diseño, edición), la tabla de
-        CPU y GPU por gama, la guía de compatibilidad, el tutorial para armar una PC y las guías de
-        compra (UPS, cables, cámaras).
+        CPU y GPU por gama, cómo repartir el presupuesto entre los componentes según la gama, la guía
+        de compatibilidad, el tutorial para armar una PC y las guías de compra (UPS, cables, cámaras).
 
         Devuelve fragmentos numerados con su archivo de origen. Usala para explicar y para ubicar un
         pedido en una gama; citá el archivo de cada dato que uses.

@@ -28,7 +28,7 @@ Si el usuario nombra un juego o un programa, buscá primero sus requisitos y ubi
 4. Para cada pieza:
    - `buscar_productos` con `categoria` y con `compatible_con` igual a las piezas ya elegidas, por ejemplo `{"cpu": "CPU002", "motherboard": "MOT003"}`. Así solo recibís candidatos que encajan.
    - Para cpu y gpu podés filtrar por `gama` (baja, media, alta).
-   - Usá `precio_max` para no pasarte: repartí el presupuesto según el uso (en juegos la placa de video se lleva la mayor parte; en oficina, casi nada).
+   - Usá `precio_max` para no pasarte. Para saber cuánto destinar a cada pieza, consultá antes `consultar_caracteristicas` con «reparto del presupuesto en gama media» (o la gama que corresponda): devuelve qué porcentaje del presupuesto se lleva cada componente con los precios de la tienda. No repartas de memoria.
    - `agregar_o_reemplazar_componente` con el `lugar` y el `codigo` elegido.
    - Marcá el item como `done` en los TODOs.
 5. Al terminar, `obtener_configuracion` y revisá:

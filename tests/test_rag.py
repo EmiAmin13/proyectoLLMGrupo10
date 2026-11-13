@@ -128,9 +128,11 @@ def test_sin_base_vectorial_la_tool_lo_dice_en_vez_de_romper(cliente, tmp_path, 
     tools._base_conocimiento.cache_clear()
 
 
-def test_los_seis_documentos_existen_con_encabezado():
+def test_los_documentos_existen_con_encabezado():
+    # Los seis que escribe el grupo, más el reparto del presupuesto, que genera
+    # evaluacion/reparto_presupuesto.py con los precios del catálogo real.
     esperados = {"gamas.md", "caracteristicas_por_actividad.md", "tabla_cpu_gpu_por_gama.md",
-                 "guia_compatibilidad.md", "tutorial_armado_pc.md", "guias_de_compra.md"}
+                 "guia_compatibilidad.md", "tutorial_armado_pc.md", "guias_de_compra.md", "reparto_presupuesto.md"}
     assert {p.name for p in DOCS_DIR.glob("*.md")} == esperados
     for ruta in DOCS_DIR.glob("*.md"):
         contenido = ruta.read_text(encoding="utf-8")
@@ -179,4 +181,4 @@ def test_embeddings_reales_recuperan_por_significado(tmp_path):
 def test_cargar_documentos_reales_no_rompe():
     """Mientras el grupo no escriba los documentos, todos figuran como vacíos (y no se indexan)."""
     documentos, vacios = cargar_documentos()
-    assert len(documentos) + len(vacios) == 6
+    assert len(documentos) + len(vacios) == 7
