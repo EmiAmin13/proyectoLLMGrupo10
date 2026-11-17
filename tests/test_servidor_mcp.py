@@ -62,6 +62,15 @@ def test_los_errores_vuelven_como_dato(cliente):
     assert "error" in cliente.llamar_json("buscar_productos", compatible_con={"cpu": "CPU002"})[0]
 
 
+def test_un_argumento_invalido_no_corta_el_turno(cliente):
+    """Pasó con qwen3:4b: pidió categoria="placa de video" y el turno terminaba en una excepción."""
+    buscar = next(t for t in cliente.tools() if t.name == "buscar_productos")
+    mensaje = buscar.invoke({"type": "tool_call", "id": "1", "name": "buscar_productos",
+                             "args": {"categoria": "placa de video"}})
+    assert isinstance(mensaje, ToolMessage) and mensaje.status == "error"
+    assert "gpu" in mensaje.content   # el modelo ve las categorías válidas y puede corregir la llamada
+
+
 def test_verificar_compatibilidad_y_total_los_calcula_el_servidor(cliente, catalogo):
     reporte, datos = cliente.llamar_json("verificar_compatibilidad", **ARMADO)
     assert reporte["estado_general"] == "compatible"
