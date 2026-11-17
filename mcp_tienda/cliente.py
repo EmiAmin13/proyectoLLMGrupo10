@@ -104,6 +104,10 @@ class ClienteTienda:
             args_schema=tool.args_schema,
             func=ejecutar,
             response_format="content_and_artifact",   # (texto para el modelo, datos para la interfaz)
+            # Si el modelo manda un argumento inválido (por ejemplo categoria="placa de video"), el
+            # servidor lo rechaza y el adaptador lanza una excepción que cortaría el turno. Así, el
+            # error le vuelve al modelo como texto y puede corregir la llamada.
+            handle_tool_error=True,
         )
 
     def cerrar(self) -> None:
