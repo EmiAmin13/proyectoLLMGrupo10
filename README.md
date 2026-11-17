@@ -59,6 +59,11 @@ Se cambia en el `.env`, sin tocar código (`model.py`):
 | LM Studio | `MODEL_PROVIDER=lmstudio`, `MODEL_NAME=<id exacto del modelo cargado>` y `LMSTUDIO_BASE_URL=http://localhost:1234/v1` |
 | Modelo afinado | El mismo proveedor, con `MODEL_NAME=<nombre del modelo afinado>` |
 
+### Razonamiento y tamaño del contexto
+
+- **Razonamiento.** Qwen3 es un modelo de razonamiento y Ollama devuelve ese bloque aparte. Con `MODEL_RAZONAMIENTO=1` el modelo razona antes de cada paso y la interfaz lo muestra en vivo, separado de la respuesta final. Viene apagado (`0`) porque en un modelo local chico cada turno tarda bastante más; para la demo conviene prenderlo.
+- **Contexto (`MODEL_NUM_CTX`).** Ollama recorta en silencio lo que no entra. El prompt, los esquemas de las tools y la skill ya ocupan unos 5.000 tokens, y un armado completo de 8 piezas suma otros 7.000 en resultados de tools, así que con 8.192 el modelo puede perder el pedido original a mitad del armado. Si la máquina lo permite, usar `MODEL_NUM_CTX=16384` (unos 4,8 GB entre el modelo y el contexto, contra 3,7 GB con 8.192). Es una configuración local: cada uno la ajusta en su `.env`.
+
 ## Usar y medir
 
 | Qué | Comando |
