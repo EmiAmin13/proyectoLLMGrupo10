@@ -10,6 +10,7 @@ pyyaml>=6.0
 # Proveedores de modelos (locales)
 langchain-ollama>=1.0         # Ollama
 langchain-openai>=1.0         # LM Studio (servidor local compatible con OpenAI)
+langchain-google-genai>=3.0   # Gemini (proveedor en la nube, tier gratuito)
 
 # Tools
 langchain-tavily>=0.2         # Búsqueda web (Tavily)

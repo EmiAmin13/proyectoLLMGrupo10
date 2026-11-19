@@ -17,7 +17,7 @@ Para evitar alucinaciones en decisiones críticas, este proyecto no le permite a
 ## Requisitos
 
 - Python 3.11 o superior
-- Un modelo local con **tool calling**, servido por [Ollama](https://ollama.com) o LM Studio
+- Un modelo con **tool calling**: local, servido por [Ollama](https://ollama.com) o LM Studio, o Gemini en la nube (`GOOGLE_API_KEY` gratuita de [Google AI Studio](https://aistudio.google.com))
 - Un modelo de embeddings local para el RAG (por defecto `bge-m3`)
 - `TAVILY_API_KEY` ([Tavily](https://app.tavily.com)) para la búsqueda web
 
@@ -58,10 +58,22 @@ Se cambia en el `.env`, sin tocar código (`model.py`):
 | Ollama (por defecto) | `MODEL_PROVIDER=ollama` y `MODEL_NAME=qwen3:4b` |
 | LM Studio | `MODEL_PROVIDER=lmstudio`, `MODEL_NAME=<id exacto del modelo cargado>` y `LMSTUDIO_BASE_URL=http://localhost:1234/v1` |
 | Modelo afinado | El mismo proveedor, con `MODEL_NAME=<nombre del modelo afinado>` |
+| Gemini (en la nube) | `MODEL_PROVIDER=google_genai`, `MODEL_NAME=gemini-3.5-flash-lite` y `GOOGLE_API_KEY=<clave>` |
+
+Con Gemini, los embeddings del RAG siguen siendo locales (`bge-m3` en Ollama). El tier gratuito limita los pedidos por minuto: ante un error 429 el cliente reintenta con espera (`MODEL_REINTENTOS`, 6 por defecto).
+
+**Local contra nube, medido** sobre 4 pedidos de armado (juegos, oficina, edición de video y un pedido directo), con el catálogo de prueba y el mismo prompt:
+
+| | `qwen3:4b` en Ollama | `gemini-3.5-flash-lite` |
+|---|---|---|
+| Armados completos | 1 de 4 | 4 de 4 |
+| Compatibles | 0 de 4 confirmados | 4 de 4 |
+| Preguntas al usuario (en total) | 15 | 1 |
+| Tiempo de un armado | 3 a 6 min (con GPU de 16 GB) | 1 a 2 min |
 
 ### Razonamiento y tamaño del contexto
 
-- **Razonamiento.** Qwen3 es un modelo de razonamiento y Ollama devuelve ese bloque aparte. Con `MODEL_RAZONAMIENTO=1` el modelo razona antes de cada paso y la interfaz lo muestra en vivo, separado de la respuesta final. Viene apagado (`0`) porque en un modelo local chico cada turno tarda bastante más; para la demo conviene prenderlo.
+- **Razonamiento.** Qwen3 es un modelo de razonamiento y Ollama devuelve ese bloque aparte. Con `MODEL_RAZONAMIENTO=1` el modelo razona antes de cada paso y la interfaz lo muestra en vivo, separado de la respuesta final. Viene apagado (`0`) porque en un modelo local chico cada turno tarda bastante más; para la demo conviene prenderlo. Con Gemini, `MODEL_RAZONAMIENTO=1` pide además un resumen de lo que pensó (Gemini lo escribe en inglés).
 - **Contexto (`MODEL_NUM_CTX`).** Ollama recorta en silencio lo que no entra. El prompt, los esquemas de las tools y la skill ya ocupan unos 5.000 tokens, y un armado completo de 8 piezas suma otros 7.000 en resultados de tools, así que con 8.192 el modelo puede perder el pedido original a mitad del armado. Si la máquina lo permite, usar `MODEL_NUM_CTX=16384` (unos 4,8 GB entre el modelo y el contexto, contra 3,7 GB con 8.192). Es una configuración local: cada uno la ajusta en su `.env`.
 
 ## Usar y medir
