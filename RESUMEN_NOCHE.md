@@ -91,3 +91,26 @@ Al revisar todo el diff contra `main` se encontraron y corrigieron cuatro detall
 4. **`import math` dentro de función (`tools.py`):** movido desde `resolver_presupuesto` al encabezado de imports del módulo.
 
 Tests verificados tras las correcciones: `tests/test_recorte_historial.py` (`3 passed`) y `tests/test_montos_usuario.py` (`38 passed`).
+
+---
+
+## Mejoras adicionales (interfaz web, modelo/agente y RAG)
+
+Commits agregados luego de la revisión y actualización de documentación (`4e944cf`, `f72bb67`, `1696155`):
+
+- `1696155` — Parte E (`#9`, sin medir): instrucción en `PROMPT_SISTEMA` (`agente.py`) pidiendo razonar en español (falta probar a mano con `qwen3:4b`).
+- `6ab61b7` — **Bloque 1 (interfaz web, servicio y Streamlit):**
+  - `tools.py` + `servicio.py`: `buscar_pieza_armado` ahora pasa `artifact=datos` y `_resultado_publico` emite eventos `productos`, mostrando tarjetas también en el chat web y en Streamlit durante la entrevista.
+  - `app.py`: `pesos()` soporta presupuesto en texto (`"2 palos"`) sin fallar, y se sumaron títulos/detalles en Streamlit para `buscar_pieza_armado` y `validar_presupuesto`.
+  - `web/components/chat-agente/`: soporte de `critica` en reglas (`tipos.ts`), subtotales por `cantidad` en `TarjetaArmado`, distinción de avisos no críticos (`Aviso:` vs `Sin datos:`), tablas Markdown en `TextoAgente`, scroll inteligente (`pegadoAbajo`), botón **Reintentar** ante un error del último turno, conservación del `armadoGuardado` al reabrir conversaciones y aviso discreto al detener una respuesta vacía (`useChatAgente.ts`).
+  - `web/components/vista-armado/` y `web/app/page.tsx`: paso «Revisión» conectado a `armado.se_puede_confirmar`, subtotales por cantidad, detalle de reglas no cumplidas/avisos y botón **Cargar armado** también en la vista de prueba.
+- `17aaf60` — **Bloque 2 (modelo local y middlewares):**
+  - `agente.py`: middleware `sin_respuesta_vacia` que pide una vez texto visible si `qwen3:4b` devuelve vacío o `<think>` sin cerrar (sin guardar el intento descartado en `memoria.db`).
+  - `model.py` + `docs/AJUSTES_OLLAMA.md`: soporte opcional de `MODEL_KEEP_ALIVE` y `MODEL_NUM_GPU` desde `.env` en `ChatOllama`.
+- `f0c6ad6` — **Bloque 3 (desempate por intención en el RAG, `#29`):**
+  - `rag/consulta.py`: `_ordenar_por_intencion` prioriza `reparto_presupuesto.md` ante consultas de costo/porcentaje/presupuesto y `gamas.md` ante consultas de componentes de una gama entre los fragmentos recuperados (falta re-correr `uv run python -m evaluacion.rag` para medir con `bge-m3`).
+
+### Verificación final completa (tras Bloque 3)
+
+- **32 suites de Python (`uv run pytest -q -m "not ollama and not embeddings and not tavily" tests/<archivo>.py`):** **470 passed, 0 failed** (`3 deselected` por marcadores, `1 skipped` en `test_contrato_fuente.py`). Incluyen los nuevos tests en `test_servicio.py` (`18`), `test_app_botones.py` (`4`), `test_limpieza_historial.py` (`7`), `test_model.py` (`12`) y `test_rag_secciones.py` (`11`).
+- **Web (`npm --prefix web run typecheck` y `npm --prefix web run build`):** ambos pasaron sin errores (`tsc --noEmit` y `next build` compilado y exportado con éxito).
