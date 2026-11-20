@@ -114,3 +114,51 @@ Commits agregados luego de la revisión y actualización de documentación (`4e9
 
 - **32 suites de Python (`uv run pytest -q -m "not ollama and not embeddings and not tavily" tests/<archivo>.py`):** **470 passed, 0 failed** (`3 deselected` por marcadores, `1 skipped` en `test_contrato_fuente.py`). Incluyen los nuevos tests en `test_servicio.py` (`18`), `test_app_botones.py` (`4`), `test_limpieza_historial.py` (`7`), `test_model.py` (`12`) y `test_rag_secciones.py` (`11`).
 - **Web (`npm --prefix web run typecheck` y `npm --prefix web run build`):** ambos pasaron sin errores (`tsc --noEmit` y `next build` compilado y exportado con éxito).
+
+---
+
+## Paso 12: entrevista conducida por código (`#26`)
+
+Trabajo realizado sin supervisión en la rama **`paso-12-entrevista-por-codigo`** (partiendo de `paso-11-otros-problemas` `d9e0d1d`), sin modificar `web/`, `.env`, `TURNOS_MAXIMOS=8` ni pasar el estado de `#26` a `[x]`.
+
+### Commits del paso 12
+
+- `9470f49` — Paso 12 (`#26`): conducir la entrevista del armado por código sin pasar opciones por el modelo (`agente.py`, `tools.py`, `mcp_tienda/armado/montos.py`, `mcp_tienda/armado/requisitos.py`, `tests/test_entrevista_por_codigo.py` y ajustes en tests previos).
+- Commit siguiente de cierre — Guardar `evaluacion/resultados/armado_con_entrevista_paso12.json` y actualizar `PROBLEMAS_DETECTADOS.md` y `RESUMEN_NOCHE.md`.
+
+### Suites de tests (paso 12)
+
+- **33 suites completas de Python (`uv run pytest -q -m "not ollama and not embeddings and not tavily" tests/<archivo>.py` de a una):** **479 passed, 0 failed** (`3 deselected`, `1 skipped` en `test_contrato_fuente.py`).
+- **Suite nueva `tests/test_entrevista_por_codigo.py`:** `9 passed` (avance con 0 llamadas al modelo falso, texto libre no registra opción, entrevista completa guarda perfil y avisa al modelo, argumentos inventados ignorados, presupuesto en frases con `1080p`/`4K` y detección de ambiguo, requisitos `sin datos` sin preguntar gama).
+- **Suites clave verificadas:** `test_entrevista_tools.py` (`12 passed`), `test_entrevista.py` (`22 passed`), `test_servicio.py` (`18 passed`), `test_app_botones.py` (`4 passed`), `test_requisitos.py` (`32 passed`), `test_model.py` (`12 passed`).
+
+### Medición única (`evaluacion/resultados/armado_con_entrevista_paso12.json`)
+
+Corrida `uv run python -m evaluacion.armado_con_entrevista --semillas 1` (`qwen3:4b`, `MODEL_NUM_CTX=8192`, Ollama `0.40.16`, `datos/catalogo_real.sqlite`):
+
+| Métrica | Paso 10 cierre (9 corridas) | Paso 10 cierre (semilla 1) | Paso 12 (semilla 1) |
+|---|---|---|---|
+| Entrevista completa | `1/9` | `0/3` | **`3/3`** |
+| Perfil correcto | `1/9` | `0/3` | **`3/3`** |
+| Preguntas de gama fuera de entrevista | `19` | `9` | **`0`** |
+| Armados completos | `0/9` | `0/3` | **`2/3`** |
+| Compatibles | `0/9` | `0/3` | **`2/3`** |
+| Se pueden confirmar | `0/9` | `0/3` | **`2/3`** |
+| Dentro del presupuesto | `5/9` | `1/3` | **`3/3`** |
+| Con críticas sin datos | `0/9` | `0/3` | **`0/3`** |
+| Afirmaciones sin tool | `0` | `0` | **`0`** |
+| Llamadas promedio | `15,3` | `14,3` | **`22,7`** |
+| Llamadas con error | `15` | `5` | **`3`** |
+| Tiempo promedio | `4,7 min` | `4,1 min` | **`3,1 min`** |
+
+**Turnos por etapa (`TURNOS_MAXIMOS=8`):**
+- **Fortnite 1080p** (`Tengo 2.800.000 y prefiero Intel`): 8 turnos totales — 6 preguntas de entrevista (turnos 1–6), armado completo y compatible de 7 piezas en turno 7 (`$ 1.677.300 <= $ 2.800.000`, `confirmar=True`, `0` errores) y cierre en turno 8 (`208,4 s`).
+- **Oficina** (`Tengo un millón`): 5 turnos totales — 4 preguntas de entrevista (turnos 1–4); en turno 5 inició configuración con `$ 1.000.000` y buscó `cpu`, pero preguntó `"¿Prefieres Intel o AMD?"` (el simulador no responde preferencia de marca y cerró sin agregar piezas, `0` errores, `34,7 s`).
+- **Edición de video 4K** (`Tengo 5.500.000`): 8 turnos totales — 5 preguntas de entrevista (turnos 1–5), armado compatible y confirmable de 6 piezas obligatorias en turno 6 (`$ 2.050.200 <= $ 5.500.000`, `confirmar=True`, `3` errores iniciales de códigos inventados frenados por `codigo_visto`) y cierre en turnos 7–8 (`313,7 s`). *Observación:* eligió CPU con video integrado (`R7870G`), por lo que quedó `confirmar=True`, pero omitió GPU dedicada, segundo disco (`almacenamiento_extra`) y `cantidad=2` en RAM (puso 16 GB en lugar de 32 GB).
+
+### Qué probar a mano en la app (paso 12)
+
+1. **Entrevista con botones de punta a punta:** pedir «Armame una PC para jugar Fortnite en 1080p. Tengo 2.800.000 y prefiero Intel», hacer clic en todas las opciones y comprobar que avanza sin demoras en cada botón, arma al final con Intel y **no vuelve a preguntar gama ni presupuesto**.
+2. **Pregunta fuera de opción en mitad de la entrevista:** ante una pregunta con botones (p. ej. monitor), escribir texto libre («¿Qué diferencia hay entre 1080p y 1440p?»), comprobar que el asistente responde la duda y permite seguir la entrevista.
+3. **Monto ambiguo o en dólares:** probar «Quiero armar una PC entre 1 y 2 millones» (o en dólares) y confirmar que completa la entrevista y luego pregunta cuál presupuesto usar sin adivinar.
+4. **Edición de video / 4K:** verificar en una conversación interactiva si al terminar la entrevista agrega GPU dedicada, `cantidad=2` en RAM (32 GB) y segundo disco, o si conviene reforzarlo en el aviso del perfil o skill.

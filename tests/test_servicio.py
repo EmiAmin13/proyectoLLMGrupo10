@@ -64,14 +64,28 @@ def test_busqueda_emite_estado_productos_y_texto(cliente):
 
 
 def test_armado_emite_el_pedido_para_cargar_en_la_pagina(cliente):
+    from mcp_tienda.armado.entrevista import siguiente
+
     cpu = _codigo(cliente, "cpu")
-    http = _cliente_http(
-        cliente,
-        llamada("iniciar_configuracion", {"presupuesto": 900000, "perfil_uso": "oficina"}, "c1"),
-        buscar("cpu"),
-        llamada("agregar_o_reemplazar_componente", {"lugar": "cpu", "codigo": cpu}, "c2"),
-        texto("Ya puse el procesador."),
+    perfil = siguiente({"uso": "Oficina o estudio", "multitarea": "Lo normal", "archivos": "No tanto", "mejora": "No"})[
+        "perfil"
+    ]
+    memoria = InMemorySaver()
+    agente = crear_agente(
+        modelo=modelo_con(
+            llamada("iniciar_configuracion", {"presupuesto": 900000, "perfil_uso": "oficina"}, "c1"),
+            buscar("cpu"),
+            llamada("agregar_o_reemplazar_componente", {"lugar": "cpu", "codigo": cpu}, "c2"),
+            texto("Ya puse el procesador."),
+        ),
+        cliente=cliente,
+        checkpointer=memoria,
     )
+    agente.update_state(
+        {"configurable": {"thread_id": "conv-armado"}},
+        {"entrevista": {"respuestas": {}, "pendiente": None, "perfil": perfil, "presupuesto": 900000}},
+    )
+    http = TestClient(crear_app(agente))
     eventos = _chat(http, "Armame una PC de oficina", "conv-armado")
     armados = [e["armado"] for e in eventos if e["tipo"] == "armado"]
     assert len(armados) == 2 and armados[0]["componentes"] == []
@@ -94,7 +108,7 @@ def test_pregunta_con_opciones_termina_el_turno(cliente):
     # El modelo falso tiene una sola respuesta: si el agente lo volviera a consultar, el turno fallaría.
     http = _cliente_http(
         cliente, llamada("preguntar_al_usuario", {"pregunta": "¿Intel o AMD?", "opciones": ["Intel", "AMD", "AMD "]}))
-    eventos = _chat(http, "Quiero armar una PC")
+    eventos = _chat(http, "Busco un procesador")
     assert [e["tipo"] for e in eventos] == ["inicio", "pregunta", "fin"]
     assert eventos[1] == {"tipo": "pregunta", "visibilidad": "mostrar", "pregunta": "¿Intel o AMD?",
                           "opciones": ["Intel", "AMD"]}
@@ -247,23 +261,19 @@ def test_modelo_no_permitido_rechaza_sin_ejecutar_el_turno(cliente, monkeypatch)
 
 
 def test_siguiente_pregunta_armado_no_emite_estado_ni_pregunta(cliente):
-    """Versión 1 de la entrevista: solo preguntar_al_usuario emite el evento `pregunta` al cliente."""
+    """Solo preguntar_al_usuario emite `pregunta`; al pedir una PC el código inicia la entrevista sin LLM."""
     internos = [
         {"tipo": "llamada", "id": "e1", "nombre": "siguiente_pregunta_armado", "args": {}},
         {"tipo": "resultado", "id": "e1", "texto": "{}", "datos": {"pregunta": "ignorar", "opciones": ["A", "B"]}},
     ]
     assert list(eventos_publicos(internos)) == []
 
-    http = _cliente_http(
-        cliente,
-        llamada("siguiente_pregunta_armado", {}, "e1"),
-        llamada("preguntar_al_usuario", {"pregunta": "¿Para qué la vas a usar?",
-                                         "opciones": ["Oficina o estudio", "Jugar"]}, "p1"),
-    )
+    http = _cliente_http(cliente)   # modelo sin respuestas: demuestra que el inicio lo conduce el código
     eventos = _chat(http, "Quiero armar una PC")
     assert [e["tipo"] for e in eventos] == ["inicio", "pregunta", "fin"]
-    assert eventos[1] == {"tipo": "pregunta", "visibilidad": "mostrar", "pregunta": "¿Para qué la vas a usar?",
-                          "opciones": ["Oficina o estudio", "Jugar"]}
+    assert eventos[1] == {"tipo": "pregunta", "visibilidad": "mostrar",
+                          "pregunta": "¿Para qué la vas a usar principalmente?",
+                          "opciones": ["Oficina o estudio", "Jugar", "Diseño o edición de video", "Programar"]}
 
 
 def test_buscar_pieza_armado_emite_estado_y_productos(cliente):

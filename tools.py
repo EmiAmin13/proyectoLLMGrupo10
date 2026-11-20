@@ -26,6 +26,7 @@ from langchain.messages import ToolMessage
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic import BaseModel, ConfigDict, Field
 from typing_extensions import TypedDict
 
 import armado
@@ -63,13 +64,13 @@ def _merge_sources(actuales: list | None, nuevas: list) -> list:
 
 
 def _merge_entrevista(actual: dict | None, nueva: dict) -> dict:
-    """Reducer: si el modelo llama a la entrevista dos veces en un mismo paso, se juntan las respuestas.
+    """Reducer: junta respuestas y conserva metadatos previos (como presupuesto) en el mismo paso.
 
     Sin esto LangGraph rechaza las dos escrituras («Can receive only one value per step»).
     """
     if not actual:
         return nueva
-    return {**nueva, "respuestas": {**(actual.get("respuestas") or {}), **(nueva.get("respuestas") or {})}}
+    return {**actual, **nueva, "respuestas": {**(actual.get("respuestas") or {}), **(nueva.get("respuestas") or {})}}
 
 
 class EstadoTienda(AgentState):
@@ -504,7 +505,15 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                             artifact={"configuracion": config})
         return _guardar(runtime, verificada)
 
-    @tool
+    class _ArgsSiguientePregunta(BaseModel):
+        # qwen3:4b suele pasar campos inventados (perfil, completa, pregunta, opciones); se ignoran sin fallar.
+        model_config = ConfigDict(extra="ignore")
+        respuesta: str | None = Field(
+            default=None,
+            description="Opción exacta elegida por el usuario. Omitir en la primera llamada.",
+        )
+
+    @tool(args_schema=_ArgsSiguientePregunta)
     def siguiente_pregunta_armado(runtime: ToolRuntime[Context], respuesta: str | None = None) -> Command:
         """Entrevista para armar una PC: dice qué preguntarle al usuario, o da el perfil cuando ya tiene todo.
 
@@ -516,6 +525,20 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         estado = runtime.state.get("entrevista") or {}
         respuestas = dict(estado.get("respuestas") or {})
         pendiente = estado.get("pendiente")
+        presupuesto = estado.get("presupuesto")
+        presupuesto_motivo = estado.get("presupuesto_motivo")
+        if presupuesto is None and "presupuesto" not in estado:
+            # Si el usuario ya dio el presupuesto en su mensaje inicial, se interpreta por código.
+            for mensaje in reversed(runtime.state.get("messages", [])):
+                if getattr(mensaje, "type", None) == "human":
+                    interpretado = montos.extraer_presupuesto_mensaje(mensaje.text)
+                    if interpretado is not None:
+                        if interpretado.get("monto") is not None:
+                            presupuesto = interpretado["monto"]
+                            presupuesto_motivo = None
+                        else:
+                            presupuesto_motivo = interpretado.get("motivo")
+                        break
         if respuesta is not None:
             if pendiente is None:
                 return _error(runtime, "No hay ninguna pregunta pendiente: llamala sin respuesta para empezar.")
@@ -525,9 +548,15 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         except ErrorEntrevista as e:
             return _error(runtime, str(e))   # la respuesta no sirve: el estado no cambia
         if resultado["completa"]:
-            nuevo = {"respuestas": respuestas, "pendiente": None, "perfil": resultado["perfil"]}
+            nuevo = {"respuestas": respuestas, "pendiente": None, "perfil": resultado["perfil"],
+                     "presupuesto": presupuesto}
+            if presupuesto is not None:
+                resultado = {**resultado, "presupuesto": presupuesto}
         else:
-            nuevo = {"respuestas": respuestas, "pendiente": resultado["pregunta"]["id"], "perfil": None}
+            nuevo = {"respuestas": respuestas, "pendiente": resultado["pregunta"]["id"], "perfil": None,
+                     "presupuesto": presupuesto}
+        if presupuesto_motivo:
+            nuevo["presupuesto_motivo"] = presupuesto_motivo
         return _respond(runtime, _json(resultado), entrevista=nuevo)
 
     @tool
@@ -610,18 +639,35 @@ def es_pregunta_de_gamas(opciones: list[str]) -> bool:
     return len({_gama_de(o) for o in opciones} - {None}) >= 2
 
 
-def aviso_sin_datos(pregunta: str, opciones: list[str], requisitos: dict | None) -> str:
-    """Si se pregunta la gama porque los requisitos no están en la tabla, el código lo explica (problema 8).
+def aviso_sin_datos(pregunta: str, opciones: list[str], requisitos: dict | None,
+                    entrevista: dict | None = None) -> tuple[str, list[str], dict | None]:
+    """Si los requisitos no están en la tabla, no pregunta la gama: sigue la entrevista o usa el perfil (paso 12).
 
-    El modelo no lo decía (0 de 5 corridas): preguntaba la gama sin contar por qué.
+    Antes avisaba por qué preguntaba la gama; con «sin datos» la gama ahora sale siempre de la entrevista.
     """
     requisitos = requisitos or {}
     if requisitos.get("gama_sugerida") or not requisitos.get("sin_datos") or not es_pregunta_de_gamas(opciones):
-        return pregunta
+        return pregunta, opciones, None
     modelos = requisitos["sin_datos"]
     lista = ", ".join(modelos[:4]) + (", …" if len(modelos) > 4 else "")
-    aviso = f"No pude ubicar estos requisitos en una gama: sus modelos ({lista}) no están en la tabla de referencia."
-    return pregunta if pregunta.startswith("No pude ubicar") else f"{aviso} {pregunta}"
+    entrevista = entrevista or {}
+    if entrevista.get("perfil"):
+        # Con el perfil ya definido, las opciones de gama son la pregunta del presupuesto
+        # («Gama media (cerca de $ …)», regla 15): se deja pasar tal cual.
+        return pregunta, opciones, None
+    respuestas = dict(entrevista.get("respuestas") or {})
+    siguiente = siguiente_entrevista(respuestas)
+    if siguiente["completa"]:
+        perfil = siguiente["perfil"]
+        nueva = {**entrevista, "respuestas": respuestas, "pendiente": None, "perfil": perfil}
+        texto = (f"Los modelos de los requisitos ({lista}) no están en la tabla de referencia; "
+                 f"usamos el perfil definido ({perfil['nombre']}).")
+        return texto, ["Armar la PC"], nueva
+    preg = siguiente["pregunta"]
+    nueva = {**entrevista, "respuestas": respuestas, "pendiente": preg["id"], "perfil": None}
+    texto = (f"No pude ubicar estos requisitos ({lista}) en la tabla de referencia; "
+             f"definimos el equipo según tu uso. {preg['pregunta']}")
+    return texto, list(preg["opciones"]), nueva
 
 
 def marcar_gama_sugerida(opciones: list[str], gama: str | None) -> list[str]:
@@ -648,11 +694,13 @@ def preguntar_al_usuario(pregunta: str, opciones: list[str], runtime: ToolRuntim
     """
     opciones = list(dict.fromkeys(o.strip() for o in opciones if o and o.strip()))[:MAX_OPCIONES]
     requisitos = runtime.state.get("requisitos")
+    entrevista = runtime.state.get("entrevista")
     opciones = marcar_gama_sugerida(opciones, (requisitos or {}).get("gama_sugerida"))
-    pregunta = aviso_sin_datos(pregunta, opciones, requisitos)
+    pregunta, opciones, nueva_entrevista = aviso_sin_datos(pregunta, opciones, requisitos, entrevista)
+    extra = {"entrevista": nueva_entrevista} if nueva_entrevista is not None else {}
     # El texto de la pregunta queda en el historial (así el modelo sabe qué preguntó);
     # la interfaz recibe la pregunta y las opciones en `artifact` y dibuja los botones.
-    return _respond(runtime, pregunta, artifact={"pregunta": pregunta, "opciones": opciones})
+    return _respond(runtime, pregunta, artifact={"pregunta": pregunta, "opciones": opciones}, **extra)
 
 
 # --- Todas las tools ---------------------------------------------------------------
