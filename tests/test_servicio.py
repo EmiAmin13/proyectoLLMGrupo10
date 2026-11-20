@@ -55,7 +55,7 @@ def test_busqueda_emite_estado_productos_y_texto(cliente):
     estado, productos = eventos[1], eventos[2]
     # El aviso dice qué está haciendo, pero no con qué argumentos llamó a la tool.
     assert estado == {"tipo": "estado", "visibilidad": "opcional", "paso": "buscar_productos",
-                      "texto": "Buscando en el catálogo…"}
+                      "texto": "Buscando productos…"}
     assert "CAB002" in [p["codigo"] for p in productos["productos"]]
     assert set(productos["productos"][0]) == {"codigo", "nombre", "categoria", "marca", "precio", "stock", "imagen",
                                               "url", "atributos"}   # sin descripción ni campos internos
@@ -159,3 +159,88 @@ def test_pedidos_invalidos(cliente, cuerpo):
 
 def test_armado_publico_vacio():
     assert armado_publico(None) is None and armado_publico({}) is None
+
+
+def test_los_avisos_de_estado_son_los_que_se_muestran_en_el_chat():
+    """Lo que ve el cliente mientras el agente trabaja: qué hace, sin razonamiento ni argumentos."""
+    from servicio import ESTADOS
+    assert ESTADOS["buscar_productos"] == "Buscando productos…"
+    assert ESTADOS["buscar_especificaciones_web"] == "Buscando en internet…"
+    assert ESTADOS["buscar_pieza_armado"] == "Buscando piezas para el armado…"
+
+
+def test_modelo_ausente_usa_local(cliente, monkeypatch):
+    import servicio
+
+    monkeypatch.delenv("AGENTE_MODELOS_PERMITIDOS", raising=False)
+    elegidos: list[str] = []
+    memoria = InMemorySaver()
+    agente_local = crear_agente(modelo=modelo_con(texto("Respuesta local.")), cliente=cliente, checkpointer=memoria)
+
+    def _get_agent(opcion="local"):
+        elegidos.append(opcion)
+        return agente_local
+
+    monkeypatch.setattr(servicio, "get_agent", _get_agent)
+    http = TestClient(crear_app())
+    eventos = _chat(http, "hola")
+    assert elegidos == ["local"]
+    assert [e["tipo"] for e in eventos] == ["inicio", "texto", "fin"]
+    assert eventos[1]["texto"] == "Respuesta local."
+
+
+def test_modelo_permitido_elige_ese_agente(cliente, monkeypatch):
+    import servicio
+
+    monkeypatch.setenv("AGENTE_MODELOS_PERMITIDOS", "local, gemini")
+    monkeypatch.setenv("GOOGLE_API_KEY", "clave-de-prueba")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-de-prueba")
+    elegidos: list[str] = []
+    memoria = InMemorySaver()
+    agentes = {
+        "local": crear_agente(modelo=modelo_con(texto("Desde local.")), cliente=cliente, checkpointer=memoria),
+        "gemini": crear_agente(modelo=modelo_con(texto("Desde Gemini.")), cliente=cliente, checkpointer=memoria),
+    }
+
+    def _get_agent(opcion="local"):
+        elegidos.append(opcion)
+        return agentes[opcion]
+
+    monkeypatch.setattr(servicio, "get_agent", _get_agent)
+    http = TestClient(crear_app())
+
+    ev_gemini = _chat(http, "hola", "conv-modelo", modelo="gemini")
+    assert ev_gemini[1]["texto"] == "Desde Gemini."
+    ev_local = _chat(http, "seguimos", "conv-modelo", modelo="local")
+    assert ev_local[1]["texto"] == "Desde local."
+    assert elegidos == ["gemini", "local"]
+
+
+def test_modelo_no_permitido_rechaza_sin_ejecutar_el_turno(cliente, monkeypatch):
+    import servicio
+
+    elegidos: list[str] = []
+    monkeypatch.setattr(servicio, "get_agent", lambda opcion="local": elegidos.append(opcion))
+    http = TestClient(crear_app())
+
+    # Por defecto solo se permite «local».
+    monkeypatch.delenv("AGENTE_MODELOS_PERMITIDOS", raising=False)
+    r = http.post("/chat", json={"mensaje": "hola", "modelo": "gemini"})
+    assert r.status_code == 400
+    assert "no permitido" in r.json()["detail"].lower()
+    assert elegidos == []
+
+    # Permitido en la variable pero desconocido / no permitido explícitamente.
+    monkeypatch.setenv("AGENTE_MODELOS_PERMITIDOS", "local,gemini")
+    r_otro = http.post("/chat", json={"mensaje": "hola", "modelo": "otro"})
+    assert r_otro.status_code == 400
+    assert "no permitido" in r_otro.json()["detail"].lower()
+    assert elegidos == []
+
+    # Permitido en la variable pero sin configurar en el .env (faltan GOOGLE_API_KEY / GEMINI_MODEL).
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    r_sin_config = http.post("/chat", json={"mensaje": "hola", "modelo": "gemini"})
+    assert r_sin_config.status_code == 400
+    assert "no está configurado" in r_sin_config.json()["detail"].lower()
+    assert elegidos == []

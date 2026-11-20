@@ -211,6 +211,32 @@
   opacity: 0.35;
 }
 
+.barraDesarrollo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--ca-borde);
+  background: color-mix(in srgb, var(--ca-texto) 4%, transparent);
+  font-size: 12px;
+  color: var(--ca-texto-suave);
+}
+
+.barraDesarrollo select {
+  padding: 3px 8px;
+  border: 1px solid var(--ca-borde);
+  border-radius: 7px;
+  background: var(--ca-fondo);
+  color: var(--ca-texto);
+  font: inherit;
+}
+
+.barraDesarrollo select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* --- Conversación ------------------------------------------------------------------------ */
 
 .mensajes {

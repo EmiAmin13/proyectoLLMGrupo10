@@ -42,6 +42,8 @@ export type Armado = {
 
 export type Fuente = { titulo: string; url: string | null };
 
+export type OpcionModelo = { valor: string; etiqueta: string };
+
 /** Eventos del flujo. `visibilidad` dice qué hacer con cada uno: mostrar, opcional o interno. */
 export type EventoAgente =
   | { tipo: "inicio"; conversacion_id: string }

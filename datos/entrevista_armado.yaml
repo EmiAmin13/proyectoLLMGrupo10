@@ -102,7 +102,12 @@ perfiles:
     ejemplos: [OBS, Twitch, YouTube, Discord]
 
 # Guía de preguntas de la entrevista (problema 26). Todas en términos de uso: el usuario no tiene que
-# saber qué es la RAM ni la placa de video. `implica` dice qué cambia cada respuesta en el armado.
+# saber qué es la RAM ni la placa de video. Efectos de cada respuesta: `perfil` (cambia el perfil),
+# `sigue` (salta a esa pregunta), `ram_gb_min`, `disco_gb_min`, `segundo_disco`, `placa: escalable`.
+# La pregunta del gabinete se sacó del flujo: no cambia ningún filtro del armado (paso 10).
+# Campos: `solo_si_llega` (solo se pregunta si otra respuesta la lleva) y `solo_si_perfil`.
+# El código de mcp_tienda/armado/entrevista.py recorre estas preguntas; no hay que cambiarlo para
+# editar el texto o las opciones.
 preguntas:
   - id: uso
     pregunta: ¿Para qué la vas a usar principalmente?
@@ -113,6 +118,7 @@ preguntas:
       Programar: {perfil: programacion}
 
   - id: monitor
+    solo_si_llega: true   # solo se pregunta si la respuesta «Jugar» lo manda (campo sigue)
     pregunta: ¿En qué pantalla vas a jugar?
     opciones:
       Un monitor común (1080p): {perfil: juegos_1080p}
@@ -121,6 +127,7 @@ preguntas:
       No sé: {perfil: juegos_1080p}
 
   - id: tipo_de_trabajo
+    solo_si_llega: true   # solo se pregunta si la respuesta «Diseño o edición de video» lo manda
     pregunta: ¿Qué hacés más?
     opciones:
       Diseño (Photoshop, AutoCAD): {perfil: diseno}
@@ -131,7 +138,7 @@ preguntas:
     solo_si_perfil: [juegos_1080p, juegos_1440p]
     opciones:
       Sí: {perfil: streaming}
-      No: {}
+      "No": {}
 
   - id: multitarea
     pregunta: ¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)?
@@ -149,11 +156,5 @@ preguntas:
     pregunta: ¿Pensás mejorarla más adelante (sumar memoria u otro disco)?
     opciones:
       Sí: {placa: escalable}
-      No: {}
+      "No": {}
 
-  - id: gabinete
-    pregunta: ¿Cómo querés que se vea?
-    opciones:
-      Discreta y chica: {gabinete: compacto}
-      Con vidrio y luces: {gabinete: vidrio_rgb}
-      Me da igual: {}

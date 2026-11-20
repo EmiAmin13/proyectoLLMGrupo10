@@ -74,7 +74,7 @@ def titulo_llamada(e: dict) -> str:
         return "💸 Ajustó el armado al presupuesto"
     if nombre == "obtener_configuracion":
         return "🖥️ Leyó el armado"
-    if nombre == "preguntar_al_usuario":
+    if nombre in ("preguntar_al_usuario", "siguiente_pregunta_armado"):
         return "❓ Le hizo una pregunta al usuario"
     return f"🔧 {nombre}"
 
@@ -99,6 +99,20 @@ def _error_de(r: dict) -> str | None:
     return datos.get("error") if isinstance(datos, dict) else None
 
 
+def _texto_skill(texto: str) -> tuple[str | None, str]:
+    """Separa la descripción del encabezado YAML (si tiene) y el cuerpo de la skill."""
+    if texto.startswith("---"):
+        partes = texto.split("---", 2)
+        if len(partes) == 3:
+            encabezado, cuerpo = partes[1], partes[2].strip()
+            descripcion = next(
+                (l.removeprefix("description:").strip() for l in encabezado.splitlines() if l.startswith("description:")),
+                None,
+            )
+            return descripcion or None, cuerpo
+    return None, texto.strip()
+
+
 def detalle_resultado(llamada: dict, r: dict) -> str | None:
     """Reporte de lo que devolvió la tool. Devuelve "error" si la tool falló."""
     nombre, datos = llamada["nombre"], r["datos"]
@@ -117,6 +131,15 @@ def detalle_resultado(llamada: dict, r: dict) -> str | None:
             st.text(r["texto"])
     elif nombre == "read_todos":
         st.text(r["texto"])
+    elif nombre == "load_skill":
+        texto = r.get("texto") or ""
+        if texto.startswith("No existe la skill"):
+            st.warning(texto)
+            return "error"
+        descripcion, cuerpo = _texto_skill(texto)
+        st.caption("Skill cargada" + (f" — {descripcion}" if descripcion else "."))
+        if cuerpo:
+            st.markdown(cuerpo)
     elif nombre == "buscar_productos":
         productos = (datos or {}).get("productos", [])
         st.markdown("\n".join(_linea_producto(p) for p in productos) or "_Sin resultados._")
@@ -135,6 +158,19 @@ def detalle_resultado(llamada: dict, r: dict) -> str | None:
             st.markdown(f"- {NOMBRES_LUGAR[cambio['lugar']]}: {cambio['antes']['nombre']} → "
                         f"{cambio['despues']['nombre']} (ahorra {pesos(cambio['ahorro'])})")
     return None
+
+
+def opciones_del_ultimo_turno(eventos) -> list[str]:
+    """Opciones de la pregunta con botones si el turno terminó con una (preguntar_al_usuario o la entrevista).
+
+    La tool que pregunta termina el turno, así que su resultado es el último evento que cuenta
+    (las fuentes van al final y no cuentan).
+    """
+    for e in reversed([e for e in eventos if e["tipo"] != "fuentes"]):
+        if e["tipo"] == "resultado":
+            return (e.get("datos") or {}).get("opciones") or []
+        return []
+    return []
 
 
 def render_eventos(eventos) -> list[dict]:
@@ -165,9 +201,10 @@ def render_eventos(eventos) -> list[dict]:
             with status:
                 estado = detalle_resultado(llamada, e)
             status.update(state=estado or "complete")
-            if llamada["nombre"] == "preguntar_al_usuario" and e["datos"]:
-                # La pregunta va a la vista: es lo que el usuario tiene que contestar (por chat).
-                st.markdown(f"**{e['datos']['pregunta']}**  \n" + " · ".join(e["datos"]["opciones"]))
+            if llamada["nombre"] in ("preguntar_al_usuario", "siguiente_pregunta_armado") and e["datos"] \
+                    and e["datos"].get("opciones"):
+                # La pregunta va a la vista; sus opciones son botones debajo del turno (ver opciones_del_ultimo_turno).
+                st.markdown(f"**{e['datos']['pregunta']}**")
         elif tipo == "fuentes":
             with st.expander(f"Fuentes consultadas ({len(e['fuentes'])})"):
                 for s in e["fuentes"]:
@@ -344,12 +381,19 @@ columna_chat, columna_panel = st.columns([3, 2], gap="large")
 
 with columna_chat:
     # Streamlit re-ejecuta todo el script en cada interacción: se redibuja el historial guardado.
-    for pregunta, eventos in st.session_state.historial:
+    ultimo = len(st.session_state.historial) - 1
+    for i, (pregunta, eventos) in enumerate(st.session_state.historial):
         st.chat_message("user").markdown(pregunta)
         with st.chat_message("assistant"):
             render_eventos(eventos)
+            if i == ultimo:   # solo la última pregunta tiene botones: las anteriores ya fueron contestadas
+                for j, opcion in enumerate(opciones_del_ultimo_turno(eventos)):
+                    if st.button(opcion, key=f"opcion_{i}_{j}"):
+                        st.session_state.enviado = opcion   # se envía como si el usuario lo escribiera
+                        st.rerun()
 
-if prompt := st.chat_input("Escribí tu consulta..."):
+entrada = st.chat_input("Escribí tu consulta...")
+if prompt := (st.session_state.pop("enviado", None) or entrada):
     turno = len(st.session_state.historial) + 1
     with columna_chat:
         st.chat_message("user").markdown(prompt)

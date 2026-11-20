@@ -3,12 +3,12 @@
 Agente conversacional para tienda.amn.com.ar (Modelos de Lenguaje, UTN FRM 2026).
 Qué hace y cómo trabajamos: [`CLAUDE.md`](CLAUDE.md). Plan por fases y estado: [`PLAN.md`](PLAN.md).
 
-Sigue la estructura del agente investigador que mostró la cátedra ([fmaya02/AgenteInvestigadorVerFinal](https://github.com/fmaya02/AgenteInvestigadorVerFinal)): `create_agent` de LangChain, tools con estado, memoria con `SqliteSaver`, RAG sobre Chroma, skills y UI en Streamlit. `chat_lmstudio.py` está copiado de ese repositorio. Lo nuestro se suma: servidor MCP de la tienda, armado de PC y fine-tuning.
+Sigue la estructura del agente investigador que mostró la cátedra ([fmaya02/AgenteInvestigadorVerFinal](https://github.com/fmaya02/AgenteInvestigadorVerFinal)): `create_agent` de LangChain, tools con estado, memoria con `SqliteSaver`, RAG sobre Chroma, skills y UI en Streamlit (demo/banco de pruebas). `chat_lmstudio.py` está copiado de ese repositorio. Lo nuestro se suma: servidor MCP de la tienda, armado de PC, servicio HTTP + componente de chat web para la tienda y fine-tuning.
 
-Todavía sin API de la tienda: el sistema funciona entero con el catálogo de prueba (escenario B). El estado de cada paso está en `PLAN.md`.
+El proyecto trabaja con **cuatro gamas** (`baja`, `media`, `alta` y `premium`). El estado de cada paso está en `PLAN.md`.
 
 ### Principio de diseño: El modelo propone, el código verifica
-Para evitar alucinaciones en decisiones críticas, este proyecto no le permite al LLM inventar la gama de los componentes. La clasificación se hace por código puro leyendo una tabla estricta (`tabla_cpu_gpu_por_gama.md`).
+Para evitar alucinaciones en decisiones críticas, este proyecto no le permite al LLM inventar la gama de los componentes. La clasificación en las cuatro gamas (`baja`, `media`, `alta`, `premium`) se hace por código puro leyendo una tabla estricta (`tabla_cpu_gpu_por_gama.md`).
 * **Origen de los datos:** Los puntajes de rendimiento salen empíricamente de los rankings *GPU Benchmarks Hierarchy 2026* y *CPU Benchmarks Hierarchy 2026* de Tom's Hardware.
 * **Cortes de gama:** Los umbrales (ej: 42 y 58 fps en 1440p para GPU; 50 y 75 puntos relativos para CPU) fueron definidos en conjunto por el Grupo 10 y TodoComputacion, cruzando las métricas de rendimiento con los componentes citados en la base de conocimiento (`gamas.md`).
 * **Hardware legacy y exclusiones:** Los componentes antiguos se trajeron a la escala actual mediante factorizaciones y regresiones lineales (R² ≈ 0.98). Si un procesador o placa no tiene datos oficiales, se excluye de la tabla y el sistema responde «sin datos», bloqueando cualquier intento del LLM de adivinar por nombre o antigüedad.
@@ -51,13 +51,27 @@ El catálogo de prueba ya viene generado en `datos/catalogo_prueba/`. Si se toca
 
 ### Elegir el modelo
 
-Se cambia en el `.env`, sin tocar código (`model.py`):
+Se configura en el `.env`, sin tocar código (`model.py`):
 
 | Modelo | Configuración |
 |---|---|
-| Ollama (por defecto) | `MODEL_PROVIDER=ollama` y `MODEL_NAME=qwen3:4b` |
-| LM Studio | `MODEL_PROVIDER=lmstudio`, `MODEL_NAME=<id exacto del modelo cargado>` y `LMSTUDIO_BASE_URL=http://localhost:1234/v1` |
-| Modelo afinado | El mismo proveedor, con `MODEL_NAME=<nombre del modelo afinado>` |
+| Ollama (local, por defecto) | `MODEL_PROVIDER=ollama` y `MODEL_NAME=qwen3:4b` |
+| LM Studio (local) | `MODEL_PROVIDER=lmstudio`, `MODEL_NAME=<id exacto del modelo cargado>` y `LMSTUDIO_BASE_URL=http://localhost:1234/v1` |
+| Modelo afinado (local) | El mismo proveedor, con `MODEL_NAME=<nombre del modelo afinado>` |
+| Gemini por API (opcional) | `GOOGLE_API_KEY=<tu clave>` y `GEMINI_MODEL=<id del modelo>` |
+
+**Selector de modelo (local o Gemini):** si están `GOOGLE_API_KEY` y `GEMINI_MODEL` en `.env`, se puede elegir entre el modelo local y Gemini sin perder la conversación (todos los modelos comparten `memoria.db`):
+
+- **Streamlit (`app.py`):** selector «Modelo» en la barra lateral (se aplica al próximo mensaje).
+- **Consola (`agente.py`):** `uv run python agente.py --modelo gemini` (por defecto `local`).
+- **Servicio HTTP (`servicio.py`) y chat web:** campo opcional `"modelo"` en `POST /chat`, validado contra `AGENTE_MODELOS_PERMITIDOS` (por defecto solo `"local"`, para proteger la cuota de API en producción; en desarrollo se puede usar `AGENTE_MODELOS_PERMITIDOS=local,gemini`). En el componente web (`web/components/chat-agente/`), el selector solo aparece en modo desarrollo (`NEXT_PUBLIC_MODO_DESARROLLO=1` o prop `modoDesarrollo`).
+- Los **embeddings del RAG** siguen siendo siempre locales (`bge-m3`), incluso al chatear con Gemini.
+
+### Interfaces: demo y producto
+
+- **Streamlit (`app.py` — demo y banco de pruebas):** muestra todo el recorrido (razonamiento, llamadas a tools, resultados y panel «Armá tu PC» con tarjetas, botones «Cambiar» y «Confirmar pedido», y selector de modelo).
+- **Chat web (`web/components/chat-agente/` + `servicio.py` — producto para la tienda):** muestra la respuesta, tarjetas de productos y armado, preguntas con botones y estados cortos («Pensando…», «Buscando productos…», «Buscando en internet…»). No expone el razonamiento ni los argumentos de las tools. El selector de modelo aparece solo en modo desarrollo.
+- **Consola (`agente.py`):** cliente por terminal para pruebas rápidas (`--modelo local` o `--modelo gemini`).
 
 ## Usar y medir
 
@@ -75,6 +89,14 @@ Se cambia en el `.env`, sin tocar código (`model.py`):
 | Exactitud de la extracción | `uv run python -m evaluacion.extraccion --detalle` |
 | Calidad del catálogo real (qué se pudo leer, qué corregir) | `uv run python -m evaluacion.calidad_catalogo` |
 | Agente sobre pedidos simples | `uv run python -m evaluacion.agente_simple` |
+| Armado de PC de punta a punta, sin entrevista (con el modelo local) | `uv run python -m evaluacion.armado_punta_a_punta --semillas 1 2 3` |
+| Armado de PC de punta a punta, con la entrevista (usuario simulado) | `uv run python -m evaluacion.armado_con_entrevista --semillas 1 2 3` |
+| Reglas de compatibilidad con el catálogo: cobertura, sin datos y falsos compatibles | `uv run python -m evaluacion.reglas_catalogo` |
+| Reparto del presupuesto por gama (y escribir `rag/docs/reparto_presupuesto.md`) | `uv run python -m evaluacion.reparto_presupuesto --escribir-doc` |
+| Guía de compatibilidad: regenerar el bloque de números desde las reglas | `uv run python -m mcp_tienda.armado.guia_compatibilidad --escribir-doc` |
+| Evaluación del RAG (consultas de `evaluacion/conjuntos/rag_consultas.yaml`) | `uv run python -m evaluacion.rag` |
+
+Para medir con un catálogo distinto del `.env`, anteponé `AMN_CATALOGO_DB=ruta/a/la/base.sqlite` al comando. Las mediciones con el modelo local tardan varios minutos por corrida.
 
 Los resultados de las evaluaciones quedan en `evaluacion/resultados/`.
 
@@ -114,7 +136,9 @@ Copiar `web/.env.example` a `web/.env.local` para indicar dónde está el servic
 ├── armado.py         operaciones sobre la configuración (las usan el chat y los clics)
 ├── rag/              store.py, ingest.py y docs/ (nuestros documentos)
 ├── skills/           armado_pc.md
-├── mcp_tienda/       servidor MCP (servidor.py), puente (cliente.py), catálogo, reglas e ingesta del catálogo
+├── mcp_tienda/       servidor MCP (servidor.py), puente (cliente.py), catálogo e ingesta del catálogo
+│   └── armado/       reglas de compatibilidad, candidatos (filtros), gamas, entrevista (preguntas y perfil),
+│                     montos (lo que escribe el usuario), requisitos de juegos y guía de compatibilidad
 ├── datos/            esquemas de atributos y catálogo de prueba (precios inventados)
 ├── evaluacion/       conjuntos y scripts de métricas
 ├── finetuning/

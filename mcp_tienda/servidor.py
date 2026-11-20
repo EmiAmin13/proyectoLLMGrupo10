@@ -25,6 +25,7 @@ from mcp_tienda.armado.candidatos import descarta_por_reglas, filtros_compatible
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA, clasificar_gama
 from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
 from mcp_tienda.catalogo import Catalogo, FiltroInvalido
+from mcp_tienda.ingesta.extraccion import SOCKETS as SOCKETS_ARMADO
 from mcp_tienda.ingesta.extraccion import limpiar_texto
 from mcp_tienda.modelos import SLOTS, Configuracion, Producto, categoria_de_lugar
 
@@ -32,6 +33,13 @@ Categoria = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuent
                     "cooler", "ups", "cables", "otros"]
 
 mcp = FastMCP("tienda-amn", log_level="WARNING")
+
+# Filtros que se aplican solo cuando la búsqueda es para el armado (problema 33): plataformas viejas fuera.
+FILTROS_DEL_ARMADO = {
+    "cpu": {"socket__en": list(SOCKETS_ARMADO)},
+    "motherboard": {"socket__en": list(SOCKETS_ARMADO)},
+    "ram": {"formato_modulo": "DIMM", "tipo__en": ["DDR4", "DDR5"]},
+}
 
 
 def _resultado(para_el_modelo: dict, para_la_interfaz: dict | None = None) -> CallToolResult:
@@ -119,6 +127,11 @@ def buscar_productos(
     limite = max(1, min(limite, 20))
     filtros = dict(atributos or {})
     notas: list[str] = []
+    if para_lugar or compatible_con:
+        # Armado: solo plataformas que el armado ofrece (problema 33). Un socket 775 o una DDR3 no entran.
+        categoria_armado = categoria or (categoria_de_lugar(para_lugar) if para_lugar in SLOTS else None)
+        for filtro, valor in FILTROS_DEL_ARMADO.get(categoria_armado, {}).items():
+            filtros.setdefault(filtro, valor)
     if compatible_con:
         if not categoria:
             return _error("Para usar compatible_con hay que indicar la categoría que se busca")

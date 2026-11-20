@@ -19,8 +19,9 @@ El agente nunca confirma un pedido: el evento `armado` trae la lista de códigos
 es la página la que la carga en el carrito o en «Armá tu PC» cuando el usuario hace clic.
 
 Levantar:   uv run python -m uvicorn servicio:app --port 8000
-Variables:  AGENTE_CLAVE     si está definida, cada pedido tiene que traerla en la cabecera X-Agente-Clave
-            AGENTE_DEPURAR   1 = permite pedir el razonamiento (solo desarrollo)
+Variables:  AGENTE_CLAVE               si está definida, cada pedido tiene que traerla en la cabecera X-Agente-Clave
+            AGENTE_DEPURAR             1 = permite pedir el razonamiento (solo desarrollo)
+            AGENTE_MODELOS_PERMITIDOS  modelos aceptados en POST /chat, separados por coma (por defecto: local)
 """
 
 import json
@@ -35,24 +36,27 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 import armado
-from agente import get_agent, saved_state, saved_turns, stream_turn
+from agente import OPCION_LOCAL, get_agent, opciones_de_modelo, saved_state, saved_turns, stream_turn
 
 registro = logging.getLogger("servicio")
 
 # Qué se le cuenta al usuario mientras el agente trabaja. Nunca los argumentos de la tool.
 ESTADOS = {
-    "buscar_productos": "Buscando en el catálogo…",
+    "buscar_productos": "Buscando productos…",
+    "buscar_pieza_armado": "Buscando piezas para el armado…",
+    "validar_presupuesto": "Revisando el presupuesto…",
     "obtener_producto": "Consultando el producto…",
     "verificar_compatibilidad": "Verificando la compatibilidad…",
     "consultar_caracteristicas": "Consultando la documentación…",
-    "buscar_especificaciones_web": "Buscando los requisitos en la web…",
+    "buscar_especificaciones_web": "Buscando en internet…",
     "iniciar_configuracion": "Empezando el armado…",
     "agregar_o_reemplazar_componente": "Agregando una pieza al armado…",
     "ajustar_presupuesto": "Ajustando el armado al presupuesto…",
     "obtener_configuracion": "Revisando el armado…",
     "load_skill": "Preparando el procedimiento…",
 }
-SIN_AVISO = {"write_todos", "read_todos", "preguntar_al_usuario"}   # pasos internos: no generan aviso
+PREGUNTAS = {"preguntar_al_usuario", "siguiente_pregunta_armado"}   # tools que muestran una pregunta con botones
+SIN_AVISO = {"write_todos", "read_todos", *PREGUNTAS}   # pasos internos: no generan aviso
 
 MOSTRAR, OPCIONAL, INTERNO = "mostrar", "opcional", "interno"
 
@@ -134,7 +138,7 @@ def _resultado_publico(nombre: str, datos) -> Iterator[dict]:
                "productos": [producto_publico(p) for p in datos["productos"]]}
     elif nombre == "obtener_producto" and datos.get("producto"):
         yield {"tipo": "productos", "visibilidad": MOSTRAR, "productos": [producto_publico(datos["producto"])]}
-    elif nombre == "preguntar_al_usuario" and datos.get("pregunta"):
+    elif nombre in PREGUNTAS and datos.get("pregunta"):   # botones: preguntar_al_usuario y la entrevista
         yield {"tipo": "pregunta", "visibilidad": MOSTRAR, "pregunta": datos["pregunta"],
                "opciones": datos.get("opciones", [])}
     elif "configuracion" in datos:   # tools de armado
@@ -156,6 +160,40 @@ class PedidoChat(BaseModel):
         default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$",
         description="Identificador de la conversación. Si no se envía, el servicio crea una nueva.")
     depurar: bool = Field(default=False, description="Pide el razonamiento. Solo con AGENTE_DEPURAR=1.")
+    modelo: str | None = Field(
+        default=None, min_length=1, max_length=32,
+        description="Modelo a usar (por defecto «local»). Se valida contra AGENTE_MODELOS_PERMITIDOS.")
+
+
+def _lista_modelos_permitidos() -> list[str]:
+    """Opciones habilitadas por AGENTE_MODELOS_PERMITIDOS (por defecto solo «local»)."""
+    crudo = os.getenv("AGENTE_MODELOS_PERMITIDOS", OPCION_LOCAL)
+    return [m.strip() for m in crudo.split(",") if m.strip()] or [OPCION_LOCAL]
+
+
+def modelos_permitidos() -> dict[str, str]:
+    """Modelos permitidos por AGENTE_MODELOS_PERMITIDOS que además están configurados en model.py."""
+    disponibles = opciones_de_modelo()
+    return {m: disponibles[m] for m in _lista_modelos_permitidos() if m in disponibles}
+
+
+def validar_modelo(modelo: str | None) -> str:
+    """Devuelve la opción de modelo a usar o rechaza el pedido con HTTP 400 antes de ejecutar el turno."""
+    opcion = modelo or OPCION_LOCAL
+    permitidos = _lista_modelos_permitidos()
+    if opcion not in permitidos:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Modelo {opcion!r} no permitido. Permitidos: {', '.join(permitidos)}.",
+        )
+    disponibles = opciones_de_modelo()
+    if opcion not in disponibles:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El modelo {opcion!r} no está configurado en el servidor. "
+                   f"Disponibles: {', '.join(disponibles)}.",
+        )
+    return opcion
 
 
 def crear_app(agente=None) -> FastAPI:
@@ -165,8 +203,8 @@ def crear_app(agente=None) -> FastAPI:
     ocupadas: set[str] = set()   # conversaciones con un turno en curso
     candado = threading.Lock()
 
-    def el_agente():
-        return agente or get_agent()
+    def el_agente(opcion: str = OPCION_LOCAL):
+        return agente or get_agent(opcion)
 
     def verificar_clave(x_agente_clave: str | None = Header(default=None)) -> None:
         clave = os.getenv("AGENTE_CLAVE")
@@ -182,6 +220,7 @@ def crear_app(agente=None) -> FastAPI:
 
     @app.post("/chat", dependencies=[Depends(verificar_clave)])
     def chat(pedido: PedidoChat) -> StreamingResponse:
+        opcion = validar_modelo(pedido.modelo)
         conversacion_id = pedido.conversacion_id or uuid4().hex
         with candado:
             if conversacion_id in ocupadas:
@@ -193,9 +232,10 @@ def crear_app(agente=None) -> FastAPI:
             try:
                 yield _sse({"tipo": "inicio", "conversacion_id": conversacion_id})
                 config = config_de(conversacion_id)
-                mensajes = saved_state(config, el_agente()).get("messages", [])
+                agente_turno = el_agente(opcion)
+                mensajes = saved_state(config, agente_turno).get("messages", [])
                 turno = sum(1 for m in mensajes if m.type == "human") + 1
-                internos = stream_turn(pedido.mensaje.strip(), config, turno, el_agente())
+                internos = stream_turn(pedido.mensaje.strip(), config, turno, agente_turno)
                 for evento in eventos_publicos(internos, depurar):
                     yield _sse(evento)
                 yield _sse({"tipo": "fin"})
