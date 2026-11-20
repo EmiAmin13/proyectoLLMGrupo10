@@ -27,10 +27,13 @@ from langgraph.types import Command
 from typing_extensions import TypedDict
 
 import armado
+from mcp_tienda.armado import montos
+from mcp_tienda.armado.entrevista import ErrorEntrevista, filtros_del_perfil
+from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
 from mcp_tienda.armado.requisitos import leer_requisitos, texto_de_gama, ubicar_requisitos
 from mcp_tienda.cliente import ClienteTienda, get_cliente
-from mcp_tienda.modelos import Slot
+from mcp_tienda.modelos import Slot, categoria_de_lugar
 
 BASE_DIR = Path(__file__).resolve().parent
 SKILLS_DIR = BASE_DIR / "skills"
@@ -54,12 +57,23 @@ def _merge_sources(actuales: list | None, nuevas: list) -> list:
     return list(por_clave.values())
 
 
+def _merge_entrevista(actual: dict | None, nueva: dict) -> dict:
+    """Reducer: si el modelo llama a la entrevista dos veces en un mismo paso, se juntan las respuestas.
+
+    Sin esto LangGraph rechaza las dos escrituras («Can receive only one value per step»).
+    """
+    if not actual:
+        return nueva
+    return {**nueva, "respuestas": {**(actual.get("respuestas") or {}), **(nueva.get("respuestas") or {})}}
+
+
 class EstadoTienda(AgentState):
     """Estado del agente: `messages` (heredado) + TODOs + fuentes + configuración de PC."""
     todos: list[Todo]
     sources: Annotated[list[dict], _merge_sources]   # fuentes, cada una con su turno
     configuracion: Annotated[dict, armado.fusionar]  # armado de PC (lo escriben las tools de armado y la interfaz)
     requisitos: dict   # gama sugerida por los requisitos del último juego o programa buscado (problema 8)
+    entrevista: Annotated[dict, _merge_entrevista]   # respuestas, pregunta pendiente y perfil (problema 26)
 
 
 def _respond(runtime: ToolRuntime[Any, Any], texto: str, artifact=None, **update) -> Command:
@@ -136,13 +150,19 @@ def crear_tool_rag(base_conocimiento=None) -> BaseTool:
 
     @tool
     def consultar_caracteristicas(query: str, runtime: ToolRuntime[Context]) -> Command:
-        """Busca en la documentación propia de la tienda: qué es cada gama (baja, media, alta), qué
+        """Busca en la documentación propia de la tienda: qué es cada gama (baja, media, alta, premium), qué
         características importan para cada actividad (oficina, juegos, diseño, edición), la tabla de
         CPU y GPU por gama, cómo repartir el presupuesto entre los componentes según la gama, la guía
         de compatibilidad y las guías de compra (UPS, cables, cámaras, discos, monitores).
 
-        Devuelve fragmentos numerados con su archivo de origen. Usala para explicar y para ubicar un
-        pedido en una gama; citá el archivo de cada dato que uses.
+        Usala con palabras parecidas a los títulos de los documentos, por ejemplo:
+        «reparto del presupuesto en gama media», «qué es una gama media», «características para juegos en 1440p»,
+        «edición de video», «guía de compatibilidad procesador y motherboard», «UPS cómo dimensionarla»,
+        «cables cuál sirve para conectar notebook al monitor» o «cámaras de seguridad cómo elegir».
+
+        Ante preguntas de explicación o guía de compra, consultá acá antes de responder o repreguntar y
+        hacé solo las preguntas que indica la guía (por ejemplo para UPS: qué equipos se conectan y
+        autonomía deseada). Devuelve fragmentos numerados con su archivo de origen; citá el archivo.
         """
         from rag.consulta import buscar_en_documentacion
 
@@ -300,6 +320,11 @@ def _json(datos) -> str:
     return json.dumps(datos, ensure_ascii=False)
 
 
+def _pesos_de(valor: float) -> str:
+    """1234567 → «$ 1.234.567» (el formato que usa el resto de la interfaz)."""
+    return f"$ {int(round(valor)):,}".replace(",", ".")
+
+
 # Resultados de tools en los que un código cuenta como «visto». obtener_producto queda afuera a propósito:
 # si contara, el modelo podría «lavar» un código inventado pidiéndolo primero.
 TOOLS_QUE_MUESTRAN_CODIGOS = {"buscar_productos", "obtener_configuracion", "iniciar_configuracion",
@@ -409,7 +434,82 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                             artifact={"configuracion": config})
         return _guardar(runtime, verificada)
 
-    return [iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto, obtener_configuracion]
+    @tool
+    def siguiente_pregunta_armado(runtime: ToolRuntime[Context], respuesta: str | None = None) -> Command:
+        """Entrevista para armar una PC: dice qué preguntarle al usuario, o da el perfil cuando ya tiene todo.
+
+        Primera llamada, sin `respuesta`: devuelve la primera pregunta con sus opciones. Mostrala con
+        preguntar_al_usuario usando esas opciones tal cual. Cuando el usuario responde, llamala otra vez
+        con `respuesta` igual a la opción que eligió. Si no coincide con ninguna, devuelve las válidas.
+        Cuando devuelve completa=true, el perfil ya está: no preguntes la gama ni el uso de nuevo.
+        """
+        estado = runtime.state.get("entrevista") or {}
+        respuestas = dict(estado.get("respuestas") or {})
+        pendiente = estado.get("pendiente")
+        if respuesta is not None:
+            if pendiente is None:
+                return _error(runtime, "No hay ninguna pregunta pendiente: llamala sin respuesta para empezar.")
+            respuestas[pendiente] = respuesta
+        try:
+            resultado = siguiente_entrevista(respuestas)
+        except ErrorEntrevista as e:
+            return _error(runtime, str(e))   # la respuesta no sirve: el estado no cambia
+        if resultado["completa"]:
+            nuevo = {"respuestas": respuestas, "pendiente": None, "perfil": resultado["perfil"]}
+        else:
+            nuevo = {"respuestas": respuestas, "pendiente": resultado["pregunta"]["id"], "perfil": None}
+        return _respond(runtime, _json(resultado), entrevista=nuevo)
+
+    @tool
+    def buscar_pieza_armado(lugar: Slot, runtime: ToolRuntime[Context], texto: str | None = None,
+                            precio_max: float | None = None, limite: int = 5) -> Command:
+        """Busca piezas para un lugar del armado, filtradas por el perfil de la entrevista y por lo ya elegido.
+
+        Usala en lugar de buscar_productos cuando estás armando: aplica sola la gama, la memoria, el
+        segundo disco o la placa escalable que pidió el perfil, y solo devuelve piezas compatibles con
+        lo que ya está en el armado. `lugar` es cpu, motherboard, ram, gpu, almacenamiento,
+        almacenamiento_extra (segundo disco), fuente, gabinete o cooler. Los códigos que devuelve se
+        usan con agregar_o_reemplazar_componente.
+        """
+        perfil = (runtime.state.get("entrevista") or {}).get("perfil")
+        if perfil is None:
+            return _error(runtime, "Antes hay que terminar la entrevista: llamá siguiente_pregunta_armado.")
+        if lugar == "gpu" and not perfil["gpu"]:
+            return _error(runtime, "Este perfil no lleva placa de video dedicada: no la busques salvo que la "
+                                   "CPU no tenga video integrado.")
+        config = runtime.state.get("configuracion") or {}
+        filtros = filtros_del_perfil(lugar, perfil)
+        respuesta, _ = cliente.llamar_json(
+            "buscar_productos", categoria=categoria_de_lugar(lugar), texto=texto, precio_max=precio_max,
+            atributos=filtros["atributos"] or None, gama=filtros.get("gama"),
+            compatible_con=armado.codigos(config) or None, para_lugar=lugar,
+            cantidades=armado.cantidades(config) or None, limite=min(max(limite, 1), 20))
+        if "error" in respuesta:
+            return _error(runtime, respuesta["error"])
+        return _respond(runtime, _json({"filtros_del_perfil": {"gama": filtros.get("gama"),
+                                                                "atributos": filtros["atributos"]}, **respuesta}))
+
+    @tool
+    def validar_presupuesto(texto: str, runtime: ToolRuntime[Context]) -> Command:
+        """Interpreta un monto que escribió el usuario («2 palos», «20 lucas», «$ 2.800.000») y dice si alcanza.
+
+        Devuelve el monto en pesos, si alcanza para una PC completa y qué gama entra. Usala antes de
+        tomar como presupuesto un monto que escribió el usuario: no hagas esas cuentas vos. Si el monto
+        es ambiguo, preguntá cuál quiso decir (los candidatos vienen en la respuesta).
+        """
+        from agente import escala_de_presupuesto   # import tardío: agente.py importa este módulo
+
+        interpretado = montos.interpretar_monto(texto)
+        if interpretado is None:
+            return _respond(runtime, _json({"monto": None, "motivo": "No encontré un monto en el texto."}))
+        if interpretado["monto"] is None:
+            return _respond(runtime, _json(interpretado))
+        evaluacion = montos.evaluar_presupuesto(interpretado["monto"], escala_de_presupuesto()["gamas"])
+        return _respond(runtime, _json({"monto": interpretado["monto"], "moneda": "ARS", **interpretado,
+                                        **evaluacion}))
+
+    return [iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto, obtener_configuracion,
+            siguiente_pregunta_armado, buscar_pieza_armado, validar_presupuesto]
 
 
 # --- Preguntas al usuario -----------------------------------------------------------

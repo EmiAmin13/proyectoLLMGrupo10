@@ -39,20 +39,23 @@ La documentación interactiva queda en `/docs` del servicio (la genera FastAPI).
 // Pedido
 {
   "mensaje": "Armame una PC para jugar en 1080p, hasta 1.200.000",   // 1 a 2000 caracteres
-  "conversacion_id": "c0ffee12"   // opcional; letras, números, - y _; hasta 64
+  "conversacion_id": "c0ffee12",   // opcional; letras, números, - y _; hasta 64
+  "modelo": "local"                // opcional; por defecto "local", validado contra AGENTE_MODELOS_PERMITIDOS
 }
 ```
 
 - Si no se manda `conversacion_id`, el servicio crea uno y lo devuelve en el primer evento.
-- **El servicio guarda la conversación.** NestJS no tiene que mandar el historial: alcanza con el identificador.
+- Si no se manda `modelo`, el servicio usa `"local"`. Los modelos aceptados se definen en la variable de entorno `AGENTE_MODELOS_PERMITIDOS` (por defecto solo `"local"`, para que un cliente en producción no consuma cuota de API de Gemini). Además, el modelo tiene que estar configurado en el `.env` del servicio (`opciones_de_modelo()` en `model.py`).
+- **El servicio guarda la conversación.** NestJS no tiene que mandar el historial: alcanza con el identificador. Todos los modelos comparten la misma memoria, así que se puede cambiar de modelo entre mensajes en una misma conversación.
 - Cabecera `X-Agente-Clave`: obligatoria si el servicio se levantó con `AGENTE_CLAVE`.
 
 | Respuesta | Cuándo |
 |---|---|
 | `200` + flujo de eventos | Siempre que el pedido sea válido. Los errores del agente llegan como evento `error`, no como estado HTTP |
+| `400` | `modelo` no está en `AGENTE_MODELOS_PERMITIDOS` o no está configurado en el servidor (el turno no se ejecuta) |
 | `401` | Falta la clave o es incorrecta |
 | `409` | Esa conversación ya tiene una respuesta en curso |
-| `422` | Mensaje vacío, demasiado largo o identificador inválido |
+| `422` | Mensaje vacío, demasiado largo, `modelo` vacío o identificador inválido |
 
 ### `GET /conversaciones/{id}`
 
@@ -81,7 +84,7 @@ Cada evento llega como un bloque `event: <tipo>` + `data: <JSON>`. El JSON repit
 | Evento | Visibilidad | Contenido | Cómo se dibuja |
 |---|---|---|---|
 | `inicio` | — | `conversacion_id` | No se dibuja. Guardar el identificador para el próximo mensaje |
-| `estado` | opcional | `texto` («Buscando en el catálogo…»), `paso` | Un renglón temporal con animación. Se reemplaza con cada `estado` nuevo y desaparece al llegar contenido |
+| `estado` | opcional | `texto` («Buscando productos…»), `paso` | Un renglón temporal con animación. Se reemplaza con cada `estado` nuevo. Mientras el agente piensa entre un paso y otro, el renglón vuelve a «Pensando…» |
 | `texto` | mostrar | `texto` (markdown simple) | Párrafo del asistente. Puede haber varios por turno |
 | `productos` | mostrar | `productos[]` | Tarjetas: nombre, código, precio, stock |
 | `armado` | mostrar | `armado` | Tarjeta del armado. **Llega varias veces por turno** (una por pieza): mostrar solo la última |
@@ -123,6 +126,13 @@ Reglas para dibujarla:
 - Un botón por opción. Al tocarlo se manda **el texto de la opción** como un mensaje normal del usuario (`POST /chat`).
 - El usuario también puede ignorar los botones y escribir otra cosa.
 - Los botones valen solo mientras la pregunta sea lo último de la conversación. En el historial se muestran deshabilitados.
+
+**La entrevista del armado** usa esta misma forma de evento. Para armar una PC el asistente hace unas 6 preguntas en términos de uso («¿Para qué la vas a usar?», «¿Solés tener muchos programas abiertos?»). Cada pregunta llega como un evento `pregunta` con sus opciones, y el turno termina ahí, igual que las demás.
+
+- Después de la entrevista, el asistente pregunta el presupuesto con un botón por gama («Gama baja (cerca de $ 1.000.000)») y «Otro monto».
+- Al elegir «Otro monto», el asistente pide el monto en texto libre. Acepta «2 palos», «20 lucas», «mil» o «$ 2.800.000»; los dólares no se convierten (no hay cotización).
+- Si el usuario escribe algo que no es una opción (una pregunta, por ejemplo), el asistente lo contesta en texto y después repite la pregunta con sus botones.
+- Los botones de la entrevista y el texto libre dan el mismo resultado: el asistente interpreta lo que llega como mensaje del usuario.
 
 ### El armado
 
@@ -172,7 +182,7 @@ Es un controlador que reenvía el pedido y devuelve el flujo sin acumularlo. Lo 
 
 | Tarea | Detalle |
 |---|---|
-| Reenviar solo dos campos | `mensaje` y `conversacion_id`. Nunca `depurar` |
+| Reenviar solo dos campos en producción | `mensaje` y `conversacion_id`. Nunca `depurar`; `modelo` solo en desarrollo si se habilita `AGENTE_MODELOS_PERMITIDOS` |
 | Agregar la clave | Cabecera `X-Agente-Clave` con el valor de `AGENTE_CLAVE` |
 | Atar la conversación al usuario | Ver «De quién es la conversación» |
 | Limitar el uso | Mensajes por minuto por usuario o por IP. Cada turno usa un modelo de lenguaje: es caro |
@@ -274,9 +284,11 @@ Es un componente de cliente (`"use client"`). Si el layout es de servidor, alcan
 | `onVerProducto` | — | El usuario tocó una tarjeta de producto. Sin esta función las tarjetas no son clicables |
 | `titulo`, `subtitulo` | «Asistente de compra», «Todo Computación» | Cabecera del panel |
 | `sugerencias` | tres ejemplos | Pedidos de ejemplo con el chat vacío |
-| `mostrarEstados` | `true` | Con `false`, en vez de «Buscando en el catálogo…» muestra solo «Escribiendo…» |
+| `mostrarEstados` | `true` | Con `false`, en vez de «Buscando productos…» muestra solo «Escribiendo…» |
 | `textoConfirmar` | «Cargar en Armá tu PC» | Texto del botón del armado |
 | `abiertoInicial` | `false` | Arranca con el panel abierto |
+| `modoDesarrollo` | Según `NEXT_PUBLIC_MODO_DESARROLLO` (`1` o `true`) | Solo desarrollo: muestra el selector de modelo y envía `modelo` en `POST /chat`. En producción no aparece |
+| `modelos` | `Local` y `Gemini` | Opciones del selector cuando `modoDesarrollo` está activo |
 
 ### Colores y tipografía
 
@@ -355,7 +367,9 @@ uv run python -m uvicorn servicio:app --port 8000
 |---|---|
 | `AGENTE_CLAVE` | Clave que tiene que mandar el puente en `X-Agente-Clave`. Definirla siempre fuera de la máquina de desarrollo |
 | `AGENTE_DEPURAR` | `1` permite pedir el razonamiento. Solo en desarrollo |
-| `MODEL_PROVIDER`, `MODEL_NAME` | Qué modelo de lenguaje usa (ver `.env.example`) |
+| `AGENTE_MODELOS_PERMITIDOS` | Lista separada por comas de modelos aceptados en `POST /chat` (por ejemplo `local,gemini`). Por defecto solo `local` |
+| `MODEL_PROVIDER`, `MODEL_NAME` | Qué modelo local de lenguaje usa (ver `.env.example`) |
+| `GOOGLE_API_KEY`, `GEMINI_MODEL` | Opcionales: habilitan la opción `gemini` si además figura en `AGENTE_MODELOS_PERMITIDOS` |
 | `AMN_CATALOGO_DB` | Qué copia del catálogo usa |
 
 Página de prueba (necesita Node.js):
@@ -366,7 +380,7 @@ npm install
 npm run dev
 ```
 
-Con `AGENTE_URL` en `web/.env.local` apuntando al servicio. La página de prueba es una maqueta: lo único que se lleva a la tienda es la carpeta `components/chat-agente`.
+Con `AGENTE_URL` en `web/.env.local` apuntando al servicio (y opcionalmente `NEXT_PUBLIC_MODO_DESARROLLO=1` para mostrar el selector de modelo en desarrollo). La página de prueba es una maqueta: lo único que se lleva a la tienda es la carpeta `components/chat-agente`.
 
 El servicio guarda las conversaciones en un archivo local (`memoria.db`) y atiende de a un turno por conversación. Para la demostración alcanza; con mucho tráfico habría que pasar ese almacenamiento a una base compartida.
 

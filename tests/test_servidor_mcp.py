@@ -87,7 +87,8 @@ def test_compatible_con_devuelve_solo_candidatos_que_encajan(cliente, catalogo):
     respuesta, datos = cliente.llamar_json("buscar_productos", categoria="motherboard", compatible_con=elegido,
                                            solo_con_stock=False, limite=20)
     assert datos["filtros_aplicados"] == {"socket": "AM4", "generaciones": "3", "tipo_ram": "DDR4",
-                                          "formato__en": ["Mini-ITX"], "ranuras_ram__min": 1}
+                                          "formato__en": ["Mini-ITX"], "ranuras_ram__min": 1,
+                                          "socket__en": ["AM4", "AM5", "LGA1200", "LGA1700", "LGA1851"]}
     assert respuesta["productos"], "hay una placa AM4 DDR4 Mini-ITX en el catálogo de prueba"
     for p in respuesta["productos"]:
         # Cada candidato, puesto en el armado, pasa las reglas que se pueden evaluar.
@@ -158,3 +159,57 @@ def test_el_agente_usa_el_catalogo_por_mcp_y_el_artifact_llega_a_los_eventos(cli
     resultado = next(e for e in eventos(mensajes) if e["tipo"] == "resultado")
     assert json.loads(resultado["texto"])["cantidad"] >= 1
     assert all(p["atributos"]["va"] >= 1500 for p in resultado["datos"]["productos"])
+
+
+def test_la_busqueda_para_el_armado_no_ofrece_plataformas_viejas(cliente):
+    """Problema 33: con para_lugar (búsqueda del armado), las CPU, placas y memorias fuera del armado no salen."""
+    from mcp_tienda.ingesta.extraccion import SOCKETS
+    for categoria in ("cpu", "motherboard"):
+        respuesta, _ = cliente.llamar_json("buscar_productos", categoria=categoria, para_lugar=categoria,
+                                           solo_con_stock=False, limite=20)
+        assert all(p["atributos"].get("socket") in SOCKETS for p in respuesta["productos"]), categoria
+    respuesta, _ = cliente.llamar_json("buscar_productos", categoria="ram", para_lugar="ram",
+                                       solo_con_stock=False, limite=20)
+    assert all(p["atributos"].get("formato_modulo") == "DIMM" for p in respuesta["productos"])
+
+
+def test_plataformas_viejas_quedan_fuera_del_armado_pero_salen_en_busqueda_comun(tmp_path, monkeypatch):
+    """Problema 33: CPU 775, placa 775, RAM DDR3 y SODIMM no salen al buscar para armado, pero sí en búsqueda común."""
+    from mcp_tienda.catalogo import Catalogo
+    from mcp_tienda.modelos import Producto
+    from mcp_tienda.servidor import buscar_productos as buscar_mcp
+
+    def _p(codigo: str, nombre: str, categoria: str, precio: float, **atributos) -> Producto:
+        return Producto(codigo=codigo, nombre=nombre, categoria=categoria, categoria_origen=categoria,
+                        precio=precio, stock=5, atributos=atributos)
+
+    ruta = tmp_path / "legado.sqlite"
+    Catalogo(ruta).recrear([
+        _p("CEL775", "CPU Intel Celeron 430 775", "cpu", 30000, socket="LGA775", generacion="0"),
+        _p("RY5500", "CPU AMD Ryzen 5 5500", "cpu", 150000, socket="AM4", generacion="3"),
+        _p("MB775", "Motherboard Intel DG31PR 775 DDR2", "motherboard", 40000, socket="LGA775", tipo_ram="DDR2"),
+        _p("MBAM4", "Motherboard B550M AM4 DDR4", "motherboard", 120000,
+           socket="AM4", generaciones=["3"], tipo_ram="DDR4", formato="Micro-ATX", ranuras_ram=2),
+        _p("RAMDDR3", "Memoria 8GB DDR3 1600 DIMM", "ram", 20000,
+           tipo="DDR3", capacidad_gb=8, modulos=1, formato_modulo="DIMM"),
+        _p("RAMSOD", "Memoria 8GB DDR4 3200 SODIMM", "ram", 25000,
+           tipo="DDR4", capacidad_gb=8, modulos=1, formato_modulo="SODIMM"),
+        _p("RAMDDR4", "Memoria 8GB DDR4 3200 DIMM", "ram", 30000,
+           tipo="DDR4", capacidad_gb=8, modulos=1, formato_modulo="DIMM"),
+    ])
+    monkeypatch.setenv("AMN_CATALOGO_DB", str(ruta))
+
+    def _codigos(**kwargs):
+        res = buscar_mcp(**kwargs)
+        return [p["codigo"] for p in json.loads(res.content[0].text)["productos"]]
+
+    # En armado (para_lugar / compatible_con), lo viejo y SODIMM quedan afuera.
+    assert _codigos(categoria="cpu", para_lugar="cpu") == ["RY5500"]
+    assert _codigos(categoria="motherboard", para_lugar="motherboard") == ["MBAM4"]
+    assert _codigos(categoria="motherboard", compatible_con={"cpu": "RY5500"}) == ["MBAM4"]
+    assert _codigos(categoria="ram", para_lugar="ram") == ["RAMDDR4"]
+
+    # En búsqueda común siguen disponibles para quien busca un repuesto puntual.
+    assert set(_codigos(categoria="cpu")) == {"CEL775", "RY5500"}
+    assert set(_codigos(categoria="motherboard")) == {"MB775", "MBAM4"}
+    assert set(_codigos(categoria="ram")) == {"RAMDDR3", "RAMSOD", "RAMDDR4"}

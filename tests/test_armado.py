@@ -255,7 +255,7 @@ def test_el_servidor_informa_y_filtra_por_gama(cliente):
 def test_la_skill_de_armado_se_carga():
     from tools import listar_skills, load_skill
 
-    assert listar_skills().startswith("armado_pc: Procedimiento para armar una PC")
+    assert listar_skills().startswith("armado_pc: Procedimiento para elegir y comprar las piezas de una PC")
     contenido = load_skill.invoke({"nombre": "armado_pc"})
     for tool in ("iniciar_configuracion", "agregar_o_reemplazar_componente", "ajustar_presupuesto",
                  "obtener_configuracion", "compatible_con", "write_todos"):

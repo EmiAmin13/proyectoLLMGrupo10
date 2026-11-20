@@ -135,7 +135,7 @@ export function useChatAgente(endpoint: string) {
   }, [endpoint]);
 
   const enviar = useCallback(
-    async (mensaje: string) => {
+    async (mensaje: string, modelo?: string) => {
       const texto = mensaje.trim();
       if (!texto || respondiendo) return;
       setRespondiendo(true);
@@ -143,17 +143,32 @@ export function useChatAgente(endpoint: string) {
       const control = new AbortController();
       corte.current = control;
       try {
+        const cuerpo: { mensaje: string; conversacion_id: string | null; modelo?: string } = {
+          mensaje: texto,
+          conversacion_id: conversacion.current,
+        };
+        if (modelo) cuerpo.modelo = modelo;
         const respuesta = await fetch(`${endpoint}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mensaje: texto, conversacion_id: conversacion.current }),
+          body: JSON.stringify(cuerpo),
           signal: control.signal,
         });
         if (!respuesta.ok || !respuesta.body) {
+          let detalle: string | null = null;
+          if (respuesta.status === 400) {
+            try {
+              const cuerpoError = (await respuesta.json()) as { detail?: unknown };
+              if (typeof cuerpoError.detail === "string" && cuerpoError.detail) detalle = cuerpoError.detail;
+            } catch {
+              // respuesta no JSON
+            }
+          }
           const aviso =
-            respuesta.status === 409
+            detalle ??
+            (respuesta.status === 409
               ? "Todavía estoy respondiendo el mensaje anterior. Esperá un momento."
-              : "El asistente no está disponible en este momento. Probá de nuevo en un rato.";
+              : "El asistente no está disponible en este momento. Probá de nuevo en un rato.");
           actualizarUltimo((turno) => ({ ...turno, items: [...turno.items, { tipo: "error", mensaje: aviso }] }));
           return;
         }
@@ -164,7 +179,8 @@ export function useChatAgente(endpoint: string) {
           } else if (evento.tipo === "estado") {
             actualizarUltimo((turno) => ({ ...turno, estado: evento.texto }));
           } else if (evento.tipo !== "fin") {
-            actualizarUltimo((turno) => ({ ...turno, estado: null, items: aplicarEvento(turno.items, evento) }));
+            // Después de cada resultado el agente vuelve a pensar: el estado vuelve a «Pensando…» hasta el próximo paso.
+            actualizarUltimo((turno) => ({ ...turno, estado: "Pensando…", items: aplicarEvento(turno.items, evento) }));
           }
         }
       } catch (error) {

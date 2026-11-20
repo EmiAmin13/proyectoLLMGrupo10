@@ -8,7 +8,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 **Cómo agregar uno nuevo:** copiá una entrada, poné el próximo número y completá: *Qué se vio* (lo que viste en pantalla), *Causa* (si la sabés o la sospechás), *Dónde* (archivo) e *Idea de arreglo*. Gravedad: **alta** (el agente falla o miente), **media** (funciona peor de lo esperado), **baja** (detalle).
 
-Última actualización: 2026-11-19 (paso 9: reglas de compatibilidad para el catálogo real, problemas 3, 4, 6, 7 y 13; nuevo problema 33).
+Última actualización: 2026-11-19 (paso 9 cerrado: problemas 3, 4, 6, 7 y 13; paso 10 en curso: problemas 26 y 31; nuevo problema 33).
 
 ---
 
@@ -25,30 +25,30 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 | 7 | El agente usa el catálogo de prueba por defecto | media | `[x]` |
 | 8 | Tras buscar requisitos en la web no ubica el juego en una gama | media | `[x]` |
 | 9 | El razonamiento del modelo local sale en inglés | baja | `[ ]` |
-| 10 | El detalle de «Skill armado_pc» se ve vacío en la interfaz | baja | `[ ]` |
+| 10 | El detalle de «Skill armado_pc» se ve vacío en la interfaz | baja | `[x]` |
 | 11 | Gemini devuelve 503 («alta demanda») y se mostraba el error crudo | media | `[x]` |
-| 12 | Falta el selector de modelo en el servicio y en el chat web | media | `[ ]` |
-| 13 | El disco secundario (SSD 2,5" o HDD) solo está en la documentación | media | `[~]` |
+| 12 | Falta el selector de modelo en el servicio y en el chat web | media | `[x]` |
+| 13 | El disco secundario (SSD 2,5" o HDD) solo está en la documentación | media | `[x]` |
 | 14 | Los precios máximos de `gamas.md` están en pesos y sin cotización | baja | `[ ]` |
 | 15 | `gamas.md` tiene secciones y datos sin completar | baja | `[ ]` |
-| 16 | Reglas del system prompt mal numeradas | baja | `[ ]` |
-| 17 | `CLAUDE.md` describe un alcance viejo (Streamlit como interfaz principal) | baja | `[ ]` |
+| 16 | Reglas del system prompt mal numeradas | baja | `[x]` |
+| 17 | `CLAUDE.md` describe un alcance viejo (Streamlit como interfaz principal) | baja | `[x]` |
 | 18 | La carpeta `finetuning/` está vacía (queda para después de la presentación) | baja | `[ ]` |
 | 19 | Los cambios de esta etapa están sin commitear | baja | `[ ]` |
 | 20 | El modelo dice «agregué el procesador» sin llamar a la tool | alta | `[x]` |
 | 21 | El panel «Armá tu PC» no mostraba el avance del armado | media | `[x]` |
 | 22 | La conversación no entra en el contexto del modelo: se «olvida» de la conversación vieja | alta | `[~]` |
 | 23 | El razonamiento del modelo se guarda en el historial y se reenvía en cada turno | alta | `[x]` |
-| 24 | El modelo escribe la llamada a una tool como texto JSON en vez de ejecutarla | media | `[ ]` |
+| 24 | El modelo escribe la llamada a una tool como texto JSON en vez de ejecutarla | media | `[x]` |
 | 25 | 29 modelos de CPU y GPU sin gama: decisiones pendientes del grupo | media | `[ ]` |
-| 26 | El asistente pregunta la gama en vez de deducirla del uso | alta | `[ ]` |
+| 26 | El asistente pregunta la gama en vez de deducirla del uso | alta | `[~]` |
 | 27 | Ajustes de Ollama / llama.cpp para que el modelo ande más liviano | media | `[ ]` |
 | 28 | El razonamiento de `qwen3:4b` no se puede acotar | media | `[ ]` |
-| 29 | Las consultas que escribe el modelo para el RAG no se parecen a los documentos | media | `[ ]` |
+| 29 | Las consultas que escribe el modelo para el RAG no se parecen a los documentos | media | `[~]` |
 | 30 | Experimento: RAG solo contra RAG con documento hipotético (HyDE) | media | `[ ]` |
-| 31 | El presupuesto que escribe el usuario no se valida | media | `[ ]` |
-| 32 | Ante preguntas de explicación el agente no consulta la documentación y repregunta | alta | `[ ]` |
-| 33 | El armado puede ofrecer piezas de plataformas viejas (socket 775, DDR3) | media | `[ ]` |
+| 31 | El presupuesto que escribe el usuario no se valida | media | `[~]` |
+| 32 | Ante preguntas de explicación el agente no consulta la documentación y repregunta | alta | `[x]` |
+| 33 | El armado puede ofrecer piezas de plataformas viejas (socket 775, DDR3) | media | `[x]` |
 
 ---
 
@@ -217,7 +217,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 10. El detalle de «Skill armado_pc» se ve vacío
 
-- **Estado:** `[ ]` · **Gravedad:** baja
+- **Estado:** `[x]` · **Gravedad:** baja
 - **Qué se vio:** en el chat, el bloque «📖 Skill «armado_pc»» se abre y no muestra nada adentro.
 - **Dónde:** `detalle_resultado` / `render_eventos` en `app.py`.
 - **Idea de arreglo:** mostrar el texto de la skill (o su descripción) al expandirlo, o un aviso corto de «Skill cargada». A confirmar que sea solo de la interfaz y que el modelo sí reciba el contenido.
@@ -232,20 +232,20 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 12. Falta el selector de modelo en el servicio y en el chat web
 
-- **Estado:** `[ ]` · **Gravedad:** media
+- **Estado:** `[x]` · **Gravedad:** media
 - **Qué se vio:** el selector (local o Gemini) funciona en Streamlit y en la consola, pero no en `servicio.py` ni en `web/components/chat-agente/`.
 - **Idea de arreglo:** campo opcional `modelo` en `POST /chat`, limitado por una lista de permitidos (`AGENTE_MODELOS_PERMITIDOS`, por defecto solo `local`) para que un cliente de la tienda no gaste tu cuota de Gemini. Selector en el componente web solo en modo desarrollo. Actualizar `docs/GUIA_INTEGRACION.md`.
 - **Pendiente de probar:** cambiar de modelo a mitad de un armado con la API real (los tests usan modelos falsos).
 
 ## 13. El disco secundario solo está en la documentación
 
-- **Estado:** `[ ]` · **Gravedad:** media
+- **Estado:** `[x]` (2026-11-20) · **Gravedad:** media
 - **Qué se vio:** `gamas.md` dice que la gama alta y la premium llevan un SSD 2,5" o HDD como disco secundario, pero el armado solo admite un disco por lugar y el reparto del presupuesto no lo cuenta.
 - **Dónde:** `armado.py`, `mcp_tienda/modelos.py`, `evaluacion/reparto_presupuesto.py`.
 - **Idea de arreglo:** el lugar opcional `almacenamiento_extra` con cantidades, ya propuesto en `SIGUIENTE_SESION.md`. La parte del generador que elige un SSD SATA en gama baja no tiene test.
-- **Estado:** `[~]` (2026-11-19, paso 9e).
 - **Hecho:** lugar `almacenamiento_extra` (categoría almacenamiento) y `cantidades` en la configuración (1 a 4, solo RAM y discos). El total es precio × cantidad; lo calcula el servidor MCP. `agregar_o_reemplazar_componente` acepta `cantidad`; `buscar_productos` y `verificar_compatibilidad` aceptan `cantidades` (y `para_lugar`). Reglas `ranuras_ram` y `puertos_almacenamiento`. El servicio, la app y el chat web muestran la cantidad. La skill pide RAM con cantidad y el segundo disco si hace falta.
-- **Falta:** que el reparto del presupuesto (`evaluacion/reparto_presupuesto.py`) cuente el segundo disco y los módulos de RAM.
+- **Hecho en el reparto (paso 10, 2026-11-19):** `evaluacion/reparto_presupuesto.py` arma el disco secundario (SSD SATA o HDD de 1 a 2 TB) en gama alta y premium, y solo si la placa tiene un puerto SATA libre. Medido sin regenerar el documento: alta pasa de $ 5.320.000 a $ 5.799.000 de total típico, y premium de $ 8.800.000 a $ 9.324.000. Test en `tests/test_reparto_presupuesto.py` (4 pasan).
+- **Cerrado (2026-11-20):** `rag/docs/reparto_presupuesto.md` regenerado con los nuevos valores de alta y premium y base del RAG (`chroma.sqlite3`) reindexada. Los módulos de RAM del reparto quedan como nota aparte (la RAM va como un solo kit).
 
 ## 14. Los precios máximos de `gamas.md` están en pesos y sin cotización
 
@@ -267,14 +267,14 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 16. Reglas del system prompt mal numeradas
 
-- **Estado:** `[ ]` · **Gravedad:** baja
+- **Estado:** `[x]` (2026-11-20) · **Gravedad:** baja
 - **Qué se vio:** en `PROMPT_SISTEMA` la regla 11 aparece después de la 13.
 - **Dónde:** `agente.py`.
-- **Idea de arreglo:** reordenar. No cambia el comportamiento del modelo, pero confunde al leerlo.
+- **Solución aplicada:** reglas numeradas del `1` al `17` en orden en `PROMPT_SISTEMA` (y regla 17 realineada con la versión 1 de `siguiente_pregunta_armado`). Test en `tests/test_explicaciones_rag.py`.
 
 ## 17. `CLAUDE.md` describe un alcance viejo
 
-- **Estado:** `[ ]` · **Gravedad:** baja
+- **Estado:** `[x]` · **Gravedad:** baja
 - **Qué se vio:** `CLAUDE.md` presenta Streamlit como la interfaz principal. El alcance real, según `SIGUIENTE_SESION.md`, es el agente como servicio (`servicio.py`) más el componente de chat y la guía de integración; Streamlit quedó como banco de pruebas. `CLAUDE.md` tampoco menciona el selector de modelo ni la categoría «premium».
 - **Idea de arreglo:** actualizar `CLAUDE.md` y `README.md`.
 - **Hecho en parte (2026-11-19):** `CLAUDE.md` ya refleja el alcance acotado: el agente ayuda a elegir y comprar (armar una PC a medida y recomendar productos); no hay tutorial de ensamblado porque la tienda entrega la PC armada; queda fuera todo lo que no sea elegir productos de la tienda. Falta lo de Streamlit contra el servicio, el selector de modelo y la gama premium.
@@ -355,10 +355,14 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 24. El modelo escribe la llamada a una tool como texto JSON
 
-- **Estado:** `[ ]` · **Gravedad:** media
+- **Estado:** `[x]` (2026-11-20) · **Gravedad:** media
 - **Qué se vio:** en una prueba con Ollama (pedido de gama media, semilla 2), después de `load_skill` la respuesta final fue un JSON con la lista de TODOs (`{"todos": [{"task": "Elegir CPU…"}]}`) escrito como texto, en vez de una llamada a `write_todos`. El turno terminó sin armar nada.
 - **Causa probable:** `qwen3:4b` no siempre respeta el formato `<tool_call>…</tool_call>` de su plantilla; escribe el contenido de la llamada «suelto». Es justo lo que el fine-tuning (Fase 4) quiere bajar.
-- **Idea de arreglo:** contarlo como llamada mal formada en la métrica (respuesta final que es un JSON con los argumentos de una tool) y, como en el problema 20, reintentar una vez desde un middleware. Medirlo antes y después.
+- **Solución aplicada:**
+  - Detector `llamada_como_texto` y métrica `llamadas_como_texto` en `agente.py`; además `llamadas_a_tools` ahora las cuenta con `error=True`.
+  - Middleware `sin_llamadas_como_texto` (`wrap_model_call`) en `agente.py`: si la respuesta final es un JSON de llamada a tool, pide una sola vez invocarla mediante tool calling sin guardar el JSON descartado.
+- **Prueba:** `tests/test_llamadas_como_texto.py` (16 tests con modelo falso).
+- **Pendiente de medir:** impacto con el modelo local en la evaluación punta a punta.
 
 ## 25. Modelos de CPU y GPU sin gama: decisiones del grupo
 
@@ -382,6 +386,14 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - El perfil se convierte en filtros por código para las tools de armado. Placa madre, fuente y cooler se eligen por reglas (necesitan las reglas nuevas del paso 9: ranuras de RAM y M.2, consumo).
   - El presupuesto se pregunta después, con opciones calculadas para la gama del perfil («lo habitual es cerca de $ 2.800.000»).
   - El usuario que sabe puede elegir piezas («¿querés elegir vos alguna pieza?»).
+- **Estado:** `[~]` (2026-11-19, paso 10, en curso). Hecho y con tests:
+  - `mcp_tienda/armado/entrevista.py`: recorre `datos/entrevista_armado.yaml` y devuelve la pregunta siguiente con sus opciones exactas, o el perfil. Rechaza las respuestas que no son opción. Del perfil salen los filtros (`filtros_del_perfil`): gama para CPU y GPU, memoria mínima, segundo disco y placa escalable.
+  - Tool `siguiente_pregunta_armado` (versión 1, vigente): devuelve la pregunta y sus opciones; el modelo la muestra con `preguntar_al_usuario` (regla 17). Después del perfil, el modelo pregunta el presupuesto con las opciones de la gama y «Otro monto». Si el usuario escribe otra cosa, el modelo la contesta en texto y repite la pregunta. `servicio.py`, `app.py` y `tests/test_app_botones.py` todavía reconocen los botones de la versión 2; no molesta (en la versión 1 la tool no trae `pregunta` en el artifact).
+  - Tool `buscar_pieza_armado`: busca las piezas ya filtradas por el perfil y por lo elegido.
+  - Gama de la guía: la pregunta del gabinete se sacó del flujo (no cambia ningún filtro).
+  - Hallazgo de la prueba: el modelo pidió la siguiente pregunta dos veces en un mismo paso y LangGraph rechazó el turno. Ahora el estado junta las respuestas (test).
+- **Medido con el modelo local** (`evaluacion/armado_con_entrevista.py`, 3 pedidos × 3 semillas, `qwen3:4b`). Versión 1, con botones desde `preguntar_al_usuario`: entrevista completa en 6 de 9 corridas, perfil correcto en 6 de 9, 4 preguntas de gama fuera de la entrevista, 0 armados completos. Versión 2, con botones desde la tool: entrevista completa en 0 de 9; el modelo llamaba a la tool con argumentos inventados (`pregunta`, `opciones`) y repetía la misma pregunta. **Decisión (2026-11-20): se vuelve a la versión 1**, que es la que tuvo datos buenos.
+- **Visto en la prueba de un pedido (versión 1):** la entrevista llegó al perfil correcto y el modelo no preguntó la gama al principio. Después de la pregunta de mejora dejó la entrevista y preguntó la gama por su cuenta: la regla 17 no alcanza para un modelo de 4B. Eso motivó la versión 2, que no funcionó (ver arriba).
 
 ## 27. Ajustes de Ollama / llama.cpp para que el modelo ande más liviano
 
@@ -415,14 +427,10 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 29. Las consultas que escribe el modelo para el RAG no se parecen a los documentos
 
-- **Estado:** `[ ]` · **Gravedad:** media · **Origen:** corrección del profesor (similitud semántica).
+- **Estado:** `[~]` (2026-11-20) · **Gravedad:** media · **Origen:** corrección del profesor (similitud semántica).
 - **Qué pasa:** la búsqueda del RAG es por parecido de significado. Si el modelo escribe la consulta con palabras distintas a las de los documentos, vuelven fragmentos que no son los correctos.
-- **Qué falta:** la evaluación del RAG (`evaluacion/rag.py`, problema 5) usa consultas escritas por nosotros, **no las que escribe el modelo**.
-- **Idea de arreglo:**
-  1. Registrar las consultas reales que el modelo le manda a `consultar_caracteristicas` en las conversaciones y en la evaluación del agente, y medir el RAG con ellas.
-  2. Guiar con los textos: en la descripción de la tool (y en la skill) poner ejemplos de consultas («usá palabras como…: reparto del presupuesto en gama media, perfil juegos en 1440p»).
-  3. Revisar que los documentos usen ese mismo vocabulario; si alguno usa palabras muy distintas, ajustarlo.
-  4. Mejora futura (si sobra tiempo): un fine-tuning chico para que el modelo formule las consultas con el vocabulario de los documentos (problema 18).
+- **Hecho:** se agregaron ejemplos de consulta con el vocabulario de los documentos (`reparto del presupuesto en gama media`, `qué es una gama media`, `características para juegos en 1440p`, `guía de compatibilidad procesador y motherboard`, `UPS cómo dimensionarla`, `cables cuál sirve para conectar notebook al monitor`, `cámaras de seguridad cómo elegir`) en `consultar_caracteristicas` (`tools.py`) y en `skills/armado_pc.md`. Cubierto en `tests/test_explicaciones_rag.py`.
+- **Qué falta:** registrar las consultas reales que genera el modelo local y medir el RAG (`evaluacion/rag.py`) sobre ellas.
 - **Principio que ya seguimos y hay que mantener:** pocos documentos en el RAG, solo prosa. Los datos (gamas, reparto, perfiles, modelos de CPU y GPU) se resuelven por código (problemas 1, 5 y 8), para que la similitud semántica no tenga que distinguir entre muchos textos parecidos.
 
 ## 30. Experimento: RAG solo contra RAG con documento hipotético (HyDE)
@@ -434,32 +442,35 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 31. El presupuesto que escribe el usuario no se valida
 
-- **Estado:** `[ ]` · **Gravedad:** media · **Origen:** corrección del profesor (reforzar con una tool que verifique).
+- **Estado:** `[~]` (2026-11-19, paso 10) · **Gravedad:** media · **Origen:** corrección del profesor (reforzar con una tool que verifique).
+- **Hecho:** `mcp_tienda/armado/montos.py`. `interpretar_monto` pasa el texto a pesos: «2 palos», «2,5 millones», «20 lucas», «mil», «800k», «$ 2.800.000». Los dólares no se convierten (no hay cotización). Un número chico sin unidad («20») es ambiguo y se pregunta. `evaluar_presupuesto` compara con la escala del reparto y dice qué gama entra o cuánto hace falta como mínimo. Tool `validar_presupuesto` para el modelo, y la entrevista lo usa para el presupuesto. Tests en `tests/test_montos_usuario.py` (18) y `tests/test_entrevista_tools.py`.
+- **Corregido en la revisión (2026-11-20):** «dos millones» daba $ 1.000.000 (se ignoraba el número en palabras); «2,8M», «1 millon» (singular) y «un palo y medio» no se entendían, y «entre 1 y 2 millones» tomaba el primero. Ahora se leen los números en palabras justo antes de la unidad, «millón» en singular, la «M» pegada al número y «y medio»; dos montos distintos son ambiguos y se pregunta. Tests en `tests/test_montos_usuario.py` (32).
+- **Falta:** medirlo con `montos_sin_respaldo` en la medición de la entrevista.
 - **Qué pasa:** el problema 2 cubre los montos que **inventa el agente**. Si el **usuario** escribe un monto que no alcanza para una PC («tengo $ 20.000») o uno ambiguo («20 lucas», «2 palos»), nadie lo verifica.
 - **Idea de arreglo (por código):** una tool, o un paso de la entrevista del problema 26, lee el monto que escribió el usuario, lo interpreta («2 palos» → $ 2.000.000) y lo compara con la escala del reparto. Si no alcanza para la gama más baja, responde «con ese monto no alcanza para una PC completa; lo mínimo es cerca de $ 919.000», con alternativas (subir el presupuesto o buscar solo una pieza). Si alcanza, devuelve la gama que entra en ese monto.
 - **Prueba:** tests con montos reales, cortos, con «mil», «lucas», «palos» y en dólares; medir con la métrica `montos_sin_respaldo` que el agente no responda con montos inventados.
 
 ## 32. Ante preguntas de explicación el agente no consulta la documentación y repregunta
 
-- **Estado:** `[ ]` · **Gravedad:** alta
+- **Estado:** `[x]` (2026-11-20) · **Gravedad:** alta
 - **Qué se vio** (2026-11-19, con los documentos ya escritos; Ollama, 2 semillas por pregunta):
   - «¿Cómo armo una PC paso a paso?»: 2/2 cargaron la skill `armado_pc` (que es para elegir piezas y comprar) y preguntaron «¿para qué la vas a usar?». No consultaron el tutorial. «Armar» quiere decir comprar y ensamblar, y el modelo elige comprar.
   - «¿Qué UPS necesito para mi PC?»: 2/2 consultaron el RAG y trajeron la guía de compra, pero preguntaron «¿para qué usás la PC?» en vez de «qué equipos vas a conectar», que es lo que dice la guía.
   - «¿Qué cable uso para conectar la notebook al monitor?»: 2/2 no consultaron el RAG y le devolvieron al usuario la misma pregunta.
-- **Cambio de alcance (2026-11-19):** se agregó la regla 16 (el agente solo ayuda a elegir y comprar; si preguntan cómo ensamblar, la tienda la entrega armada; lo que no tiene que ver con la tienda se declina). Medido (2 semillas): «¿Cómo armo una PC paso a paso?» → 2/2 responden que la tienda la entrega armada y ofrecen elegir las piezas; «Quiero matar un tucán» → 2/2 declinan y ofrecen ayuda con productos (una corrida ofreció «resolver errores», que es soporte técnico y queda fuera de alcance); «¿Qué cable uso…?» → 2/2 preguntan qué puertos tienen los equipos, que es lo que dice la guía, aunque sin consultarla; «¿Qué UPS necesito?» → 2/2 consultan la guía y preguntan el uso en vez de qué equipos se conectan. **Queda abierto** el caso de la UPS y que el agente consulte la documentación antes de repreguntar.
-- **Causa probable:** la regla 3 («si el pedido es vago, preguntá») y `preguntar_al_usuario` ganan antes de consultar; la descripción de la skill `armado_pc` no aclara que no es el tutorial de ensamblado.
-- **Idea de arreglo** (a decidir; preferir código):
-  - Aclarar en la descripción de la skill que es para elegir y comprar piezas, y que «cómo se ensambla» va a `consultar_caracteristicas`.
-  - Ejemplos de consultas en la descripción de `consultar_caracteristicas` (problema 29): «cómo armar una PC paso a paso», «qué UPS necesito», «qué cable para conectar la notebook al monitor».
-  - Por código: si en el turno no se consultó la documentación y la pregunta del usuario es de explicación, que el control de preguntas (como el de acciones sin tool del problema 20) le pida una vez consultar antes de repreguntar.
-- **Cómo medirlo:** estas preguntas y las de la evaluación del RAG, por el agente: cuántas se responden citando el documento correcto.
+- **Cambio de alcance (2026-11-19):** se agregó la regla 16 (el agente solo ayuda a elegir y comprar; si preguntan cómo ensamblar, la tienda la entrega armada; lo que no tiene que ver con la tienda se declina).
+- **Solución aplicada (2026-11-20):**
+  - En `skills/armado_pc.md` se aclaró en `description:` que es para elegir y comprar piezas (no ensamblado físico).
+  - En `tools.py` (`consultar_caracteristicas`) se sumaron las cuatro gamas, ejemplos de consulta y la pauta explícita de consultar antes de responder o repreguntar.
+  - En `agente.py`, detector `tema_de_explicacion` y middleware `consultar_documentacion_antes` (`wrap_model_call`): ante preguntas de explicación o guía de compra sin consulta previa al RAG en el turno, pide una vez llamar a `consultar_caracteristicas` antes de responder o usar `preguntar_al_usuario` (sin dejar `tool_calls` abiertos).
+- **Prueba:** `tests/test_explicaciones_rag.py` (16 tests con modelo falso y base Chroma temporal).
+- **Pendiente de medir:** corrida con el modelo local sobre las preguntas de explicación y guía de compra.
 
 ## 33. El armado puede ofrecer piezas de plataformas viejas
 
-- **Estado:** `[ ]` · **Gravedad:** media · **Detectado:** 2026-11-19, al recargar el catálogo (paso 9).
+- **Estado:** `[x]` (2026-11-20) · **Gravedad:** media · **Detectado:** 2026-11-19, al recargar el catálogo (paso 9).
 - **Qué pasa:** la ingesta marca las piezas que el armado no usa (`fuera_del_armado` en `formato_amn.Lectura`: socket 775/1151/1155, DDR3, SODIMM), pero esa marca **no se guarda en la base**. `buscar_productos` las devuelve igual y, como ordena por precio, un Celeron 775 sale primero al buscar procesadores. El filtro de gama las excluye (no tienen gama), pero una búsqueda sin gama no.
-- **Visto en el agente** (paso 9g, pedido de oficina, semilla 3): armó con un Celeron 775 (`CEL257`) y una placa `DG31PR`. Las reglas dieron «sin datos» en generación y video, y Confirmar quedó bloqueado, pero el agente igual se las ofreció al usuario.
-- **Idea de arreglo:** guardar la marca en el catálogo (columna o atributo) y que `buscar_productos` con `compatible_con`, y las tools de armado, no ofrezcan esas piezas; que sigan apareciendo en búsquedas comunes («una memoria DDR3 para mi PC vieja»). Medir: cuántos procesadores y placas de plataformas viejas devuelve una búsqueda de armado, antes y después.
+- **Solución aplicada:** `FILTROS_DEL_ARMADO` en `mcp_tienda/servidor.py` restringe `cpu`, `motherboard` (`socket__en: SOCKETS_ARMADO`) y `ram` (`formato_modulo: DIMM`, `tipo__en: ["DDR4", "DDR5"]`) cuando la búsqueda es para armado (`para_lugar` o `compatible_con`, derivando la categoría desde `para_lugar` si hace falta). En búsquedas comunes sin armado siguen saliendo piezas viejas o SODIMM.
+- **Prueba:** `tests/test_servidor_mcp.py` (18 tests, incluidos `test_la_busqueda_para_el_armado_no_ofrece_plataformas_viejas` y `test_plataformas_viejas_quedan_fuera_del_armado_pero_salen_en_busqueda_comun`).
 
 ---
 

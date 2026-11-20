@@ -11,8 +11,17 @@
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import estilos from "./ChatAgente.module.css";
-import type { Armado, Fuente, Item, ItemPedido, Producto, Turno } from "./tipos";
+import type { Armado, Fuente, Item, ItemPedido, OpcionModelo, Producto, Turno } from "./tipos";
 import { useChatAgente } from "./useChatAgente";
+
+const MODO_DESARROLLO_ENV =
+  typeof process !== "undefined" &&
+  (process.env.NEXT_PUBLIC_MODO_DESARROLLO === "1" || process.env.NEXT_PUBLIC_MODO_DESARROLLO === "true");
+
+const MODELOS_POR_DEFECTO: OpcionModelo[] = [
+  { valor: "local", etiqueta: "Local" },
+  { valor: "gemini", etiqueta: "Gemini" },
+];
 
 export type PropsChatAgente = {
   /** Ruta del backend que hace de puente con el agente. Tiene que exponer /chat y /conversaciones/:id. */
@@ -21,7 +30,7 @@ export type PropsChatAgente = {
   subtitulo?: string;
   /** Pedidos de ejemplo que se ofrecen cuando el chat está vacío. */
   sugerencias?: string[];
-  /** Muestra el aviso de lo que el agente está haciendo («Buscando en el catálogo…»). */
+  /** Muestra el aviso de lo que el agente está haciendo («Pensando…», «Buscando productos…», «Buscando en internet…»). */
   mostrarEstados?: boolean;
   /** Texto del botón del armado. El botón solo aparece si se pasa `onConfirmarArmado`. */
   textoConfirmar?: string;
@@ -30,6 +39,10 @@ export type PropsChatAgente = {
   /** El usuario tocó un producto: la página decide adónde lo lleva. */
   onVerProducto?: (producto: Producto) => void;
   abiertoInicial?: boolean;
+  /** Solo desarrollo: muestra el selector de modelo (por defecto según NEXT_PUBLIC_MODO_DESARROLLO). En producción no aparece. */
+  modoDesarrollo?: boolean;
+  /** Opciones del selector de modelo cuando `modoDesarrollo` está activo. */
+  modelos?: OpcionModelo[];
 };
 
 const SUGERENCIAS = [
@@ -299,11 +312,15 @@ export function ChatAgente({
   onConfirmarArmado,
   onVerProducto,
   abiertoInicial = false,
+  modoDesarrollo = MODO_DESARROLLO_ENV,
+  modelos = MODELOS_POR_DEFECTO,
 }: PropsChatAgente) {
   const [abierto, setAbierto] = useState(abiertoInicial);
   const [borrador, setBorrador] = useState("");
+  const [modelo, setModelo] = useState(modelos[0]?.valor ?? "local");
   const { turnos, respondiendo, recuperando, enviar, detener, recuperar, nuevaConversacion } = useChatAgente(endpoint);
   const idPanel = useId();
+  const idModelo = useId();
   const lista = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLTextAreaElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
@@ -325,7 +342,7 @@ export function ChatAgente({
   };
 
   const mandar = (texto: string) => {
-    void enviar(texto);
+    void enviar(texto, modoDesarrollo ? modelo : undefined);
     setBorrador("");
     if (entrada.current) entrada.current.style.height = "auto";
   };
@@ -397,6 +414,18 @@ export function ChatAgente({
               <IconoCerrar />
             </button>
           </header>
+
+          {modoDesarrollo && modelos.length > 0 && (
+            <div className={estilos.barraDesarrollo}>
+              <label htmlFor={idModelo}>Modelo (desarrollo)</label>
+              <select id={idModelo} value={modelo} onChange={(evento) => setModelo(evento.target.value)}
+                disabled={respondiendo}>
+                {modelos.map((opcion) => (
+                  <option key={opcion.valor} value={opcion.valor}>{opcion.etiqueta}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div ref={lista} className={estilos.mensajes} aria-live="polite">
             {turnos.length === 0 && (

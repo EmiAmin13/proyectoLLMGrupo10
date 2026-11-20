@@ -1,8 +1,8 @@
 # Reparto del presupuesto por componente
 
 > **Título:** Reparto del presupuesto por componente  
-> **Fecha:** 2026-11-18  
-> **Fuente:** precios del catálogo de Todo Computación al 2026-11-18 (508 piezas de PC, productos con y sin stock (la tienda también vende a pedido)). Calculado con `evaluacion/reparto_presupuesto.py`; no usa precios de internet.
+> **Fecha:** 2026-11-20  
+> **Fuente:** precios del catálogo de Todo Computación al 2026-11-20 (508 piezas de PC, productos con y sin stock (la tienda también vende a pedido)). Calculado con `evaluacion/reparto_presupuesto.py`; no usa precios de internet.
 
 ## Para qué sirve
 
@@ -21,6 +21,7 @@ Porcentaje del presupuesto por componente en gama baja:
 - Gama baja, procesador: 14 % (entre 11 % y 21 %)
 - Gama baja, placa madre: 16 % (entre 13 % y 22 %)
 - Gama baja, disco (ssd m.2 nvme o ssd 2,5"): 21 % (entre 17 % y 25 %)
+- Gama baja, disco secundario (ssd 2,5" o hdd): 0 %
 - Gama baja, fuente: 9 % (entre 5 % y 11 %)
 - Gama baja, gabinete: 8 % (entre 7 % y 9 %)
 - Gama baja, cooler: 0 % (usa el cooler que trae el procesador)
@@ -36,38 +37,41 @@ Porcentaje del presupuesto por componente en gama media:
 - Gama media, procesador: 13 % (entre 11 % y 16 %)
 - Gama media, placa madre: 7 % (entre 6 % y 10 %)
 - Gama media, disco (ssd m.2 nvme o ssd 2,5"): 21 % (entre 16 % y 27 %)
+- Gama media, disco secundario (ssd 2,5" o hdd): 0 %
 - Gama media, fuente: 4 % (entre 2 % y 5 %)
 - Gama media, gabinete: 4 % (entre 3 % y 5 %)
 - Gama media, cooler: 0 % (usa el cooler que trae el procesador)
 
 ## Reparto del presupuesto en gama alta
 
-Gama alta: 32 GB DDR4 o DDR5 y placa de video media o alta. Una PC de gama alta en la tienda cuesta típicamente $ 5.320.000 (entre $ 4.854.000 y $ 5.774.000).
+Gama alta: 32 GB DDR4 o DDR5 y placa de video media o alta. Una PC de gama alta en la tienda cuesta típicamente $ 5.799.000 (entre $ 5.274.000 y $ 6.349.000).
 
 Porcentaje del presupuesto por componente en gama alta:
 
-- Gama alta, placa de video: 27 % (entre 24 % y 32 %)
-- Gama alta, memoria ram: 25 % (entre 22 % y 28 %)
-- Gama alta, procesador: 16 % (entre 12 % y 20 %)
-- Gama alta, placa madre: 5 % (entre 4 % y 6 %)
-- Gama alta, disco (ssd m.2 nvme o ssd 2,5"): 15 % (entre 11 % y 20 %)
-- Gama alta, fuente: 4 % (entre 3 % y 5 %)
-- Gama alta, gabinete: 4 % (entre 3 % y 6 %)
-- Gama alta, cooler: 2 % (entre 2 % y 2 %)
+- Gama alta, placa de video: 25 % (entre 22 % y 29 %)
+- Gama alta, memoria ram: 23 % (entre 20 % y 25 %)
+- Gama alta, procesador: 14 % (entre 11 % y 18 %)
+- Gama alta, placa madre: 4 % (entre 4 % y 6 %)
+- Gama alta, disco (ssd m.2 nvme o ssd 2,5"): 14 % (entre 10 % y 18 %)
+- Gama alta, disco secundario (ssd 2,5" o hdd): 6 % (entre 5 % y 11 %)
+- Gama alta, fuente: 3 % (entre 3 % y 4 %)
+- Gama alta, gabinete: 3 % (entre 2 % y 5 %)
+- Gama alta, cooler: 2 % (entre 1 % y 2 %)
 
 ## Reparto del presupuesto en gama premium
 
-Gama premium: 64 GB DDR5 y placa de video RTX serie 50 de las más potentes. Una PC de gama premium en la tienda cuesta típicamente $ 8.800.000 (entre $ 8.350.000 y $ 9.380.000).
+Gama premium: 64 GB DDR5 y placa de video RTX serie 50 de las más potentes. Una PC de gama premium en la tienda cuesta típicamente $ 9.324.000 (entre $ 8.824.000 y $ 9.978.000).
 
 Porcentaje del presupuesto por componente en gama premium:
 
-- Gama premium, placa de video: 24 % (entre 22 % y 30 %)
-- Gama premium, memoria ram: 32 % (entre 30 % y 34 %)
-- Gama premium, procesador: 16 % (entre 14 % y 17 %)
-- Gama premium, placa madre: 6 % (entre 5 % y 6 %)
-- Gama premium, disco (ssd m.2 nvme o ssd 2,5"): 13 % (entre 10 % y 15 %)
+- Gama premium, placa de video: 23 % (entre 21 % y 29 %)
+- Gama premium, memoria ram: 30 % (entre 28 % y 33 %)
+- Gama premium, procesador: 15 % (entre 13 % y 16 %)
+- Gama premium, placa madre: 5 % (entre 5 % y 6 %)
+- Gama premium, disco (ssd m.2 nvme o ssd 2,5"): 12 % (entre 9 % y 14 %)
+- Gama premium, disco secundario (ssd 2,5" o hdd): 4 % (entre 3 % y 7 %)
 - Gama premium, fuente: 3 % (entre 2 % y 3 %)
-- Gama premium, gabinete: 4 % (entre 3 % y 4 %)
+- Gama premium, gabinete: 3 % (entre 2 % y 4 %)
 - Gama premium, cooler: 2 % (entre 1 % y 2 %)
 
 ## Cómo usar el reparto

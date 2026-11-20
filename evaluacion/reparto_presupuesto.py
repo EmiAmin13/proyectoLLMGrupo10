@@ -37,10 +37,11 @@ DB_POR_DEFECTO = RAIZ / "datos" / "catalogo_real.sqlite"
 DOC = RAIZ / "rag" / "docs" / "reparto_presupuesto.md"
 RESULTADOS = RAIZ / "evaluacion" / "resultados" / "reparto_presupuesto.json"
 
-COMPONENTES = ["gpu", "ram", "cpu", "motherboard", "disco", "fuente", "gabinete", "cooler"]
+COMPONENTES = ["gpu", "ram", "cpu", "motherboard", "disco", "disco_extra", "fuente", "gabinete", "cooler"]
 
 NOMBRES = {"gpu": "Placa de video", "ram": "Memoria RAM", "cpu": "Procesador", "motherboard": "Placa madre",
-           "disco": "Disco (SSD M.2 NVMe o SSD 2,5\")", "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
+           "disco": "Disco (SSD M.2 NVMe o SSD 2,5\")", "disco_extra": "Disco secundario (SSD 2,5\" o HDD)",
+           "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
 
 # Qué entra en cada gama. Procesadores, sockets y placas de video salen de CRITERIOS_GAMA (los mismos que
 # generan la tabla de gamas, tomados de rag/docs/gamas.md); el resto es el criterio del
@@ -71,6 +72,7 @@ CRITERIOS = {
         "cpu": GAMA["alta"]["cpu"], "sockets": GAMA["alta"]["sockets"],
         "solo_con_video": False, "ddr": ["DDR4", "DDR5"], "ram_gb": [32],
         "gpu": GAMA["alta"]["gpu"], "disco_gb": (1000, 2000), "discos": ["NVMe"],
+        "disco_extra": {"discos": ["SSD SATA", "HDD"], "gb": (1000, 2000)},
         "chipsets": "BXZ", "fuente_min_w": 650, "fuente_ventana_w": 200, "fuente_certificada": True,
         "gabinete": (1 / 3, 1.0), "cooler": "siempre", "cooler_franja": (0.0, 2 / 3),
     },
@@ -80,6 +82,7 @@ CRITERIOS = {
         "cpu": GAMA["premium"]["cpu"], "sockets": GAMA["premium"]["sockets"],
         "solo_con_video": False, "ddr": ["DDR5"], "ram_gb": [64],
         "gpu": GAMA["premium"]["gpu"], "disco_gb": (2000, 2000), "discos": ["NVMe"],
+        "disco_extra": {"discos": ["SSD SATA", "HDD"], "gb": (1000, 2000)},
         "chipsets": "XZ", "fuente_min_w": 750, "fuente_ventana_w": 250, "fuente_certificada": True,
         "gabinete": (2 / 3, 1.0), "cooler": "siempre", "cooler_franja": (0.5, 1.0),
     },
@@ -155,6 +158,16 @@ def armar(piezas: dict[str, list[dict]], c: dict, azar: random.Random) -> dict[s
             return None
     armado = {"cpu": (cpu, 1), "motherboard": (placa, 1), "ram": azar.choice(memorias),
               "disco": (azar.choice(discos), 1)}
+
+    if c.get("disco_extra"):
+        # Gama alta y premium: un segundo disco SATA (SSD 2,5" o HDD). Necesita un puerto SATA libre en la placa.
+        extra = c["disco_extra"]
+        secundarios = [p for p in piezas.get("almacenamiento", [])
+                       if p.get("tipo") in extra["discos"] and p.get("conexion") == "SATA"
+                       and extra["gb"][0] <= (p.get("capacidad_gb") or 0) <= extra["gb"][1]]
+        if not secundarios or (placa.get("puertos_sata") or 0) < 1:
+            return None
+        armado["disco_extra"] = (azar.choice(secundarios), 1)
 
     pide_w = 0
     if c["gpu"]:

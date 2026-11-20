@@ -82,3 +82,21 @@ def test_una_gama_sin_productos_se_informa_y_no_rompe():
     texto = documento(resultado, productos=20, solo_con_stock=False)
     assert "no se pudo armar ninguna PC de esta gama" in texto
     assert "- Gama media, placa de video:" in texto and "**Fuente:**" in texto
+
+
+def test_el_disco_secundario_solo_entra_si_el_criterio_lo_pide_y_hay_puerto_sata():
+    """Problema 13: gama alta y premium llevan un SSD 2,5" o HDD además del principal."""
+    piezas = _catalogo()
+    for placa in piezas["motherboard"]:
+        placa["puertos_sata"] = 4
+    piezas["almacenamiento"].append(_pieza("HDD 1TB SATA", 60, tipo="HDD", capacidad_gb=1000, conexion="SATA"))
+    con_secundario = {**CRITERIOS["media"], "disco_extra": {"discos": ["SSD SATA", "HDD"], "gb": (1000, 2000)}}
+    armados = [a for a in (armar(piezas, con_secundario, random.Random(i)) for i in range(200)) if a]
+    assert armados, "con puerto SATA y disco SATA tiene que haber armados"
+    assert all(a["disco_extra"][0]["conexion"] == "SATA" for a in armados)
+    sin_secundario = [a for a in (armar(piezas, CRITERIOS["media"], random.Random(i)) for i in range(50)) if a]
+    assert sin_secundario and all("disco_extra" not in a for a in sin_secundario)
+
+    for placa in piezas["motherboard"]:
+        placa["puertos_sata"] = 0
+    assert all(armar(piezas, con_secundario, random.Random(i)) is None for i in range(50))
