@@ -997,16 +997,60 @@ def _aviso_fin_armado_guiado(configuracion: dict) -> str:
     )
 
 
+# Solo en femenino («la segunda opción»): «un segundo disco» no es elegir la opción 2.
+_ORDINALES = {"primera": 0, "1ra": 0, "segunda": 1, "2da": 1, "tercera": 2, "3ra": 2, "cuarta": 3, "4ta": 3}
+# Palabras que no distinguen una opción de otra («quiero las 2 de 16GB…»).
+_PALABRAS_VACIAS = {"quiero", "quisiera", "dame", "elijo", "prefiero", "esa", "ese", "esta", "este", "la", "el", "las",
+                    "los", "de", "del", "con", "una", "uno", "un", "y", "o", "por", "favor", "para", "mi", "me", "opcion",
+                    "opción", "aceptar", "agregar", "agregá", "agrega", "poneme", "pone", "poné"}
+
+
+def _palabras(texto: str) -> set[str]:
+    return {p for p in re.findall(r"[a-z0-9]+", _sin_tildes(texto.lower())) if p not in _PALABRAS_VACIAS}
+
+
+def _sin_tildes(texto: str) -> str:
+    return texto.translate(str.maketrans("áéíóúü", "aeiouu"))
+
+
 def _extraer_eleccion_paso(ultimo_texto: str, paso: dict) -> str | None:
+    """La opción que eligió el usuario: exacta (botón), por código, por número («la segunda») o
+    nombrándola con sus palabras («las 2 de 16GB fury beast black»).
+
+    Por palabras solo cuenta si una opción gana con claridad (al menos 2 palabras en común y más que
+    cualquier otra): si dos opciones empatan, no se adivina y se pregunta de nuevo.
+    """
     if ultimo_texto == "Ver otras opciones":
         return "ver_otras"
     opciones = paso.get("opciones") or []
     for op in opciones:
         if ultimo_texto in (op.get("boton"), op.get("etiqueta")) or ultimo_texto.upper() == op.get("codigo", "").upper():
             return op.get("boton") or op.get("codigo")
-    if len(opciones) == 1 and ultimo_texto.lower() in {"aceptar", "sí", "si", "dale", "ok"}:
+    texto = _sin_tildes(ultimo_texto.lower())
+    if len(opciones) == 1 and texto.strip(" !.") in {"aceptar", "si", "dale", "ok", "esa", "listo"}:
         return opciones[0].get("boton") or opciones[0].get("codigo")
+    ordinales = {i for palabra, i in _ORDINALES.items() if re.search(rf"\b{palabra}\b", texto)}
+    if len(ordinales) == 1 and (i := ordinales.pop()) < len(opciones):
+        return opciones[i].get("boton") or opciones[i].get("codigo")
+    pedidas = _palabras(ultimo_texto)
+    puntajes = []
+    for op in opciones:
+        propias = _palabras(" ".join(str(op.get(k) or "") for k in ("nombre", "etiqueta", "codigo")))
+        puntajes.append(len(pedidas & propias))
+    if puntajes:
+        mejor = max(puntajes)
+        if mejor >= 2 and puntajes.count(mejor) == 1:
+            op = opciones[puntajes.index(mejor)]
+            return op.get("boton") or op.get("codigo")
     return None
+
+
+# El modelo afirma una elección o un avance que solo el código puede hacer (pasó en la prueba manual:
+# «¡Confirmado! Elegiste 2× 16GB…» sin ninguna tool, y la RAM nunca se agregó).
+_AFIRMA_ELECCION = re.compile(
+    r"\b(confirmad[oa]|elegiste|agregu[eé]|agregad[oa]|avanzamos|pasamos\s+a|listo,?\s+(la|el)|qued[oó]\s+(elegid|agregad))",
+    re.IGNORECASE)
+_PEDIDO_SEGUIR = re.compile(r"\b(segu[ií]\w*|continu\w*|siguiente|avanz\w*)\b", re.IGNORECASE)
 
 
 @wrap_model_call
@@ -1095,6 +1139,13 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
             return _llamada_como_tool("siguiente_paso_armado", {"ajuste_precio": "mas_potente"}, "guiado_potente")
         if paso.get("lugar") == "cpu" and (marca := _preferencia_de_marca([ultimo_humano])):
             return _llamada_como_tool("siguiente_paso_armado", {"preferencia_marca": marca}, "guiado_marca")
+        repreguntar = {"pregunta": paso.get("pregunta") or "Elegí una de las opciones:",
+                       "opciones": list(paso.get("botones") or [])}
+        if _PEDIDO_SEGUIR.search(ultimo_texto) and repreguntar["opciones"]:
+            # «quiero continuar»: no hay nada que continuar sin elegir esta pieza; se vuelve a mostrar.
+            return _llamada_como_tool("preguntar_al_usuario", {
+                **repreguntar, "pregunta": f"Para seguir, elegí primero esta pieza. {repreguntar['pregunta']}"},
+                "guiado_repreg")
 
         opciones_txt = " | ".join(paso.get("botones") or [])
         aviso_duda = (
@@ -1102,9 +1153,19 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
             f"{opciones_txt}). Respondé la duda del usuario brevemente en español usando consultar_caracteristicas "
             "u obtener_producto si hace falta, pero NO llames a buscar_pieza_armado ni a "
             "agregar_o_reemplazar_componente por tu cuenta y no inventes piezas. Al final invitalo a elegir una de "
-            "las opciones mostradas (o a pedir algo «más barata», «más potente» o «ver otras»)."
+            "las opciones mostradas (o a pedir algo «más barata», «más potente» o «ver otras»). No digas que "
+            "elegiste, confirmaste ni agregaste nada: eso lo hace el usuario con los botones."
         )
-        return handler(request.override(messages=[*request.messages, HumanMessage(aviso_duda)]))
+        respuesta = handler(request.override(messages=[*request.messages, HumanMessage(aviso_duda)]))
+        mensaje = respuesta.result[-1] if isinstance(respuesta, ModelResponse) else respuesta
+        if (isinstance(mensaje, AIMessage) and not mensaje.tool_calls and repreguntar["opciones"]
+                and _AFIRMA_ELECCION.search(separar_razonamiento(mensaje.text)[1])):
+            log.warning("El modelo afirmó una elección del armado guiado sin tool; se repregunta por código.")
+            return _llamada_como_tool("preguntar_al_usuario", {
+                **repreguntar,
+                "pregunta": f"Todavía no registré esa elección: tocá una de las opciones. {repreguntar['pregunta']}"},
+                "guiado_repreg")
+        return respuesta
 
     return handler(request)
 
