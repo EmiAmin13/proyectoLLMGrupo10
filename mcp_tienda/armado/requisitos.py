@@ -12,12 +12,16 @@ Cómo se decide la gama:
 - Por sección (mínimos o recomendados), manda el componente más exigente: la gama más alta entre CPU y GPU.
 - La gama sugerida es la de los recomendados; si no hay recomendados, la de los mínimos.
 - Si ningún modelo está en la tabla, no hay gama: se dice, no se adivina.
+
+Después, buscar_en_catalogo busca en la tienda esas mismas piezas (regla 13 del prompt): primero
+va la CPU o GPU exacta que pide el juego; solo si la tienda no la tiene, otra de la misma gama.
 """
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 
-from mcp_tienda.armado.gamas import GAMAS, clasificar_gama
+from mcp_tienda.armado.gamas import GAMAS, clasificar_gama, mismo_modelo, texto_de_busqueda
 
 SECCIONES = ("minimos", "recomendados")
 _MARCA = re.compile(r"m[ií]nim[oa]s?|recomendad[oa]s?|recomiend\w*", re.IGNORECASE)
@@ -117,6 +121,54 @@ def ubicar_requisitos(req: dict, ruta_tabla: Path | None = None) -> dict:
     ubicados["gama_sugerida"] = ubicados["recomendados"]["gama"] if hay_recomendados else ubicados["minimos"]["gama"]
     ubicados["segun"] = "recomendados" if hay_recomendados else "minimos"
     return ubicados
+
+
+MODELOS_A_BUSCAR = 3   # por componente: los requisitos suelen dar 1 a 3 alternativas («RTX 2060 o RX 5700»)
+
+
+def buscar_en_catalogo(ubicados: dict, buscar: Callable[[str, str], list[dict]]) -> list[dict]:
+    """Busca en la tienda cada CPU y GPU de los requisitos (los recomendados, o los mínimos si no hay).
+
+    `buscar(componente, texto)` devuelve productos con codigo, nombre, precio y stock (en la tool
+    es buscar_productos del servidor MCP, solo con stock). De lo que vuelve se quedan solo los que
+    son exactamente ese modelo (mismo_modelo). Devuelve una entrada por modelo, con sus productos.
+    """
+    seccion = ubicados.get(ubicados.get("segun") or "", {})
+    encontrados = []
+    for componente in ("cpu", "gpu"):
+        # Tope: la lista sale de texto de la web; no se hacen más de MODELOS_A_BUSCAR búsquedas por componente.
+        for modelo, gama in seccion.get(componente, [])[:MODELOS_A_BUSCAR]:
+            productos = [p for p in buscar(componente, texto_de_busqueda(modelo))
+                         if mismo_modelo(modelo, p.get("nombre", ""))]
+            encontrados.append({"componente": componente, "modelo": modelo, "gama": gama,
+                                "productos": productos[:3]})
+    return encontrados
+
+
+def _pesos(valor: float) -> str:
+    return f"$ {int(round(valor)):,}".replace(",", ".")
+
+
+def texto_de_catalogo(encontrados: list[dict]) -> str:
+    """Lo que la tool agrega para el modelo: qué piezas exactas de los requisitos tiene la tienda."""
+    if not encontrados:
+        return ""
+    # Es un dato calculado por el código (productos del catálogo propio), no texto de la web. Qué hacer
+    # con él lo dice la regla 13 del prompt; acá no van órdenes.
+    lineas = ["Catálogo de la tienda para los modelos de los requisitos (búsqueda por código; con varias "
+              "alternativas, alcanza con una):"]
+    for e in encontrados:
+        cabeza = f"- {e['componente'].upper()} {e['modelo']} (gama {e['gama'] or 'sin datos'})"
+        if e["productos"]:
+            piezas = "; ".join(f"{p['codigo']} «{p['nombre']}» {_pesos(p['precio'])}, stock {p['stock']}"
+                               for p in e["productos"])
+            lineas.append(f"{cabeza}: disponible en la tienda: {piezas}.")
+        elif e["gama"]:
+            lineas.append(f"{cabeza}: no está en la tienda con stock. Alternativa: otra de gama {e['gama']} "
+                          "(buscar_pieza_armado).")
+        else:
+            lineas.append(f"{cabeza}: no está en la tienda con stock y no figura en la tabla de gamas.")
+    return "\n".join(lineas)
 
 
 def texto_de_gama(ubicados: dict) -> str:

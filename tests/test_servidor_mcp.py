@@ -63,6 +63,15 @@ def test_los_errores_vuelven_como_dato(cliente):
     assert "error" in cliente.llamar_json("buscar_productos", compatible_con={"cpu": "CPU002"})[0]
 
 
+def test_un_argumento_invalido_no_corta_el_turno(cliente):
+    """Pasó con qwen3:4b: pidió categoria="placa de video" y el turno terminaba en una excepción."""
+    buscar = next(t for t in cliente.tools() if t.name == "buscar_productos")
+    mensaje = buscar.invoke({"type": "tool_call", "id": "1", "name": "buscar_productos",
+                             "args": {"categoria": "placa de video"}})
+    assert isinstance(mensaje, ToolMessage) and mensaje.status == "error"
+    assert "gpu" in mensaje.content   # el modelo ve las categorías válidas y puede corregir la llamada
+
+
 def test_verificar_compatibilidad_y_total_los_calcula_el_servidor(cliente, catalogo):
     reporte, datos = cliente.llamar_json("verificar_compatibilidad", **ARMADO)
     assert reporte["estado_general"] == "compatible"
@@ -213,3 +222,26 @@ def test_plataformas_viejas_quedan_fuera_del_armado_pero_salen_en_busqueda_comun
     assert set(_codigos(categoria="cpu")) == {"CEL775", "RY5500"}
     assert set(_codigos(categoria="motherboard")) == {"MB775", "MBAM4"}
     assert set(_codigos(categoria="ram")) == {"RAMDDR3", "RAMSOD", "RAMDDR4"}
+
+
+def test_el_filtro_de_gama_encuentra_piezas_caras_aunque_haya_muchas_baratas(tmp_path, monkeypatch):
+    """La gama no está en la base: se filtra después de buscar. Antes se traían solo los 50 más
+    baratos, así que con muchos procesadores de gama baja el de gama alta nunca aparecía y la
+    búsqueda volvía vacía (pasa con el catálogo real: el único CPU premium quedaba afuera)."""
+    import json
+
+    from mcp_tienda import servidor
+    from mcp_tienda.catalogo import Catalogo
+    from tests.conftest import TABLA_GAMAS
+
+    baratos = [Producto(codigo=f"B{i:03}", nombre="AMD Ryzen 3 4100", categoria="cpu", categoria_origen="cpu",
+                        precio=100_000 + i, stock=5) for i in range(60)]
+    caro = Producto(codigo="ALTA1", nombre="AMD Ryzen 7 7800X3D", categoria="cpu", categoria_origen="cpu",
+                    precio=900_000, stock=1)
+    ruta = tmp_path / "catalogo.sqlite"
+    Catalogo(ruta).recrear([*baratos, caro])
+    monkeypatch.setenv("AMN_CATALOGO_DB", str(ruta))
+    monkeypatch.setenv("AMN_TABLA_GAMAS", str(TABLA_GAMAS))
+
+    resultado = json.loads(servidor.buscar_productos(categoria="cpu", gama="alta").content[0].text)
+    assert [p["codigo"] for p in resultado["productos"]] == ["ALTA1"]

@@ -16,11 +16,13 @@ Hay que construir el agente de `CLAUDE.md` sin tener todavía la API ni la BD de
 | 1 | 2. Estado, memoria, TODOs y skills | Hecho |
 | 1 | 3. Servidor MCP y puente | Hecho |
 | 1 | 4. Armado de PC en el estado | Hecho. Falta medir con el modelo local (`evaluacion/armado.py`) |
-| 2 | 5. RAG (`consultar_caracteristicas`) | Hecho el código. **Faltan los documentos de `rag/docs/`: los escribe el grupo** |
-| 2 | 6. Búsqueda web (`buscar_especificaciones_web`) | Hecho con dominios permitidos, fuentes y caché. Falta la extracción estructurada de requisitos |
+| 2 | 5. RAG (`consultar_caracteristicas`) | Código y borradores de `rag/docs/` hechos e indexados; falta revisión con el grupo/tienda |
+| 2 | 6. Búsqueda web (`buscar_especificaciones_web`) | Hecho con dominios permitidos, fuentes, caché y ubicación por código en la tabla de gamas |
 | 2 | Búsqueda semántica del catálogo, cámaras, respaldo LLM | Pendiente |
-| 3 | 7. `app.py` en Streamlit | Hecho. Falta probarlo con el modelo local |
-| 4–5 | Fine-tuning, evaluación e informe | Pendiente |
+| 3 | 7. `app.py` (demo Streamlit) + `servicio.py` y chat web + selector de modelo | Hecho |
+| 3+ | Paso 9. Reglas para catálogo real, cantidades y segundo disco | Hecho |
+| 3+ | Paso 10. Entrevista (v1 con `preguntar_al_usuario`), `validar_presupuesto` (jerga, números en palabras, «2,8M», «y medio») y cierre | En curso — código mergeado en `main`; falta la medición con el modelo local |
+| 4–5 | Fine-tuning, evaluación e informe | Pendiente (fine-tuning queda fuera de la presentación) |
 
 ## El catálogo no depende de la tienda
 
@@ -62,7 +64,7 @@ Cada fuente entrega `ProductoCrudo` y pasa el mismo test de contrato (`tests/tes
 | `rag/store.py`, `rag/ingest.py` | Casi iguales |
 | `skills/latex.md` | El formato; la nuestra es `skills/armado_pc.md` |
 | `app.py` | El chat igual, más el panel de la configuración |
-| `create_pdf`, Tectonic, Gemini, OpenRouter | No se usan |
+| `create_pdf`, Tectonic, OpenRouter | No se usan (`Gemini` es opcional desde el selector de modelo) |
 
 ## Conceptos, en criollo
 

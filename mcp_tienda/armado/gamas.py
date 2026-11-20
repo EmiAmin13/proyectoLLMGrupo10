@@ -92,6 +92,25 @@ def buscar_fila(nombre: str, componente: str, ruta: Path | None = None) -> dict 
     return max(candidatas, key=lambda f: len(f["modelo"])) if candidatas else None
 
 
+def mismo_modelo(modelo: str, nombre: str) -> bool:
+    """True si el nombre de un producto es exactamente ese modelo de CPU o GPU.
+
+    «RTX 4060» coincide con «PL.VIDEO GF RTX4060» pero no con «RTX 4060 Ti»; «Ryzen 5 5600» no
+    coincide con «5600G». La palabra «Core» no hace falta: hay nombres que la omiten.
+    """
+    clave = re.sub(r"^core ", "", _normalizar(modelo))
+    return bool(clave) and f" {clave} " in f" {_normalizar(nombre)} "
+
+
+def texto_de_busqueda(modelo: str) -> str:
+    """Texto para buscar un modelo en el catálogo, escrito pegado («rtx4060») o separado («4060»).
+
+    La búsqueda de texto es amplia (puede traer la 4060 Ti); el filtro fino lo hace mismo_modelo.
+    """
+    palabras = _normalizar(modelo).split()
+    return f"{''.join(palabras)} {palabras[-1]}" if palabras else ""
+
+
 def clasificar_gama(nombre: str, categoria: str, ruta: Path | None = None) -> str | None:
     """Gama (baja, media, alta) de un producto; None si no aplica o si no está en la tabla."""
     if categoria not in COMPONENTES_CON_GAMA:

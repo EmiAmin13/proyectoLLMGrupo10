@@ -8,7 +8,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 **Cómo agregar uno nuevo:** copiá una entrada, poné el próximo número y completá: *Qué se vio* (lo que viste en pantalla), *Causa* (si la sabés o la sospechás), *Dónde* (archivo) e *Idea de arreglo*. Gravedad: **alta** (el agente falla o miente), **media** (funciona peor de lo esperado), **baja** (detalle).
 
-Última actualización: 2026-11-19 (paso 9 cerrado: problemas 3, 4, 6, 7 y 13; paso 10 en curso: problemas 26 y 31; nuevo problema 33).
+Última actualización: 2026-11-20 (paso 10 mergeado en main — falta medición con el modelo local; cerrados 10, 12, 13, 16, 17, 19, 24, 32 y 33; en curso 26, 29 y 31; nuevo problema 34).
 
 ---
 
@@ -34,7 +34,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 | 16 | Reglas del system prompt mal numeradas | baja | `[x]` |
 | 17 | `CLAUDE.md` describe un alcance viejo (Streamlit como interfaz principal) | baja | `[x]` |
 | 18 | La carpeta `finetuning/` está vacía (queda para después de la presentación) | baja | `[ ]` |
-| 19 | Los cambios de esta etapa están sin commitear | baja | `[ ]` |
+| 19 | Los cambios de esta etapa están sin commitear | baja | `[x]` |
 | 20 | El modelo dice «agregué el procesador» sin llamar a la tool | alta | `[x]` |
 | 21 | El panel «Armá tu PC» no mostraba el avance del armado | media | `[x]` |
 | 22 | La conversación no entra en el contexto del modelo: se «olvida» de la conversación vieja | alta | `[~]` |
@@ -49,6 +49,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 | 31 | El presupuesto que escribe el usuario no se valida | media | `[~]` |
 | 32 | Ante preguntas de explicación el agente no consulta la documentación y repregunta | alta | `[x]` |
 | 33 | El armado puede ofrecer piezas de plataformas viejas (socket 775, DDR3) | media | `[x]` |
+| 34 | El chat web no tiene Cambiar ni Confirmar pedido (decisión del grupo) | media | `[ ]` |
 
 ---
 
@@ -72,6 +73,8 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Prueba:** `tests/test_tabla_gamas.py` (19 tests). RAG reindexado.
 - **Pendiente:** las 29 decisiones de gama (problema 25).
 - **Nota:** el `precio_max=400000` que eligió el modelo es razonable (el procesador de gama media pesa cerca del 13 % de unos $ 2.762.000), pero salió de su criterio. Conviene que el límite salga del reparto del presupuesto.
+- **Segunda causa, encontrada el 2026-11-20:** la gama no está en la base y el servidor la filtra después de buscar, pero traía solo los 50 productos más baratos de la categoría. Si había más de 50, las piezas caras nunca entraban: en el catálogo real, `buscar_productos(cpu, gama=premium)` daba 0 aunque la tienda tiene un Core Ultra 9 285K con stock. Ahora, cuando filtra después de buscar (gama o compatibilidad), trae todos los candidatos (`LIMITE_MAXIMO` en `mcp_tienda/catalogo.py`); el modelo sigue viendo como mucho 20. Con el catálogo real: CPU premium 1, alta 11; GPU alta 4, media 7. Test: `test_el_filtro_de_gama_encuentra_piezas_caras_aunque_haya_muchas_baratas` en `tests/test_servidor_mcp.py`.
+- **Vacíos que siguen siendo datos, no errores:** no hay GPU de gama baja (esa gama no lleva placa de video) ni GPU premium con stock, y 12 de las 23 GPU con stock no tienen gama en la tabla (problema 25).
 
 ## 2. El agente inventa precios de ejemplo
 
@@ -206,6 +209,9 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - Reglas 13 y 15 del prompt ajustadas como refuerzo.
 - **Resultado** (5 semillas): con una tabla de prueba que conoce esos modelos, **5/5** propusieron la gama media (2 en el texto, 3 con el botón marcado por el código). Con la tabla real, **5/5** explicaron que los requisitos no están en la tabla antes de preguntar. 0 gamas inventadas en todos los casos. Los 10 modelos del resultado real se leen bien.
 - **Prueba:** `tests/test_requisitos.py` (19 tests).
+- **Cambio de criterio (2026-11-20):** la regla 13 solo pasaba la gama, así que el modelo buscaba cualquier pieza de esa gama y nunca la CPU o GPU que pedía el juego. Ahora, por código, `buscar_especificaciones_web` busca en la tienda cada CPU y GPU de los requisitos recomendados (o de los mínimos, si no hay recomendados): `buscar_en_catalogo` y `texto_de_catalogo` en `requisitos.py`, con `mismo_modelo` en `gamas.py` (la RTX 4060 no se confunde con la 4060 Ti). Si la pieza está con stock, el modelo recibe su código y la usa; solo si no está, busca otra de la misma gama con `buscar_pieza_armado`. Regla 13 y `skills/armado_pc.md` actualizadas. Tests: 11 más en `tests/test_requisitos.py`.
+- **Arreglado de paso:** `buscar_pieza_armado` no estaba en `TOOLS_QUE_MUESTRAN_CODIGOS`, así que el control de códigos del problema 20 rechazaba la pieza que la propia tool acababa de encontrar. Ahora cuenta. Test en `tests/test_entrevista_tools.py`.
+- **Revisión de seguridad (2026-11-20):** `buscar_especificaciones_web` no cuenta como tool que muestra códigos, porque su respuesta trae texto de la web y una página podría nombrar un código del catálogo (en el real los códigos son modelos, como `12400F`). Las piezas que encontró el código quedan en el estado (`requisitos.codigos_en_tienda`) y solo esas se aceptan. El bloque del catálogo va como dato, sin órdenes (las da la regla 13), y se buscan a lo sumo 3 modelos por componente (`MODELOS_A_BUSCAR`). Tests en `tests/test_requisitos.py`.
 - **Pendiente:** cargar en la tabla los modelos viejos que piden los juegos (problema 25) y medir con ~15 juegos, como pide la evaluación.
 
 ## 9. El razonamiento del modelo local sale en inglés
@@ -288,13 +294,13 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 19. Los cambios de esta etapa están sin commitear
 
-- **Estado:** `[ ]` · **Gravedad:** baja
-- **Qué hay sin commit:** `gamas.md`, `reparto_presupuesto.md` (regenerado), `evaluacion/reparto_presupuesto.py`, el selector de modelo (`model.py`, `agente.py`, `app.py`, tests), la dependencia `langchain-google-genai`, `ROADMAP_APRENDIZAJE.md` y este archivo.
+- **Estado:** `[x]` (2026-11-20) · **Gravedad:** baja
+- **Resuelto:** los cambios de esta etapa y del paso 10 ya están commiteados y mergeados en `main` (el cierre de detalles quedó en la rama `paso-10-cierre`).
 - **Nota:** el `.env` no se versiona (tiene la clave de Gemini y la sesión de la tienda).
 
 ## 20. El modelo dice «agregué el procesador» sin llamar a la tool
 
-- **Estado:** `[ ]` · **Gravedad:** alta
+- **Estado:** `[x]` (2026-11-19) · **Gravedad:** alta
 - **Qué se vio:** el agente respondió «¡Listo! Agregué el procesador Intel i5-12400F» y, al preguntarle dónde, «en la sección procesador». En la conversación guardada no hay ninguna llamada a `agregar_o_reemplazar_componente`: el armado tiene `componentes = {}`. Es una afirmación inventada.
 - **Causa:** hay dos. (a) `buscar_productos` devolvió cero resultados por el problema 1. (b) Lo más probable: el historial desbordó el contexto del modelo (problemas 22 y 23), así que `qwen3:4b` perdió de vista las tools y «actuó» en texto en vez de ejecutarlas. Va contra el principio «sin datos no hay afirmación».
 - **Segundo caso (mismo patrón):** ante «vamos con la gráfica para jugar», el razonamiento concluye «hay que llamar a `buscar_productos` con estos parámetros» y la respuesta final es «¡Listo! Buscando tarjetas gráficas… 🔍», **sin llamada a la tool** (`tool_calls` vacío y sin llamadas inválidas). Además el razonamiento repite tres veces la misma conclusión.
@@ -304,7 +310,6 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - Un control en código: si la respuesta dice «agregué…» y no hubo llamada a la tool de armado en el turno, avisarlo o reintentar.
   - Medirlo en la evaluación del agente: afirmaciones de acción sin llamada a tool.
 - **Relacionado:** se agravó por el problema 1; al arreglar el filtro de gama, el modelo recibe candidatos reales.
-- **Estado:** `[x]` (2026-11-19).
 - **Causa medida:** las dos búsquedas de CPU devolvieron 0 productos (problema 1); el modelo inventó «i5-12400F» sin código y después «lo agregó» en texto. Repitiendo esos turnos con Ollama (5 semillas): con el historial crudo llamó a la tool en 3 de 10 corridas; con la limpieza del problema 23, en 9 de 10. Al llamar a la tool sin candidatos, pasaba códigos inventados con el formato del catálogo (`CPU001`, `CPU002`, `CPU12400F`).
 - **Solución aplicada:**
   - **Métrica** `afirmaciones_sin_respaldo` / `accion_sin_respaldo` en `agente.py` y `uv run python -m evaluacion.afirmaciones_sin_tool` (detalle en `evaluacion/resultados/afirmaciones_sin_tool.json`). Línea de base en `memoria.db`: 3 en 34 turnos (8,8 %).
@@ -377,7 +382,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 26. El asistente pregunta la gama en vez de deducirla del uso
 
-- **Estado:** `[ ]` · **Gravedad:** alta
+- **Estado:** `[~]` (2026-11-19, paso 10, en curso) · **Gravedad:** alta
 - **Qué se vio:** ante «¿Qué PC necesito para editar video?» el agente pregunta «¿en qué gama querés la PC?» (2 de 2 corridas). Para alguien que no sabe de técnica, la gama no dice nada. La regla 15 (problema 2) empuja a preguntarla.
 - **Idea de arreglo (acordada con el grupo el 2026-11-19):**
   - La gama sale de lo que cuenta el usuario: para qué la usa, qué juegos o programas, en qué monitor, si la va a mejorar.
@@ -386,12 +391,13 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - El perfil se convierte en filtros por código para las tools de armado. Placa madre, fuente y cooler se eligen por reglas (necesitan las reglas nuevas del paso 9: ranuras de RAM y M.2, consumo).
   - El presupuesto se pregunta después, con opciones calculadas para la gama del perfil («lo habitual es cerca de $ 2.800.000»).
   - El usuario que sabe puede elegir piezas («¿querés elegir vos alguna pieza?»).
-- **Estado:** `[~]` (2026-11-19, paso 10, en curso). Hecho y con tests:
+- **Hecho y con tests (paso 10):**
   - `mcp_tienda/armado/entrevista.py`: recorre `datos/entrevista_armado.yaml` y devuelve la pregunta siguiente con sus opciones exactas, o el perfil. Rechaza las respuestas que no son opción. Del perfil salen los filtros (`filtros_del_perfil`): gama para CPU y GPU, memoria mínima, segundo disco y placa escalable.
-  - Tool `siguiente_pregunta_armado` (versión 1, vigente): devuelve la pregunta y sus opciones; el modelo la muestra con `preguntar_al_usuario` (regla 17). Después del perfil, el modelo pregunta el presupuesto con las opciones de la gama y «Otro monto». Si el usuario escribe otra cosa, el modelo la contesta en texto y repite la pregunta. `servicio.py`, `app.py` y `tests/test_app_botones.py` todavía reconocen los botones de la versión 2; no molesta (en la versión 1 la tool no trae `pregunta` en el artifact).
+  - Tool `siguiente_pregunta_armado` (versión 1, vigente): devuelve la pregunta y sus opciones; el modelo la muestra con `preguntar_al_usuario` (regla 17). Después del perfil, el modelo pregunta el presupuesto con las opciones de la gama y «Otro monto». Si el usuario escribe otra cosa, el modelo la contesta en texto y repite la pregunta.
   - Tool `buscar_pieza_armado`: busca las piezas ya filtradas por el perfil y por lo elegido.
   - Gama de la guía: la pregunta del gabinete se sacó del flujo (no cambia ningún filtro).
   - Hallazgo de la prueba: el modelo pidió la siguiente pregunta dos veces en un mismo paso y LangGraph rechazó el turno. Ahora el estado junta las respuestas (test).
+- **Corregido en la revisión (2026-11-20):** el perfil de juegos en 4K pide 64 GB y se buscaba un solo producto de 64 GB (no hay ninguno en el catálogo real). Ahora `filtros_del_perfil` cubre la memoria con hasta 2 unidades (`UNIDADES_MAX_RAM`) y `buscar_pieza_armado` devuelve `cantidad_sugerida` calculada por código (`cantidad_de_ram` en `mcp_tienda/armado/entrevista.py`). Tests en `tests/test_entrevista.py` y `tests/test_entrevista_tools.py`.
 - **Medido con el modelo local** (`evaluacion/armado_con_entrevista.py`, 3 pedidos × 3 semillas, `qwen3:4b`). Versión 1, con botones desde `preguntar_al_usuario`: entrevista completa en 6 de 9 corridas, perfil correcto en 6 de 9, 4 preguntas de gama fuera de la entrevista, 0 armados completos. Versión 2, con botones desde la tool: entrevista completa en 0 de 9; el modelo llamaba a la tool con argumentos inventados (`pregunta`, `opciones`) y repetía la misma pregunta. **Decisión (2026-11-20): se vuelve a la versión 1**, que es la que tuvo datos buenos.
 - **Visto en la prueba de un pedido (versión 1):** la entrevista llegó al perfil correcto y el modelo no preguntó la gama al principio. Después de la pregunta de mejora dejó la entrevista y preguntó la gama por su cuenta: la regla 17 no alcanza para un modelo de 4B. Eso motivó la versión 2, que no funcionó (ver arriba).
 
@@ -471,6 +477,13 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Qué pasa:** la ingesta marca las piezas que el armado no usa (`fuera_del_armado` en `formato_amn.Lectura`: socket 775/1151/1155, DDR3, SODIMM), pero esa marca **no se guarda en la base**. `buscar_productos` las devuelve igual y, como ordena por precio, un Celeron 775 sale primero al buscar procesadores. El filtro de gama las excluye (no tienen gama), pero una búsqueda sin gama no.
 - **Solución aplicada:** `FILTROS_DEL_ARMADO` en `mcp_tienda/servidor.py` restringe `cpu`, `motherboard` (`socket__en: SOCKETS_ARMADO`) y `ram` (`formato_modulo: DIMM`, `tipo__en: ["DDR4", "DDR5"]`) cuando la búsqueda es para armado (`para_lugar` o `compatible_con`, derivando la categoría desde `para_lugar` si hace falta). En búsquedas comunes sin armado siguen saliendo piezas viejas o SODIMM.
 - **Prueba:** `tests/test_servidor_mcp.py` (18 tests, incluidos `test_la_busqueda_para_el_armado_no_ofrece_plataformas_viejas` y `test_plataformas_viejas_quedan_fuera_del_armado_pero_salen_en_busqueda_comun`).
+
+## 34. El chat web no tiene Cambiar ni Confirmar pedido
+
+- **Estado:** `[ ]` (decisión del grupo) · **Gravedad:** media
+- **Qué se vio:** `servicio.py` solo expone `/chat`, `/conversaciones/{id}` y `/salud`; `CLAUDE.md` dice que las tarjetas tienen botón **Cambiar** y que la configuración entera tiene **Confirmar pedido**. En Streamlit (`app.py`) sí existen usando `armado.alternativas`, `armado.poner_componente` y `armado.confirmar_pedido`.
+- **Dónde:** `servicio.py`, `web/components/chat-agente/`, `docs/GUIA_INTEGRACION.md`.
+- **Idea de arreglo:** agregar endpoints en `servicio.py` que usen las mismas funciones de `armado.py`, o dejarlo a la integración de la tienda cuando el usuario carga el armado en «Armá tu PC» o el carrito (`onConfirmarArmado`).
 
 ---
 

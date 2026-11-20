@@ -7,7 +7,7 @@ salen del perfil.
 
 import pytest
 
-from mcp_tienda.armado.entrevista import ErrorEntrevista, filtros_del_perfil, siguiente
+from mcp_tienda.armado.entrevista import ErrorEntrevista, cantidad_de_ram, filtros_del_perfil, siguiente
 
 OFICINA = "Oficina o estudio"
 JUGAR = "Jugar"
@@ -115,7 +115,8 @@ def test_id_inexistente_se_rechaza():
 def test_filtros_de_oficina():
     perfil = siguiente({"uso": OFICINA, "multitarea": "Lo normal", "archivos": "No tanto", "mejora": "No"})["perfil"]
     assert filtros_del_perfil("cpu", perfil) == {"atributos": {}, "gama": "baja"}
-    assert filtros_del_perfil("ram", perfil) == {"atributos": {"capacidad_gb__min": 8}}
+    # 8 GB se cubren con hasta 2 unidades: cada producto tiene que traer al menos 4 GB.
+    assert filtros_del_perfil("ram", perfil) == {"atributos": {"capacidad_gb__min": 4}}
     assert filtros_del_perfil("motherboard", perfil) == {"atributos": {}}
     assert filtros_del_perfil("almacenamiento_extra", perfil) == {"atributos": {}}   # sin segundo disco
 
@@ -124,9 +125,20 @@ def test_filtros_de_juegos_con_placa_escalable_y_segundo_disco():
     perfil = siguiente({"uso": JUGAR, "monitor": "Un monitor 2K (1440p)", "transmitir": "No",
                         "multitarea": "Sí, muchos", "archivos": "Sí, muchos", "mejora": "Sí"})["perfil"]
     assert filtros_del_perfil("gpu", perfil) == {"atributos": {}, "gama": "alta"}
-    assert filtros_del_perfil("ram", perfil)["atributos"] == {"capacidad_gb__min": 32}
+    assert filtros_del_perfil("ram", perfil)["atributos"] == {"capacidad_gb__min": 16}   # 32 GB en 2 unidades
     assert filtros_del_perfil("motherboard", perfil)["atributos"] == {"ranuras_ram__min": 4, "ranuras_m2__min": 2}
     assert filtros_del_perfil("almacenamiento_extra", perfil)["atributos"] == {"capacidad_gb__min": 1000}
+
+
+@pytest.mark.parametrize("capacidad, cantidad", [(32, 2), (64, 1), (16, None), (None, None)])
+def test_cantidad_de_ram_para_el_perfil_de_64_gb(capacidad, cantidad):
+    # Antes se pedía un solo producto de 64 GB y en el catálogo real no hay ninguno: el armado
+    # premium no encontraba memoria. Ahora se cubre con hasta 2 unidades y la cuenta la hace el código.
+    perfil = siguiente({"uso": JUGAR, "monitor": "Un televisor o monitor 4K", "multitarea": "Lo normal",
+                        "archivos": "No tanto", "mejora": "No"})["perfil"]
+    assert perfil["ram_gb"] == 64
+    assert filtros_del_perfil("ram", perfil)["atributos"] == {"capacidad_gb__min": 32}
+    assert cantidad_de_ram(perfil, capacidad) == cantidad
 
 
 def test_todas_las_opciones_son_texto_y_los_ids_son_unicos():

@@ -9,6 +9,7 @@ tienda (mcp_tienda/servidor.py) y el agente los usa a través de mcp_tienda/clie
 """
 
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -28,12 +29,15 @@ from typing_extensions import TypedDict
 
 import armado
 from mcp_tienda.armado import montos
-from mcp_tienda.armado.entrevista import ErrorEntrevista, filtros_del_perfil
+from mcp_tienda.armado.entrevista import ErrorEntrevista, cantidad_de_ram, filtros_del_perfil
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
-from mcp_tienda.armado.requisitos import leer_requisitos, texto_de_gama, ubicar_requisitos
+from mcp_tienda.armado.requisitos import (buscar_en_catalogo, leer_requisitos, texto_de_catalogo, texto_de_gama,
+                                          ubicar_requisitos)
 from mcp_tienda.cliente import ClienteTienda, get_cliente
 from mcp_tienda.modelos import Slot, categoria_de_lugar
+
+log = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 SKILLS_DIR = BASE_DIR / "skills"
@@ -254,9 +258,22 @@ class CacheWeb:
                           json.dumps(resultados, ensure_ascii=False)))
 
 
-def crear_tool_web(buscador=None, cache: CacheWeb | None = None) -> BaseTool:
-    """`buscar_especificaciones_web` es el web_search de la cátedra, con dominios permitidos y caché."""
+def crear_tool_web(buscador=None, cache: CacheWeb | None = None, cliente: ClienteTienda | None = None) -> BaseTool:
+    """`buscar_especificaciones_web` es el web_search de la cátedra, con dominios permitidos y caché.
+
+    Con `cliente`, además busca en la tienda la CPU y la GPU exactas de los requisitos (regla 13).
+    """
     cache = cache or CacheWeb()
+
+    def _productos_del_modelo(componente: str, texto: str) -> list[dict]:
+        """Candidatos del catálogo para un modelo de los requisitos (solo con stock)."""
+        try:
+            respuesta, _ = cliente.llamar_json("buscar_productos", categoria=componente, texto=texto,
+                                               solo_con_stock=True, limite=20)
+        except Exception as e:   # sin catálogo la búsqueda web sigue sirviendo: se informa la gama igual
+            log.warning("No se pudo buscar %s en el catálogo: %s", texto, e)
+            return []
+        return [] if "error" in respuesta else respuesta.get("productos", [])
 
     def _buscar(consulta: str) -> tuple[list[dict], str]:
         """Devuelve (resultados, origen). Origen: «web», «caché del AAAA-MM-DD» o el motivo de la falla."""
@@ -307,6 +324,13 @@ def crear_tool_web(buscador=None, cache: CacheWeb | None = None) -> BaseTool:
                          for m, g in ubicados[s][c] if g is None]
             extra["requisitos"] = {"consulta": consulta, "gama_sugerida": ubicados["gama_sugerida"],
                                    "segun": ubicados["segun"], "sin_datos": sin_datos}
+            if cliente is not None:
+                # Primero la pieza exacta que pide el juego; la gama es el plan B (regla 13).
+                encontrados = buscar_en_catalogo(ubicados, _productos_del_modelo)
+                if en_tienda := texto_de_catalogo(encontrados):
+                    texto += f"\n\n{en_tienda}"
+                # Solo estos códigos (los que devolvió el catálogo) se pueden agregar desde esta tool.
+                extra["requisitos"]["codigos_en_tienda"] = [p["codigo"] for e in encontrados for p in e["productos"]]
         turno = runtime.context.turn
         fuentes = [{"turn": turno, "title": r["title"], "url": r["url"]} for r in resultados]
         return _respond(runtime, texto, artifact=fuentes, sources=fuentes, **extra)
@@ -328,16 +352,24 @@ def _pesos_de(valor: float) -> str:
 # Resultados de tools en los que un código cuenta como «visto». obtener_producto queda afuera a propósito:
 # si contara, el modelo podría «lavar» un código inventado pidiéndolo primero.
 TOOLS_QUE_MUESTRAN_CODIGOS = {"buscar_productos", "obtener_configuracion", "iniciar_configuracion",
-                              "agregar_o_reemplazar_componente", "ajustar_presupuesto"}
+                              "agregar_o_reemplazar_componente", "ajustar_presupuesto", "buscar_pieza_armado"}
+# buscar_especificaciones_web NO está: su respuesta trae texto de la web, que puede nombrar un código del
+# catálogo. Las piezas que esa tool encontró en la tienda cuentan por `codigos_en_tienda` (en el estado).
 
 
-def codigo_visto(codigo: str, mensajes: list, configuracion: dict | None) -> bool:
+def codigo_visto(codigo: str, mensajes: list, configuracion: dict | None,
+                 codigos_en_tienda: list[str] | None = None) -> bool:
     """True si el código apareció antes: en un resultado de búsqueda o del armado, en un mensaje del
     usuario o en el armado actual (problema 20: el modelo inventaba códigos con el formato del catálogo).
+
+    `codigos_en_tienda` son las piezas exactas de los requisitos que buscar_especificaciones_web
+    encontró en el catálogo. Van aparte porque el texto de esa tool también trae contenido de la web.
     """
     codigo = codigo.strip()
     if not codigo:
         return False
+    if codigo.upper() in {c.upper() for c in codigos_en_tienda or []}:
+        return True
     en_armado = {p.get("codigo", "").upper() for p in ((configuracion or {}).get("componentes") or {}).values()}
     if codigo.upper() in en_armado:
         return True
@@ -391,7 +423,8 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         `cantidad` son las unidades: solo ram y discos llevan más de una (por ejemplo, 2 módulos de 8 GB).
         Devuelve la configuración con el total y la compatibilidad ya verificados por la tienda.
         """
-        if not codigo_visto(codigo, runtime.state.get("messages", []), runtime.state.get("configuracion")):
+        if not codigo_visto(codigo, runtime.state.get("messages", []), runtime.state.get("configuracion"),
+                            (runtime.state.get("requisitos") or {}).get("codigos_en_tienda")):
             return _error(runtime, f"El código {codigo} no salió de ninguna búsqueda en esta conversación. "
                                    "Buscalo primero con buscar_productos y usá un código de los resultados.")
         try:
@@ -469,7 +502,8 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         segundo disco o la placa escalable que pidió el perfil, y solo devuelve piezas compatibles con
         lo que ya está en el armado. `lugar` es cpu, motherboard, ram, gpu, almacenamiento,
         almacenamiento_extra (segundo disco), fuente, gabinete o cooler. Los códigos que devuelve se
-        usan con agregar_o_reemplazar_componente.
+        usan con agregar_o_reemplazar_componente. En ram, cada producto trae `cantidad_sugerida`:
+        pasala como `cantidad` al agregarlo, para llegar a la memoria del perfil.
         """
         perfil = (runtime.state.get("entrevista") or {}).get("perfil")
         if perfil is None:
@@ -486,6 +520,11 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             cantidades=armado.cantidades(config) or None, limite=min(max(limite, 1), 20))
         if "error" in respuesta:
             return _error(runtime, respuesta["error"])
+        if lugar == "ram":
+            # La memoria del perfil puede necesitar 2 unidades (64 GB = 2 kits de 32): la cuenta es del código.
+            for producto in respuesta.get("productos", []):
+                producto["cantidad_sugerida"] = cantidad_de_ram(
+                    perfil, producto.get("atributos", {}).get("capacidad_gb"))
         return _respond(runtime, _json({"filtros_del_perfil": {"gama": filtros.get("gama"),
                                                                 "atributos": filtros["atributos"]}, **respuesta}))
 
@@ -592,4 +631,4 @@ def crear_tools(cliente: ClienteTienda | None = None, base_conocimiento=None, bu
     """
     cliente = cliente or get_cliente()
     return [*cliente.tools(), *crear_tools_armado(cliente), crear_tool_rag(base_conocimiento),
-            crear_tool_web(buscador_web, cache_web), *TOOLS_LOCALES]
+            crear_tool_web(buscador_web, cache_web, cliente), *TOOLS_LOCALES]

@@ -244,3 +244,23 @@ def test_modelo_no_permitido_rechaza_sin_ejecutar_el_turno(cliente, monkeypatch)
     assert r_sin_config.status_code == 400
     assert "no está configurado" in r_sin_config.json()["detail"].lower()
     assert elegidos == []
+
+
+def test_siguiente_pregunta_armado_no_emite_estado_ni_pregunta(cliente):
+    """Versión 1 de la entrevista: solo preguntar_al_usuario emite el evento `pregunta` al cliente."""
+    internos = [
+        {"tipo": "llamada", "id": "e1", "nombre": "siguiente_pregunta_armado", "args": {}},
+        {"tipo": "resultado", "id": "e1", "texto": "{}", "datos": {"pregunta": "ignorar", "opciones": ["A", "B"]}},
+    ]
+    assert list(eventos_publicos(internos)) == []
+
+    http = _cliente_http(
+        cliente,
+        llamada("siguiente_pregunta_armado", {}, "e1"),
+        llamada("preguntar_al_usuario", {"pregunta": "¿Para qué la vas a usar?",
+                                         "opciones": ["Oficina o estudio", "Jugar"]}, "p1"),
+    )
+    eventos = _chat(http, "Quiero armar una PC")
+    assert [e["tipo"] for e in eventos] == ["inicio", "pregunta", "fin"]
+    assert eventos[1] == {"tipo": "pregunta", "visibilidad": "mostrar", "pregunta": "¿Para qué la vas a usar?",
+                          "opciones": ["Oficina o estudio", "Jugar"]}

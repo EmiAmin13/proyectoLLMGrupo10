@@ -56,7 +56,7 @@ Reglas que salen de esto:
    │    ├─ load_skill ── skills/armado_pc.md
    │    └─ iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto,
    │       obtener_configuracion ── actualizan el estado con Command(update={"configuracion": ...})
-   │    └─ siguiente_pregunta_armado (entrevista con botones), buscar_pieza_armado (busca con el perfil),
+   │    └─ siguiente_pregunta_armado (entrevista v1 → preguntar_al_usuario), buscar_pieza_armado (busca con el perfil),
    │       validar_presupuesto (monto que escribe el usuario) ── ver «Entrevista del armado»
    └─ langchain-mcp-adapters ──► [Servidor MCP "tienda-amn" — mcp_tienda/servidor.py]
                                    ├─ buscar_productos, obtener_producto (catálogo de la tienda)
@@ -89,7 +89,7 @@ Los datos para la pantalla (productos completos, configuración) viajan en el ca
 | `verificar_compatibilidad` | MCP · reglas | Aplica **reglas deterministas, sin LLM**: socket y generación CPU-placa, tipo y formato de RAM, ranuras de RAM y de discos, potencia de la fuente y del cooler, formato placa-gabinete, video, cooler y, como avisos, el largo de la GPU y sus conectores. Devuelve cada regla como cumple, no cumple o sin datos (crítica o aviso), y el total. |
 | `siguiente_pregunta_armado` | local · entrevista | Devuelve la siguiente pregunta de la entrevista del armado, en términos de uso (no de técnica), con sus opciones exactas, y al final el perfil (gama, memoria, placa de video, segundo disco, placa escalable). Quien pregunta es el agente con `preguntar_al_usuario`. |
 | `buscar_pieza_armado` | local · armado | Busca piezas para un lugar del armado con el perfil ya aplicado (gama, memoria, segundo disco, placa escalable) y solo con piezas compatibles con lo elegido. |
-| `validar_presupuesto` | local · armado | Interpreta un monto que escribe el usuario («2 palos», «20 lucas», «$ 2.800.000»), dice si alcanza y qué gama entra. Los dólares no se convierten. |
+| `validar_presupuesto` | local · armado | Interpreta un monto que escribe el usuario (jerga como «2 palos» o «20 lucas», números en palabras como «dos millones», «2,8M», «y medio» y «$ 2.800.000»), dice si alcanza y qué gama entra. Los dólares no se convierten. |
 
 No existe ninguna tool para confirmar el pedido.
 
@@ -192,7 +192,7 @@ El detalle, los criterios de salida y qué depende de la API de la tienda están
 - **Fase 2:** documentación del RAG y `consultar_caracteristicas`; `buscar_especificaciones_web`; búsqueda semántica en el catálogo.
 - **Fase 3:** `app.py` en Streamlit como demo (con razonamiento y tools a la vista), las tarjetas y los botones Cambiar y Confirmar. El chat web de la tienda (`servicio.py` + componente) muestra solo los estados cortos.
 - **Paso 9 (hecho):** reglas de compatibilidad para el catálogo real, cantidades y segundo disco.
-- **Paso 10 (en curso):** entrevista por código con botones, perfil convertido en filtros, validación de montos y estados del chat web.
+- **Paso 10 (en curso — código mergeado en `main`, falta la medición con el modelo local):** entrevista por código en versión 1 (`siguiente_pregunta_armado` devuelve la pregunta y el agente la muestra con `preguntar_al_usuario`), perfil convertido en filtros, `validar_presupuesto` (entiende jerga, números en palabras, «2,8M» y «y medio») y estados del chat web.
 - **Fase 4:** generación de trazas, fine-tuning con LoRA y comparación del modelo base contra el afinado.
 - **Fase 5:** evaluación completa e informe.
 

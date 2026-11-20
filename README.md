@@ -5,7 +5,7 @@ Qué hace y cómo trabajamos: [`CLAUDE.md`](CLAUDE.md). Plan por fases y estado:
 
 Sigue la estructura del agente investigador que mostró la cátedra ([fmaya02/AgenteInvestigadorVerFinal](https://github.com/fmaya02/AgenteInvestigadorVerFinal)): `create_agent` de LangChain, tools con estado, memoria con `SqliteSaver`, RAG sobre Chroma, skills y UI en Streamlit (demo/banco de pruebas). `chat_lmstudio.py` está copiado de ese repositorio. Lo nuestro se suma: servidor MCP de la tienda, armado de PC, servicio HTTP + componente de chat web para la tienda y fine-tuning.
 
-El proyecto trabaja con **cuatro gamas** (`baja`, `media`, `alta` y `premium`). El estado de cada paso está en `PLAN.md`.
+El proyecto trabaja con **cuatro gamas** (`baja`, `media`, `alta` y `premium`). El estado de cada paso está en `PLAN.md`. En el paso 10 (código mergeado en `main`; falta la medición con el modelo local), la entrevista del armado usa la versión 1 (`siguiente_pregunta_armado` devuelve la pregunta y `preguntar_al_usuario` muestra los botones) y `validar_presupuesto` interpreta jerga, números en palabras, «2,8M» y «y medio».
 
 ### Principio de diseño: El modelo propone, el código verifica
 Para evitar alucinaciones en decisiones críticas, este proyecto no le permite al LLM inventar la gama de los componentes. La clasificación en las cuatro gamas (`baja`, `media`, `alta`, `premium`) se hace por código puro leyendo una tabla estricta (`tabla_cpu_gpu_por_gama.md`).
@@ -102,11 +102,11 @@ Los resultados de las evaluaciones quedan en `evaluacion/resultados/`.
 
 ### Primera prueba en la interfaz
 
-1. *«Armame una PC para jugar con $1.200.000»* → carga la skill, planifica con TODOs y arma la configuración: aparecen las tarjetas a la derecha.
+1. *«Armame una PC para jugar con $1.200.000»* → carga la skill, planifica con TODOs, entrevista por uso con botones (`preguntar_al_usuario`), valida montos (`validar_presupuesto`) y arma la configuración: aparecen las tarjetas a la derecha.
 2. *«Cambiá la placa de video por una más potente»* → cambia solo esa pieza (la configuración quedó guardada del turno anterior). También se puede con el botón **Cambiar** de la tarjeta.
 3. **Confirmar pedido** → lo hace el usuario con un clic; el asistente no puede confirmarlo.
 
-Para explicar («¿qué es una gama media?») y para ajustar el presupuesto sin bajar de gama hacen falta los documentos de `rag/docs/`, que escribe el grupo. El primero es `tabla_cpu_gpu_por_gama.md`.
+Para explicar («¿qué es una gama media?») y para ajustar el presupuesto sin bajar de gama usa los documentos de `rag/docs/` (borradores indexados con `uv run python -m rag.ingest`). El primero es `tabla_cpu_gpu_por_gama.md`.
 
 ### Qué se le entrega a la tienda
 
@@ -138,7 +138,7 @@ Copiar `web/.env.example` a `web/.env.local` para indicar dónde está el servic
 ├── skills/           armado_pc.md
 ├── mcp_tienda/       servidor MCP (servidor.py), puente (cliente.py), catálogo e ingesta del catálogo
 │   └── armado/       reglas de compatibilidad, candidatos (filtros), gamas, entrevista (preguntas y perfil),
-│                     montos (lo que escribe el usuario), requisitos de juegos y guía de compatibilidad
+│                     montos (jerga, números en palabras, «2,8M» y «y medio»), requisitos de juegos y guía de compatibilidad
 ├── datos/            esquemas de atributos y catálogo de prueba (precios inventados)
 ├── evaluacion/       conjuntos y scripts de métricas
 ├── finetuning/

@@ -74,7 +74,7 @@ def titulo_llamada(e: dict) -> str:
         return "💸 Ajustó el armado al presupuesto"
     if nombre == "obtener_configuracion":
         return "🖥️ Leyó el armado"
-    if nombre in ("preguntar_al_usuario", "siguiente_pregunta_armado"):
+    if nombre == "preguntar_al_usuario":
         return "❓ Le hizo una pregunta al usuario"
     return f"🔧 {nombre}"
 
@@ -161,7 +161,7 @@ def detalle_resultado(llamada: dict, r: dict) -> str | None:
 
 
 def opciones_del_ultimo_turno(eventos) -> list[str]:
-    """Opciones de la pregunta con botones si el turno terminó con una (preguntar_al_usuario o la entrevista).
+    """Opciones de la pregunta con botones si el turno terminó con una (preguntar_al_usuario).
 
     La tool que pregunta termina el turno, así que su resultado es el último evento que cuenta
     (las fuentes van al final y no cuentan).
@@ -201,7 +201,7 @@ def render_eventos(eventos) -> list[dict]:
             with status:
                 estado = detalle_resultado(llamada, e)
             status.update(state=estado or "complete")
-            if llamada["nombre"] in ("preguntar_al_usuario", "siguiente_pregunta_armado") and e["datos"] \
+            if llamada["nombre"] == "preguntar_al_usuario" and e["datos"] \
                     and e["datos"].get("opciones"):
                 # La pregunta va a la vista; sus opciones son botones debajo del turno (ver opciones_del_ultimo_turno).
                 st.markdown(f"**{e['datos']['pregunta']}**")

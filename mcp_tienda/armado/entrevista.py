@@ -112,17 +112,34 @@ def siguiente(respuestas: dict[str, str], entrevista: dict | None = None) -> dic
         actual = proxima
 
 
+UNIDADES_MAX_RAM = 2   # la memoria del perfil se cubre con hasta 2 productos iguales (2 módulos o 2 kits)
+
+
+def cantidad_de_ram(perfil: dict, capacidad_gb: int | None) -> int | None:
+    """Cuántas unidades de un producto de RAM hacen falta para la memoria del perfil.
+
+    `capacidad_gb` es el total del producto (un kit 2x16 trae 32). None si no hay dato o si hacen
+    falta más de UNIDADES_MAX_RAM unidades. Si entran en la placa lo decide verificar_compatibilidad.
+    """
+    if not capacidad_gb:
+        return None
+    cantidad = -(-perfil["ram_gb"] // capacidad_gb)   # división redondeando hacia arriba
+    return cantidad if cantidad <= UNIDADES_MAX_RAM else None
+
+
 def filtros_del_perfil(lugar: str, perfil: dict) -> dict:
     """Filtros para buscar la pieza de `lugar` según el perfil.
 
     Devuelve {"atributos": {...}} y, si el perfil fija una gama, también "gama" (cpu y gpu la tienen
     en la tabla de gamas). Solo filtra lo que la entrevista pide; el resto lo decide el armado.
+    La RAM se filtra por lo que trae cada producto: la memoria del perfil dividida en hasta
+    UNIDADES_MAX_RAM unidades (con 64 GB se buscan productos de 32 GB o más).
     """
     filtros: dict = {"atributos": {}}
     if lugar in ("cpu", "gpu"):
         filtros["gama"] = perfil["gama"]
     elif lugar == "ram":
-        filtros["atributos"]["capacidad_gb__min"] = perfil["ram_gb"]
+        filtros["atributos"]["capacidad_gb__min"] = -(-perfil["ram_gb"] // UNIDADES_MAX_RAM)
     elif lugar == "motherboard" and perfil["placa_escalable"]:
         filtros["atributos"].update({"ranuras_ram__min": 4, "ranuras_m2__min": 2})
     elif lugar == "almacenamiento_extra" and perfil["segundo_disco"] and perfil["disco_gb"]:

@@ -55,8 +55,8 @@ ESTADOS = {
     "obtener_configuracion": "Revisando el armado…",
     "load_skill": "Preparando el procedimiento…",
 }
-PREGUNTAS = {"preguntar_al_usuario", "siguiente_pregunta_armado"}   # tools que muestran una pregunta con botones
-SIN_AVISO = {"write_todos", "read_todos", *PREGUNTAS}   # pasos internos: no generan aviso
+PREGUNTAS = {"preguntar_al_usuario"}   # tool que muestra una pregunta con botones
+SIN_AVISO = {"write_todos", "read_todos", "siguiente_pregunta_armado", *PREGUNTAS}   # pasos internos: no generan aviso
 
 MOSTRAR, OPCIONAL, INTERNO = "mostrar", "opcional", "interno"
 
@@ -138,7 +138,7 @@ def _resultado_publico(nombre: str, datos) -> Iterator[dict]:
                "productos": [producto_publico(p) for p in datos["productos"]]}
     elif nombre == "obtener_producto" and datos.get("producto"):
         yield {"tipo": "productos", "visibilidad": MOSTRAR, "productos": [producto_publico(datos["producto"])]}
-    elif nombre in PREGUNTAS and datos.get("pregunta"):   # botones: preguntar_al_usuario y la entrevista
+    elif nombre in PREGUNTAS and datos.get("pregunta"):   # botones: preguntar_al_usuario
         yield {"tipo": "pregunta", "visibilidad": MOSTRAR, "pregunta": datos["pregunta"],
                "opciones": datos.get("opciones", [])}
     elif "configuracion" in datos:   # tools de armado
