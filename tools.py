@@ -28,7 +28,7 @@ from typing_extensions import TypedDict
 
 import armado
 from mcp_tienda.armado import montos
-from mcp_tienda.armado.entrevista import ErrorEntrevista, filtros_del_perfil
+from mcp_tienda.armado.entrevista import ErrorEntrevista, cantidad_de_ram, filtros_del_perfil
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
 from mcp_tienda.armado.requisitos import leer_requisitos, texto_de_gama, ubicar_requisitos
@@ -469,7 +469,8 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         segundo disco o la placa escalable que pidió el perfil, y solo devuelve piezas compatibles con
         lo que ya está en el armado. `lugar` es cpu, motherboard, ram, gpu, almacenamiento,
         almacenamiento_extra (segundo disco), fuente, gabinete o cooler. Los códigos que devuelve se
-        usan con agregar_o_reemplazar_componente.
+        usan con agregar_o_reemplazar_componente. En ram, cada producto trae `cantidad_sugerida`:
+        pasala como `cantidad` al agregarlo, para llegar a la memoria del perfil.
         """
         perfil = (runtime.state.get("entrevista") or {}).get("perfil")
         if perfil is None:
@@ -486,6 +487,11 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             cantidades=armado.cantidades(config) or None, limite=min(max(limite, 1), 20))
         if "error" in respuesta:
             return _error(runtime, respuesta["error"])
+        if lugar == "ram":
+            # La memoria del perfil puede necesitar 2 unidades (64 GB = 2 kits de 32): la cuenta es del código.
+            for producto in respuesta.get("productos", []):
+                producto["cantidad_sugerida"] = cantidad_de_ram(
+                    perfil, producto.get("atributos", {}).get("capacidad_gb"))
         return _respond(runtime, _json({"filtros_del_perfil": {"gama": filtros.get("gama"),
                                                                 "atributos": filtros["atributos"]}, **respuesta}))
 

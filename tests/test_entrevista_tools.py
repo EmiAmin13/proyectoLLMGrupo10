@@ -92,6 +92,21 @@ def test_buscar_pieza_aplica_la_gama_del_perfil(cliente):
     assert all(p["gama"] == "baja" for p in busqueda["productos"])
 
 
+def test_buscar_ram_para_64_gb_sugiere_la_cantidad(cliente):
+    perfil = siguiente({"uso": "Jugar", "monitor": "Un televisor o monitor 4K", "multitarea": "Lo normal",
+                        "archivos": "No tanto", "mejora": "No"})["perfil"]
+    agente = crear_agente(modelo_con(
+        llamada("buscar_pieza_armado", {"lugar": "ram", "limite": 20}, "b1"), texto("ok")), cliente)
+    resultado = agente.invoke({"messages": [("user", "PC para jugar en 4K")],
+                               "entrevista": {"respuestas": {}, "pendiente": None,
+                                              "perfil": perfil, "presupuesto": 9_000_000}})
+    busqueda = _json_de(resultado, "buscar_pieza_armado")
+    assert busqueda["productos"], "con 64 GB en 2 unidades tiene que haber memorias en el catálogo de prueba"
+    for p in busqueda["productos"]:
+        assert p["atributos"]["capacidad_gb"] >= 32
+        assert p["atributos"]["capacidad_gb"] * p["cantidad_sugerida"] >= 64
+
+
 def test_buscar_pieza_sin_entrevista_avisa(cliente):
     agente = crear_agente(modelo_con(llamada("buscar_pieza_armado", {"lugar": "cpu"}, "b1"), texto("ok")), cliente)
     resultado = agente.invoke({"messages": [("user", "buscá un procesador")]})

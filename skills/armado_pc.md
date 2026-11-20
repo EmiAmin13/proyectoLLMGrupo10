@@ -27,7 +27,7 @@ Si el usuario nombra un juego o un programa, buscá primero sus requisitos y ubi
 4. Para cada pieza:
    - `buscar_pieza_armado` con el `lugar`: aplica sola la gama, la memoria, el segundo disco o la placa escalable del perfil, y solo devuelve piezas compatibles con lo ya elegido. Usala en vez de `buscar_productos`.
    - Usá `precio_max` para no pasarte. Para saber cuánto destinar a cada pieza, consultá antes `consultar_caracteristicas` usando las palabras de los documentos, por ejemplo «reparto del presupuesto en gama baja» (o `media`, `alta`, `premium`) o «características para juegos en 1440p»: devuelve qué porcentaje del presupuesto se lleva cada componente con los precios de la tienda. No repartas de memoria.
-   - `agregar_o_reemplazar_componente` con el `lugar` y el `codigo` elegido. Si una pieza lleva más de una unidad (por ejemplo, 2 módulos de RAM), usá `cantidad`.
+   - `agregar_o_reemplazar_componente` con el `lugar` y el `codigo` elegido. Si una pieza lleva más de una unidad (por ejemplo, 2 módulos de RAM), usá `cantidad`. En la RAM, `buscar_pieza_armado` ya trae `cantidad_sugerida` para llegar a la memoria del perfil: pasala tal cual.
    - Marcá el item como `done` en los TODOs.
 5. Al terminar, `obtener_configuracion` y revisá:
    - `faltan`: lugares obligatorios sin pieza.
