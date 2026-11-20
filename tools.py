@@ -31,8 +31,9 @@ from typing_extensions import TypedDict
 
 import armado
 from mcp_tienda.armado import montos
-from mcp_tienda.armado.entrevista import (ErrorEntrevista, UNIDADES_MAX_RAM, cantidad_de_ram, filtros_del_perfil,
-                                          piezas_faltantes, texto_piezas_faltantes)
+from mcp_tienda.armado.entrevista import (ErrorEntrevista, UNIDADES_MAX_RAM, cantidad_de_ram, completar_con_pistas,
+                                          con_gama_de_requisitos, filtros_del_perfil, piezas_faltantes,
+                                          pistas_del_mensaje, texto_piezas_faltantes)
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
 from mcp_tienda.armado.requisitos import (buscar_en_catalogo, leer_requisitos, texto_de_catalogo, texto_de_gama,
@@ -577,15 +578,27 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                         else:
                             presupuesto_motivo = interpretado.get("motivo")
                         break
+        pistas = estado.get("pistas")
+        if pistas is None:
+            # Lo que el usuario ya dijo en el pedido («para jugar Wukong en 1440p») no se vuelve a
+            # preguntar (paso 15): se lee por código del último mensaje real del usuario.
+            pedido = next((m.text for m in reversed(runtime.state.get("messages", []))
+                           if getattr(m, "type", None) == "human" and not m.text.startswith("[Aviso del sistema]")), "")
+            pistas = pistas_del_mensaje(pedido)
         if respuesta is not None:
             if pendiente is None:
                 return _error(runtime, "No hay ninguna pregunta pendiente: llamala sin respuesta para empezar.")
             respuestas[pendiente] = respuesta
         try:
+            siguiente_entrevista(respuestas)   # valida la respuesta antes de sumar las pistas
+            respuestas = completar_con_pistas(respuestas, pistas)
             resultado = siguiente_entrevista(respuestas)
         except ErrorEntrevista as e:
             return _error(runtime, str(e))   # la respuesta no sirve: el estado no cambia
         if resultado["completa"]:
+            # Si los requisitos del juego piden más que el perfil, manda la gama de los requisitos.
+            gama_requisitos = (runtime.state.get("requisitos") or {}).get("gama_sugerida")
+            resultado = {**resultado, "perfil": con_gama_de_requisitos(resultado["perfil"], gama_requisitos)}
             nuevo = {"respuestas": respuestas, "pendiente": None, "perfil": resultado["perfil"],
                      "presupuesto": presupuesto}
             if presupuesto is not None:
@@ -595,6 +608,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                      "presupuesto": presupuesto}
         if presupuesto_motivo:
             nuevo["presupuesto_motivo"] = presupuesto_motivo
+        nuevo["pistas"] = pistas
         return _respond(runtime, _json(resultado), entrevista=nuevo)
 
     @tool

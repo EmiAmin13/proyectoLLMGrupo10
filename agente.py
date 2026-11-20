@@ -32,8 +32,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from mcp_tienda.armado import montos
-from mcp_tienda.armado.entrevista import (ErrorEntrevista, faltan_de_verdad, piezas_faltantes,
-                                          texto_piezas_faltantes)
+from mcp_tienda.armado.entrevista import (ErrorEntrevista, faltan_de_verdad, nombra_juego_o_programa,
+                                          piezas_faltantes, texto_piezas_faltantes)
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.cliente import ClienteTienda
 from mcp_tienda.esquemas import cargar_esquemas
@@ -821,6 +821,26 @@ def _llamar_y_evitar_repreguntas(request: ModelRequest, handler: Callable[[Model
     return handler(request.override(messages=mensajes_reintento))
 
 
+AVISO_BUSCAR_REQUISITOS = (
+    "[Aviso del sistema] El usuario nombró un juego o programa para su PC: buscá primero sus requisitos con "
+    "buscar_especificaciones_web. No le preguntes nada todavía: después de la búsqueda, las preguntas que "
+    "falten las hace el código."
+)
+
+
+def _con_resumen_de_requisitos(pregunta: str, mensajes_turno: list[BaseMessage], estado: dict) -> str:
+    """Antepone a la primera pregunta lo que dieron los requisitos buscados en este turno (dato del código)."""
+    if not any(isinstance(m, ToolMessage) and m.name == "buscar_especificaciones_web" for m in mensajes_turno):
+        return pregunta
+    requisitos = estado.get("requisitos") or {}
+    consulta = requisitos.get("consulta") or "lo que pediste"
+    if requisitos.get("gama_sugerida"):
+        resumen = f"Busqué los requisitos de {consulta}: piden una PC de gama {requisitos['gama_sugerida']}."
+    else:
+        resumen = f"Busqué los requisitos de {consulta}, pero no pude ubicarlos en una gama: la saco de tu uso."
+    return f"{resumen} {pregunta}"
+
+
 @wrap_model_call
 def entrevista_por_codigo(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]) -> ModelResponse:
     """Middleware: conduce por código el inicio y los clics/opciones exactas de la entrevista (paso 12).
@@ -850,7 +870,8 @@ def entrevista_por_codigo(request: ModelRequest, handler: Callable[[ModelRequest
                 preg = siguiente["pregunta"]
                 return _llamada_como_tool(
                     "preguntar_al_usuario",
-                    {"pregunta": preg["pregunta"], "opciones": list(preg["opciones"])},
+                    {"pregunta": _con_resumen_de_requisitos(preg["pregunta"], mensajes_turno, estado),
+                     "opciones": list(preg["opciones"])},
                     "entrevista_preg",
                 )
         if entrevista.get("perfil") is not None:
@@ -866,8 +887,15 @@ def entrevista_por_codigo(request: ModelRequest, handler: Callable[[ModelRequest
         if siguiente and not siguiente["completa"] and ultimo_texto in siguiente["pregunta"]["opciones"]:
             return _llamada_como_tool("siguiente_pregunta_armado", {"respuesta": ultimo_texto}, "entrevista_resp")
 
-    if not mensajes_turno and not entrevista and not configuracion and pide_armar_pc(ultimo_texto):
-        return _llamada_como_tool("siguiente_pregunta_armado", {}, "entrevista_ini")
+    if not entrevista and not configuracion and pide_armar_pc(ultimo_texto):
+        if not mensajes_turno:
+            if nombra_juego_o_programa(ultimo_texto) and not estado.get("requisitos"):
+                # Paso 15: si nombra un juego o programa, primero sus requisitos (regla 13); la
+                # entrevista la sigue el código cuando vuelve la búsqueda.
+                return handler(request.override(messages=[*request.messages, HumanMessage(AVISO_BUSCAR_REQUISITOS)]))
+            return _llamada_como_tool("siguiente_pregunta_armado", {}, "entrevista_ini")
+        if ultimo_tool is not None and ultimo_tool.name == "buscar_especificaciones_web":
+            return _llamada_como_tool("siguiente_pregunta_armado", {}, "entrevista_ini")
 
     return _llamar_y_evitar_repreguntas(request, handler, entrevista, bool(configuracion))
 

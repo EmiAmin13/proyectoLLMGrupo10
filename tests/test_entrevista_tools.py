@@ -75,7 +75,7 @@ def test_dos_llamadas_a_la_entrevista_en_el_mismo_paso_no_rompen_el_turno(client
         {"name": SIGUIENTE, "args": {}, "id": "d1"},
         {"name": SIGUIENTE, "args": {"respuesta": "Oficina o estudio"}, "id": "d2"}])
     agente = crear_agente(modelo_con(doble, texto("ok")), cliente)
-    resultado = agente.invoke({"messages": [("user", "PC para oficina")]})
+    resultado = agente.invoke({"messages": [("user", "Necesito ayuda con una compra")]})
     assert resultado["entrevista"]["pendiente"] == "uso"
 
 

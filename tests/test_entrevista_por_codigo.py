@@ -182,7 +182,9 @@ def test_monto_del_primer_mensaje_se_guarda_y_no_se_vuelve_a_preguntar(cliente, 
     list(stream_turn("Necesito una PC para oficina: planillas y mail. Tengo un millón.", config, 1, agente))
     assert saved_state(config, agente)["entrevista"]["presupuesto"] == 1_000_000
 
-    for turno, opcion in enumerate(["Oficina o estudio", "Lo normal", "No tanto", "No"], start=2):
+    # «para oficina» ya contesta el uso (paso 15): la entrevista arranca en la multitarea.
+    assert saved_state(config, agente)["entrevista"]["respuestas"] == {"uso": "Oficina o estudio"}
+    for turno, opcion in enumerate(["Lo normal", "No tanto", "No"], start=2):
         list(stream_turn(opcion, config, turno, agente))
 
     estado = saved_state(config, agente)
