@@ -210,8 +210,11 @@ def crear_tool_rag(base_conocimiento=None) -> BaseTool:
 
 # Lista de dominios permitidos: la búsqueda solo trae resultados de estos sitios.
 DOMINIOS_PERMITIDOS = [
-    # Requisitos de juegos
-    "store.steampowered.com", "store.epicgames.com", "pcgamingwiki.com", "systemrequirementslab.com",
+    # Requisitos de juegos. Las tiendas oficiales publican mínimos y recomendados: Steam, Epic Games
+    # (store.epicgames.com y sus páginas de ayuda; fortnite.com para Fortnite) y Battle.net/Blizzard
+    # (los requisitos de Diablo, Overwatch o WoW están en las páginas de soporte de blizzard.com).
+    "store.steampowered.com", "epicgames.com", "fortnite.com", "battle.net", "blizzard.com",
+    "pcgamingwiki.com", "systemrequirementslab.com",
     # Requisitos de programas (sitios oficiales)
     "autodesk.com", "adobe.com", "blackmagicdesign.com", "blender.org", "microsoft.com",
     # Benchmarks de componentes
@@ -221,8 +224,15 @@ CACHE_WEB = BASE_DIR / "datos" / "caches" / "web.sqlite"
 DIAS_DE_CACHE = 30
 
 
+# Dentro de los dominios permitidos, los foros los escriben usuarios («¿me corre con esta placa?»): no son
+# fuente de requisitos aunque el sitio sea oficial.
+DOMINIOS_EXCLUIDOS = ["forums.blizzard.com", "forums.epicgames.com"]
+
+
 def _dominio_permitido(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower()
+    if any(host == d or host.endswith("." + d) for d in DOMINIOS_EXCLUIDOS):
+        return False
     return any(host == d or host.endswith("." + d) for d in DOMINIOS_PERMITIDOS)
 
 
@@ -238,6 +248,7 @@ def _crear_buscador():
         search_depth="basic",
         include_answer=False,
         include_domains=DOMINIOS_PERMITIDOS,
+        exclude_domains=DOMINIOS_EXCLUIDOS,
     )
 
 
@@ -696,6 +707,10 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             default=None,
             description="Opcional en CPU: 'Intel' o 'AMD' si el usuario pidió una marca.",
         )
+        preferencia_tipo: Literal["m2", "nvme", "ssd", "hdd"] | None = Field(
+            default=None,
+            description="Opcional en discos: tipo que pidió el usuario (m2, nvme, ssd o hdd).",
+        )
 
     def _resolver_eleccion_paso(eleccion: str, paso: dict, lugar_actual: str) -> tuple[str, int]:
         """Convierte la elección del usuario (botón o código) en `(codigo, cantidad)` válidos del paso actual."""
@@ -719,6 +734,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         eleccion: str | None = None,
         ajuste_precio: Literal["normal", "mas_barata", "mas_potente"] | None = None,
         preferencia_marca: str | None = None,
+        preferencia_tipo: Literal["m2", "nvme", "ssd", "hdd"] | None = None,
     ) -> Command:
         """Avanza el armado guiado pieza por pieza (sin confirmar el pedido).
 
@@ -745,6 +761,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         mostrar_otras = bool(paso.get("mostrar_otras"))
         ajuste = ajuste_precio or paso.get("ajuste_precio") or "normal"
         marca = preferencia_marca if preferencia_marca is not None else paso.get("preferencia_marca")
+        tipo_disco = preferencia_tipo if preferencia_tipo is not None else paso.get("preferencia_tipo")
 
         if eleccion is not None:
             limpia = eleccion.strip()
@@ -765,6 +782,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                     return _error(runtime, str(e))
                 excluir, mostrar_otras, ajuste = [], False, "normal"
                 marca = None
+                tipo_disco = None
 
         siguiente_lugar = siguiente_lugar_faltante(config, perfil)
         if siguiente_lugar is None:
@@ -808,6 +826,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             preferencia_marca=marca,
             ajuste_precio=ajuste,
             excluir_codigos=set(excluir),
+            preferencia_tipo=tipo_disco,
         )
         if resultado["sin_candidatos"]:
             paso_vacio = {
@@ -824,6 +843,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                 "mostrar_otras": False,
                 "ajuste_precio": ajuste,
                 "preferencia_marca": marca,
+            "preferencia_tipo": tipo_disco,
             }
             salida_vacia = {
                 "completa": False,
@@ -900,6 +920,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             "mostrar_otras": mostrar_otras,
             "ajuste_precio": ajuste,
             "preferencia_marca": marca,
+            "preferencia_tipo": tipo_disco,
         }
         resumen_productos = []
         for prod in productos_visibles:

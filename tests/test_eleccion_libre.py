@@ -69,3 +69,55 @@ def test_continuar_sin_elegir_vuelve_a_mostrar_las_opciones(cliente, tmp_path):
     pregunta = _ultima_pregunta(saved_state(config, agente))
     assert pregunta["pregunta"].startswith("Para seguir, elegí primero esta pieza")
     assert pregunta["opciones"] == PASO_RAM["botones"]
+
+
+# --- Segunda prueba manual: «No quiero un disco duro, prefiero un disco m.2» -------------------
+
+@pytest.mark.parametrize("pedido, tipo", [
+    ("No quiero un disco duro, prefiero un disco m.2", "m2"),
+    ("dame uno nvme", "nvme"),
+    ("mejor un ssd", "ssd"),
+    ("quiero un disco rígido grande", "hdd"),
+    ("¿cuál conviene?", None),
+])
+def test_reconoce_el_tipo_de_disco_pedido(pedido, tipo):
+    from agente import _tipo_disco_pedido
+    assert _tipo_disco_pedido(pedido) == tipo
+
+
+def test_el_disco_principal_no_es_un_hdd_y_se_respeta_el_tipo_pedido():
+    from mcp_tienda.armado.guiado import _filtrar_tipo_disco
+    pool = [{"codigo": "HDD2T", "atributos": {"tipo": "HDD"}},
+            {"codigo": "NV512", "atributos": {"tipo": "NVMe"}},
+            {"codigo": "SATA1", "atributos": {"tipo": "SSD SATA"}}]
+    sin_pedido, _ = _filtrar_tipo_disco(pool, "almacenamiento", None, None, {}, {})
+    assert [p["codigo"] for p in sin_pedido] == ["NV512", "SATA1"]
+    m2, aviso = _filtrar_tipo_disco(pool, "almacenamiento", "m2", None, {}, {})
+    assert [p["codigo"] for p in m2] == ["NV512"] and aviso is None
+    # El segundo disco sí puede ser un HDD (archivos grandes).
+    extra, _ = _filtrar_tipo_disco(pool, "almacenamiento_extra", None, None, {}, {})
+    assert len(extra) == 3
+
+
+def test_el_control_vale_para_todas_las_respuestas_del_turno(cliente, tmp_path):
+    """El modelo consulta algo y DESPUÉS arma su propia pregunta con opciones: se descarta."""
+    from tests.falsos import llamada
+    modelo = ModeloFalso(messages=iter([
+        llamada("obtener_producto", {"codigo": "FB16K"}, "o1"),
+        llamada("preguntar_al_usuario", {"pregunta": "Elegí tu disco M.2:", "opciones": ["512GB M.2 NVMe SSD"]}, "p1"),
+    ]))
+    agente = crear_agente(modelo, cliente, crear_checkpointer(tmp_path / "memoria.db"))
+    config = new_thread()
+    agente.update_state(config, {"paso_armado": PASO_RAM})
+
+    list(stream_turn("¿qué diferencia hay entre la negra y la blanca?", config, 1, agente))
+    pregunta = _ultima_pregunta(saved_state(config, agente))
+    assert pregunta["opciones"] == PASO_RAM["botones"]
+    assert pregunta["pregunta"].startswith("Todavía no registré esa elección")
+
+
+def test_los_foros_no_cuentan_como_fuente_de_requisitos():
+    import tools
+    assert tools._dominio_permitido("https://www.epicgames.com/help/fortnite/requisitos")
+    assert tools._dominio_permitido("https://news.blizzard.com/es-es/diablo-iv")
+    assert not tools._dominio_permitido("https://us.forums.blizzard.com/en/d4/t/requisitos/1")

@@ -1048,9 +1048,51 @@ def _extraer_eleccion_paso(ultimo_texto: str, paso: dict) -> str | None:
 # El modelo afirma una elección o un avance que solo el código puede hacer (pasó en la prueba manual:
 # «¡Confirmado! Elegiste 2× 16GB…» sin ninguna tool, y la RAM nunca se agregó).
 _AFIRMA_ELECCION = re.compile(
-    r"\b(confirmad[oa]|elegiste|agregu[eé]|agregad[oa]|avanzamos|pasamos\s+a|listo,?\s+(la|el)|qued[oó]\s+(elegid|agregad))",
+    r"\b(confirmad[oa]|elegiste|agregu[eé]|agregad[oa]|avanzamos|pasamos\s+a|listo,?\s+(la|el)|"
+    r"qued[oó]\s+(elegid|agregad|en)|est[aá]\s+en\s+tu\s+(configuraci|armado)|ahora\s+(eleg|vamos|seguimos|pasamos)|"
+    r"siguiente\s+(paso|pieza)\s+es)",
     re.IGNORECASE)
 _PEDIDO_SEGUIR = re.compile(r"\b(segu[ií]\w*|continu\w*|siguiente|avanz\w*)\b", re.IGNORECASE)
+# Tools que el modelo NO puede usar mientras el código conduce un paso: elegir, agregar o inventar opciones.
+_TOOLS_DEL_CODIGO_EN_EL_PASO = {"preguntar_al_usuario", "agregar_o_reemplazar_componente", "buscar_pieza_armado",
+                                "iniciar_configuracion", "ajustar_presupuesto"}
+_PIDE_TIPO_DISCO = (
+    ("nvme", re.compile(r"\bnvme\b", re.IGNORECASE)),
+    ("m2", re.compile(r"\bm\.?\s?2\b", re.IGNORECASE)),
+    ("ssd", re.compile(r"\bssd\b|s[oó]lido", re.IGNORECASE)),
+)
+_PIDE_HDD = re.compile(r"\b(hdd|disco\s+(duro|r[ií]gido)|mec[aá]nico)\b", re.IGNORECASE)
+_NIEGA = re.compile(r"\bno\s+(quiero|me\s+gusta|prefiero)\b", re.IGNORECASE)
+
+
+def _tipo_disco_pedido(texto: str) -> str | None:
+    """«prefiero un disco m.2» → m2. El HDD solo si lo pide sin negarlo («no quiero un disco duro»)."""
+    for clave, patron in _PIDE_TIPO_DISCO:
+        if patron.search(texto):
+            return clave
+    if _PIDE_HDD.search(texto) and not _NIEGA.search(texto):
+        return "hdd"
+    return None
+
+
+def _custodiar_paso(respuesta, repreguntar: dict):
+    """Durante un paso guiado, el modelo responde dudas pero no elige, no agrega ni arma sus propias opciones.
+
+    Si lo intenta (tool del código, o texto que afirma una elección o un avance), se descarta su respuesta
+    y el código vuelve a mostrar las opciones del paso.
+    """
+    mensaje = respuesta.result[-1] if isinstance(respuesta, ModelResponse) else respuesta
+    if not isinstance(mensaje, AIMessage) or not repreguntar["opciones"]:
+        return respuesta
+    usa_tool_del_codigo = any(c["name"] in _TOOLS_DEL_CODIGO_EN_EL_PASO for c in mensaje.tool_calls)
+    afirma = not mensaje.tool_calls and _AFIRMA_ELECCION.search(separar_razonamiento(mensaje.text)[1])
+    if not (usa_tool_del_codigo or afirma):
+        return respuesta
+    log.warning("El modelo intentó elegir o avanzar en el armado guiado sin el código; se repregunta.")
+    return _llamada_como_tool("preguntar_al_usuario", {
+        **repreguntar,
+        "pregunta": f"Todavía no registré esa elección: tocá una de las opciones. {repreguntar['pregunta']}"},
+        "guiado_repreg")
 
 
 @wrap_model_call
@@ -1139,6 +1181,8 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
             return _llamada_como_tool("siguiente_paso_armado", {"ajuste_precio": "mas_potente"}, "guiado_potente")
         if paso.get("lugar") == "cpu" and (marca := _preferencia_de_marca([ultimo_humano])):
             return _llamada_como_tool("siguiente_paso_armado", {"preferencia_marca": marca}, "guiado_marca")
+        if paso.get("lugar") in ("almacenamiento", "almacenamiento_extra") and (tipo := _tipo_disco_pedido(ultimo_texto)):
+            return _llamada_como_tool("siguiente_paso_armado", {"preferencia_tipo": tipo}, "guiado_tipo")
         repreguntar = {"pregunta": paso.get("pregunta") or "Elegí una de las opciones:",
                        "opciones": list(paso.get("botones") or [])}
         if _PEDIDO_SEGUIR.search(ultimo_texto) and repreguntar["opciones"]:
@@ -1156,16 +1200,14 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
             "las opciones mostradas (o a pedir algo «más barata», «más potente» o «ver otras»). No digas que "
             "elegiste, confirmaste ni agregaste nada: eso lo hace el usuario con los botones."
         )
-        respuesta = handler(request.override(messages=[*request.messages, HumanMessage(aviso_duda)]))
-        mensaje = respuesta.result[-1] if isinstance(respuesta, ModelResponse) else respuesta
-        if (isinstance(mensaje, AIMessage) and not mensaje.tool_calls and repreguntar["opciones"]
-                and _AFIRMA_ELECCION.search(separar_razonamiento(mensaje.text)[1])):
-            log.warning("El modelo afirmó una elección del armado guiado sin tool; se repregunta por código.")
-            return _llamada_como_tool("preguntar_al_usuario", {
-                **repreguntar,
-                "pregunta": f"Todavía no registré esa elección: tocá una de las opciones. {repreguntar['pregunta']}"},
-                "guiado_repreg")
-        return respuesta
+        return _custodiar_paso(
+            handler(request.override(messages=[*request.messages, HumanMessage(aviso_duda)])), repreguntar)
+
+    if paso.get("activo") and not paso.get("sin_candidatos") and paso.get("botones"):
+        # Llamadas siguientes del mismo turno (por ejemplo, después de consultar la documentación):
+        # el control vale igual, no solo para la primera respuesta del modelo.
+        return _custodiar_paso(handler(request), {"pregunta": paso.get("pregunta") or "Elegí una de las opciones:",
+                                                  "opciones": list(paso["botones"])})
 
     return handler(request)
 
