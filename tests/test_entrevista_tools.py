@@ -119,7 +119,7 @@ def test_un_codigo_de_buscar_pieza_armado_se_puede_agregar(cliente):
     agente = crear_agente(modelo_con(
         llamada("buscar_pieza_armado", {"lugar": "cpu"}, "b1"),
         llamada("agregar_o_reemplazar_componente", {"lugar": "cpu", "codigo": codigo}, "a1"),
-        texto("ok")), cliente)
+        texto("ok"), texto("ok")), cliente)
     resultado = agente.invoke({"messages": [("user", "PC para oficina")], **estado_inicial})
     assert resultado["configuracion"]["componentes"]["cpu"]["codigo"] == codigo
 

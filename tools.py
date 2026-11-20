@@ -31,7 +31,8 @@ from typing_extensions import TypedDict
 
 import armado
 from mcp_tienda.armado import montos
-from mcp_tienda.armado.entrevista import ErrorEntrevista, cantidad_de_ram, filtros_del_perfil
+from mcp_tienda.armado.entrevista import (ErrorEntrevista, UNIDADES_MAX_RAM, cantidad_de_ram, filtros_del_perfil,
+                                          piezas_faltantes, texto_piezas_faltantes)
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
 from mcp_tienda.armado.requisitos import (buscar_en_catalogo, leer_requisitos, texto_de_catalogo, texto_de_gama,
@@ -422,10 +423,17 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
     total se le piden al servidor MCP (ver armado.py).
     """
 
-    def _guardar(runtime: ToolRuntime, config: dict, **extra) -> Command:
+    def _datos_armado(runtime: ToolRuntime, config: dict, incluir_perfil: bool = False, **extra) -> dict:
+        """Resumen del armado para el modelo (opcionalmente con faltantes del perfil, solo dato)."""
+        datos = {"configuracion": armado.resumen(config), **extra}
+        if incluir_perfil and (perfil := (runtime.state.get("entrevista") or {}).get("perfil")):
+            datos["estado_perfil"] = texto_piezas_faltantes(piezas_faltantes(perfil, config))
+        return datos
+
+    def _guardar(runtime: ToolRuntime, config: dict, incluir_perfil: bool = False, **extra) -> Command:
         """Responde con el resumen (para el modelo), manda la configuración completa a la interfaz
         (artifact) y la guarda en el estado."""
-        return _respond(runtime, _json({"configuracion": armado.resumen(config), **extra}),
+        return _respond(runtime, _json(_datos_armado(runtime, config, incluir_perfil=incluir_perfil, **extra)),
                         artifact={"configuracion": config}, configuracion=config)
 
     def _error(runtime: ToolRuntime, mensaje: str) -> Command:
@@ -452,24 +460,54 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
 
     @tool
     def agregar_o_reemplazar_componente(lugar: Slot, codigo: str, runtime: ToolRuntime[Context],
-                                        cantidad: int = 1) -> Command:
+                                        cantidad: int | None = None) -> Command:
         """Pone un producto del catálogo en un lugar del armado; si el lugar estaba ocupado, lo reemplaza.
 
         `lugar` es cpu, motherboard, ram, gpu, almacenamiento, almacenamiento_extra (segundo disco),
         fuente, gabinete o cooler.
         `codigo` es el código de un producto devuelto por buscar_productos.
         `cantidad` son las unidades: solo ram y discos llevan más de una (por ejemplo, 2 módulos de 8 GB).
+        Si en RAM se omite `cantidad` y hay perfil de entrevista, se calcula automáticamente.
         Devuelve la configuración con el total y la compatibilidad ya verificados por la tienda.
         """
         if not codigo_visto(codigo, runtime.state.get("messages", []), runtime.state.get("configuracion"),
                             (runtime.state.get("requisitos") or {}).get("codigos_en_tienda")):
             return _error(runtime, f"El código {codigo} no salió de ninguna búsqueda en esta conversación. "
                                    "Buscalo primero con buscar_productos y usá un código de los resultados.")
+        if cantidad is None:
+            perfil = (runtime.state.get("entrevista") or {}).get("perfil")
+            if lugar == "ram" and perfil is not None:
+                respuesta, datos = cliente.llamar_json("obtener_producto", codigo=codigo)
+                if "error" in respuesta:
+                    return _error(runtime, respuesta["error"])
+                producto = datos["producto"]
+                if producto["categoria"] == categoria_de_lugar(lugar):
+                    capacidad = producto.get("atributos", {}).get("capacidad_gb")
+                    sugerida = cantidad_de_ram(perfil, capacidad)
+                    if sugerida is None:
+                        if capacidad is None:
+                            return _error(
+                                runtime,
+                                f"La memoria {codigo} no informa su capacidad en GB para cubrir los "
+                                f"{perfil['ram_gb']} GB del perfil {perfil['nombre']}.",
+                            )
+                        min_modulo = -(-perfil["ram_gb"] // UNIDADES_MAX_RAM)
+                        return _error(
+                            runtime,
+                            f"Con módulos de {capacidad} GB hacen falta más de {UNIDADES_MAX_RAM} unidades "
+                            f"para llegar a los {perfil['ram_gb']} GB del perfil {perfil['nombre']}: "
+                            f"hace falta un módulo más grande (al menos {min_modulo} GB).",
+                        )
+                    cantidad = sugerida
+                else:
+                    cantidad = 1
+            else:
+                cantidad = 1
         try:
             config = armado.poner_componente(runtime.state.get("configuracion"), lugar, codigo, cliente, cantidad)
         except armado.ErrorArmado as e:
             return _error(runtime, str(e))
-        return _guardar(runtime, config)
+        return _guardar(runtime, config, incluir_perfil=True)
 
     @tool
     def ajustar_presupuesto(runtime: ToolRuntime[Context]) -> Command:
@@ -501,9 +539,9 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         except armado.ErrorArmado as e:
             return _error(runtime, str(e))
         if verificada is config:
-            return _respond(runtime, _json({"configuracion": armado.resumen(config)}),
+            return _respond(runtime, _json(_datos_armado(runtime, config, incluir_perfil=True)),
                             artifact={"configuracion": config})
-        return _guardar(runtime, verificada)
+        return _guardar(runtime, verificada, incluir_perfil=True)
 
     class _ArgsSiguientePregunta(BaseModel):
         # qwen3:4b suele pasar campos inventados (perfil, completa, pregunta, opciones); se ignoran sin fallar.
@@ -574,14 +612,17 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         perfil = (runtime.state.get("entrevista") or {}).get("perfil")
         if perfil is None:
             return _error(runtime, "Antes hay que terminar la entrevista: llamá siguiente_pregunta_armado.")
-        if lugar == "gpu" and not perfil["gpu"]:
-            return _error(runtime, "Este perfil no lleva placa de video dedicada: no la busques salvo que la "
-                                   "CPU no tenga video integrado.")
         config = runtime.state.get("configuracion") or {}
+        if lugar == "gpu" and not perfil["gpu"]:
+            video_cpu = (config.get("componentes") or {}).get("cpu", {}).get("atributos", {}).get("video_integrado")
+            if video_cpu != "no":
+                return _error(runtime, "Este perfil no lleva placa de video dedicada: no la busques salvo que la "
+                                       "CPU no tenga video integrado.")
         filtros = filtros_del_perfil(lugar, perfil)
+        gama = None if (lugar == "gpu" and not perfil["gpu"]) else filtros.get("gama")
         respuesta, datos = cliente.llamar_json(
             "buscar_productos", categoria=categoria_de_lugar(lugar), texto=texto, precio_max=precio_max,
-            atributos=filtros["atributos"] or None, gama=filtros.get("gama"),
+            atributos=filtros["atributos"] or None, gama=gama,
             compatible_con=armado.codigos(config) or None, para_lugar=lugar,
             cantidades=armado.cantidades(config) or None, limite=min(max(limite, 1), 20))
         if "error" in respuesta:

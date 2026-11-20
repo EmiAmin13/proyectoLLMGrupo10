@@ -77,6 +77,7 @@ def test_armado_emite_el_pedido_para_cargar_en_la_pagina(cliente):
             buscar("cpu"),
             llamada("agregar_o_reemplazar_componente", {"lugar": "cpu", "codigo": cpu}, "c2"),
             texto("Ya puse el procesador."),
+            texto("Ya puse el procesador."),
         ),
         cliente=cliente,
         checkpointer=memoria,

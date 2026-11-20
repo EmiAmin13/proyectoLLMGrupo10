@@ -174,6 +174,7 @@ def test_monto_del_primer_mensaje_se_guarda_y_no_se_vuelve_a_preguntar(cliente, 
         }, "p_dup"),
         llamada("iniciar_configuracion", {"presupuesto": 1_000_000, "perfil_uso": "Oficina o estudio"}, "i1"),
         texto("Inicié tu armado de oficina con $ 1.000.000."),
+        texto("Inicié tu armado de oficina con $ 1.000.000."),
     ]))
     agente = crear_agente(modelo, cliente, crear_checkpointer(tmp_path / "memoria.db"))
     config = new_thread()
@@ -186,7 +187,7 @@ def test_monto_del_primer_mensaje_se_guarda_y_no_se_vuelve_a_preguntar(cliente, 
 
     estado = saved_state(config, agente)
     assert estado["configuracion"]["presupuesto"] == 1_000_000
-    assert len(modelo.recibidos) == 3
+    assert len(modelo.recibidos) == 4
     assert "NO preguntes el presupuesto" in modelo.recibidos[0][-1].text
     assert not any(m.type == "tool" and m.name == "preguntar_al_usuario"
                    and "presupuesto" in m.text.lower() for m in estado["messages"])
@@ -256,6 +257,7 @@ def test_requisitos_sin_datos_no_preguntan_la_gama(tmp_path, monkeypatch, client
         ]),
         llamada("preguntar_al_usuario", {"pregunta": "¿Qué gama querés?", "opciones": opciones_gama}, "p2"),
         llamada("iniciar_configuracion", {"presupuesto": 2_800_000, "perfil_uso": perfil["nombre"]}, "i2"),
+        texto("Armado iniciado en gama media."),
         texto("Armado iniciado en gama media."),
     ]))
     agente_2 = crear_agente(modelo_2, cliente, buscador_web=Buscador(), cache_web=CacheWeb(tmp_path / "cache2.sqlite"))

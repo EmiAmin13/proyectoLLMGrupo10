@@ -145,3 +145,86 @@ def filtros_del_perfil(lugar: str, perfil: dict) -> dict:
     elif lugar == "almacenamiento_extra" and perfil["segundo_disco"] and perfil["disco_gb"]:
         filtros["atributos"]["capacidad_gb__min"] = perfil["disco_gb"]
     return filtros
+
+
+def piezas_faltantes(perfil: dict | None, configuracion: dict | None) -> list[dict]:
+    """Qué lugares faltan o quedan cortos respecto al perfil y a lo elegido (sin asumir datos faltantes).
+
+    Devuelve [{"lugar": ..., "motivo": ...}] en orden lógico de armado.
+    """
+    componentes = (configuracion or {}).get("componentes") or {}
+    cantidades = (configuracion or {}).get("cantidades") or {}
+    nombre_perfil = (perfil or {}).get("nombre") or (perfil or {}).get("clave") or "elegido"
+    faltan: list[dict] = []
+
+    if "cpu" not in componentes:
+        faltan.append({"lugar": "cpu", "motivo": "falta el procesador (cpu)"})
+    elif componentes["cpu"].get("atributos", {}).get("incluye_cooler") == "no" and "cooler" not in componentes:
+        faltan.append({"lugar": "cooler", "motivo": "falta el cooler: el procesador elegido no trae cooler"})
+
+    if "motherboard" not in componentes:
+        faltan.append({"lugar": "motherboard", "motivo": "falta la placa madre (motherboard)"})
+
+    ram_min = (perfil or {}).get("ram_gb")
+    if "ram" not in componentes:
+        detalle = f" (el perfil {nombre_perfil} pide al menos {ram_min} GB)" if ram_min else ""
+        faltan.append({"lugar": "ram", "motivo": f"falta la memoria RAM (ram){detalle}"})
+    elif ram_min:
+        capacidad = componentes["ram"].get("atributos", {}).get("capacidad_gb")
+        unidades = cantidades.get("ram", 1)
+        if capacidad is None:
+            faltan.append({
+                "lugar": "ram",
+                "motivo": f"la memoria RAM elegida no informa su capacidad en GB (el perfil {nombre_perfil} pide al menos {ram_min} GB)",
+            })
+        elif capacidad * unidades < ram_min:
+            faltan.append({
+                "lugar": "ram",
+                "motivo": (f"RAM insuficiente: hay {capacidad * unidades} GB ({unidades} × {capacidad} GB) "
+                           f"y el perfil {nombre_perfil} pide al menos {ram_min} GB"),
+            })
+
+    if "almacenamiento" not in componentes:
+        faltan.append({"lugar": "almacenamiento", "motivo": "falta el disco principal (almacenamiento)"})
+
+    if perfil and perfil.get("segundo_disco") and "almacenamiento_extra" not in componentes:
+        min_disco = f" de al menos {perfil['disco_gb']} GB" if perfil.get("disco_gb") else ""
+        faltan.append({
+            "lugar": "almacenamiento_extra",
+            "motivo": f"falta el segundo disco (almacenamiento_extra{min_disco}): el perfil {nombre_perfil} lo pide",
+        })
+
+    if "gpu" not in componentes:
+        if perfil and perfil.get("gpu"):
+            faltan.append({
+                "lugar": "gpu",
+                "motivo": f"falta la GPU dedicada (gpu): el perfil {nombre_perfil} la pide",
+            })
+        elif "cpu" in componentes:
+            video = componentes["cpu"].get("atributos", {}).get("video_integrado")
+            if video == "no":
+                faltan.append({
+                    "lugar": "gpu",
+                    "motivo": "falta la GPU dedicada (gpu): el procesador elegido no tiene gráficos integrados",
+                })
+            elif video is None:
+                faltan.append({
+                    "lugar": "gpu",
+                    "motivo": "sin datos de gráficos integrados en el procesador elegido: no se sabe si hace falta gpu",
+                })
+
+    if "gabinete" not in componentes:
+        faltan.append({"lugar": "gabinete", "motivo": "falta el gabinete (gabinete)"})
+
+    incluye_fuente = componentes.get("gabinete", {}).get("atributos", {}).get("incluye_fuente") == "si"
+    if not incluye_fuente and "fuente" not in componentes:
+        faltan.append({"lugar": "fuente", "motivo": "falta la fuente de alimentación (fuente)"})
+
+    return faltan
+
+
+def texto_piezas_faltantes(faltantes: list[dict]) -> str:
+    """Resumen en una oración calculado por código (solo dato, sin órdenes)."""
+    if not faltantes:
+        return "Armado completo según el perfil."
+    return "Faltan: " + "; ".join(f["motivo"] for f in faltantes) + "."
