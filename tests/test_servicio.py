@@ -382,6 +382,11 @@ def test_confirmar_con_motivos_da_409_y_confirmar_ok_devuelve_pdf(cliente, tmp_p
     assert r_ok.content.startswith(b"%PDF")
     assert len(pedidos.listar()) == 1
 
+    # Un segundo clic (o un reintento) sobre el mismo armado no duplica el pedido.
+    r_otra_vez = http.post("/conversaciones/conv-ok/armado/confirmar")
+    assert r_otra_vez.status_code == 200 and "presupuesto-P-00001.pdf" in r_otra_vez.headers["content-disposition"]
+    assert len(pedidos.listar()) == 1
+
 
 def test_no_hay_tools_para_confirmar_ni_generar_pdf(cliente):
     from tools import crear_tools
