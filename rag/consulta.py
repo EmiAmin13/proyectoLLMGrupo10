@@ -45,20 +45,24 @@ def _a_fragmento(chunk) -> dict:
             "gama": chunk.metadata.get("gama", GAMA_GENERAL), "exacta": False}
 
 
-def buscar_en_documentacion(store, consulta: str, k: int = 4, ruta_tabla: Path | None = None) -> list[dict]:
+def buscar_en_documentacion(store, consulta: str, k: int = 4, ruta_tabla: Path | None = None,
+                            texto_busqueda: str | None = None) -> list[dict]:
     """Fragmentos para la consulta: primero las filas exactas de la tabla (si nombra modelos), después hasta
     `k` fragmentos por parecido, filtrados por la gama de la consulta si nombra una.
 
+    `texto_busqueda` permite buscar por vectores con otro texto (por ejemplo, un documento hipotético
+    en el experimento HyDE) manteniendo el filtro de gama y la tabla exacta sobre `consulta`.
     Cada fragmento: {fuente, texto, gama, exacta}.
     """
+    consulta_vector = texto_busqueda or consulta
     exactas = _exactas(consulta, ruta_tabla)
     gama = gama_de_la_consulta(consulta)
     if gama is None:
-        chunks = store.similarity_search(consulta, k=k)
+        chunks = store.similarity_search(consulta_vector, k=k)
     else:
-        chunks = store.similarity_search(consulta, k=k, filter={"gama": gama})
+        chunks = store.similarity_search(consulta_vector, k=k, filter={"gama": gama})
         if len(chunks) < k:
-            chunks += store.similarity_search(consulta, k=k - len(chunks), filter={"gama": GAMA_GENERAL})
+            chunks += store.similarity_search(consulta_vector, k=k - len(chunks), filter={"gama": GAMA_GENERAL})
         if not chunks:   # base indexada antes de este cambio: no tiene la metadata `gama`
-            chunks = store.similarity_search(consulta, k=k)
+            chunks = store.similarity_search(consulta_vector, k=k)
     return exactas + [_a_fragmento(c) for c in chunks]

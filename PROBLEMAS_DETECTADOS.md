@@ -449,6 +449,15 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Qué es:** el modelo primero escribe una respuesta hipotética a la pregunta, y se busca con esa respuesta en vez de con la pregunta corta. Como se parece más a los documentos reales, suele recuperar mejor.
 - **Cómo medirlo:** las mismas 39 consultas de `evaluacion/conjuntos/rag_consultas.yaml`, con `evaluacion/rag.py` en tres variantes: solo vectores, búsqueda actual (filtro por gama y búsqueda exacta) y búsqueda actual con documento hipotético. Métricas: acierto@1, acierto@4, fragmentos de otra gama y **tiempo extra** (HyDE suma una llamada al modelo, unos 10 s con `qwen3:4b`).
 - **Ojo:** el documento hipotético lo escribe el modelo y puede inventar; solo se usa para buscar, nunca se le muestra al usuario ni se cita.
+- **Medido (2026-11-20, 52 consultas de `evaluacion/conjuntos/rag_consultas.yaml`, `bge-m3` + `qwen3:4b`, 1 pasada por variante):** comandos `uv run python -m evaluacion.rag --solo-vectores`, `uv run python -m evaluacion.rag` y `uv run python -m evaluacion.rag --hyde`. Tests rápidos en `tests/test_rag_hyde.py` (5 tests).
+
+  | Variante | acierto@1 | acierto@4 | Otra gama | Tiempo promedio / consulta | Resultado |
+  |---|---|---|---|---|---|
+  | Solo vectores (`--solo-vectores`) | 69 % (36/52) | 98 % (51/52) | 31 % | 0,11 s | `evaluacion/resultados/rag_solo_vectores.json` |
+  | Búsqueda actual (gama + tabla) | 73 % (38/52) | 98 % (51/52) | 11 % | 0,06 s | `evaluacion/resultados/rag.json` |
+  | Búsqueda actual + HyDE (`--hyde`) | 67 % (35/52) | 100 % (52/52) | 13 % | 13,22 s | `evaluacion/resultados/rag_hyde.json` |
+
+- **Conclusión:** No conviene activarlo en el asistente: aunque HyDE llevó `acierto@4` a `100 %` (52/52), bajó `acierto@1` (`73 % → 67 %`) porque su prosa genérica desplazó a `reparto_presupuesto.md` en preguntas de precios/porcentajes y sumó **+13,16 s por consulta** (`687,4 s` totales). La búsqueda actual con filtro por gama y tabla exacta ya alcanza `98 %` en `0,06 s` con menor mezcla de gamas (`11 %`).
 
 ## 31. El presupuesto que escribe el usuario no se valida
 
