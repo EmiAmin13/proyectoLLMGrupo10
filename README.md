@@ -23,7 +23,7 @@ Los números siguen un pedido como «Quiero armar una PC para jugar al Wukong en
 1. El cliente escribe en el chat web. `servicio.py` lo manda al agente y devuelve eventos: la respuesta, los botones y estados cortos, sin el razonamiento.
 2. El middleware ve que nombró un juego: el modelo busca primero sus requisitos (`buscar_especificaciones_web`) y el código los ubica en una gama con la tabla de CPU y GPU.
 3. La entrevista la sigue el código. Lo que el pedido ya dice (uso, pantalla) no se pregunta. Cada pregunta sale con sus botones; un clic avanza sin llamar al modelo.
-4. Con el perfil listo, el modelo propone: elige piezas entre los candidatos que devuelven las tools de armado.
+4. Con el perfil y el presupuesto listos, el armado guiado avanza pieza por pieza (`cpu → motherboard → ram → almacenamiento → gpu → gabinete → fuente → cooler`): el código reparte el presupuesto restante y propone 3–4 opciones con botones (o 1 propuesta en gabinete, fuente y cooler) mediante `siguiente_paso_armado`, mientras el modelo responde dudas puntuales si hace falta.
 5. El código verifica: el servidor MCP busca en el catálogo y aplica las reglas de compatibilidad. Precios, stock y total nunca los calcula el LLM.
 6. La configuración queda en el estado de la conversación (`memoria.db`) y viaja a la pantalla como tarjetas, con el total y el reporte de compatibilidad.
 7. Los botones Cambiar y Confirmar pedido van directo a `servicio.py` y `armado.py`, sin pasar por el modelo. Confirmar genera el PDF con el presupuesto.
@@ -106,7 +106,7 @@ Se configura en el `.env`, sin tocar código (`model.py`):
 | Calidad del catálogo real (qué se pudo leer, qué corregir) | `uv run python -m evaluacion.calidad_catalogo` |
 | Agente sobre pedidos simples | `uv run python -m evaluacion.agente_simple` |
 | Armado de PC de punta a punta, sin entrevista (con el modelo local) | `uv run python -m evaluacion.armado_punta_a_punta --semillas 1 2 3` |
-| Armado de PC de punta a punta, con la entrevista (usuario simulado) | `uv run python -m evaluacion.armado_con_entrevista --semillas 1 2 3` |
+| Armado de PC de punta a punta, con la entrevista y armado guiado (`--estrategia primera\|barata`) | `uv run python -m evaluacion.armado_con_entrevista --semillas 1 2 3 --estrategia primera` |
 | Reglas de compatibilidad con el catálogo: cobertura, sin datos y falsos compatibles | `uv run python -m evaluacion.reglas_catalogo` |
 | Reparto del presupuesto por gama (y escribir `rag/docs/reparto_presupuesto.md`) | `uv run python -m evaluacion.reparto_presupuesto --escribir-doc` |
 | Guía de compatibilidad: regenerar el bloque de números desde las reglas | `uv run python -m mcp_tienda.armado.guia_compatibilidad --escribir-doc` |

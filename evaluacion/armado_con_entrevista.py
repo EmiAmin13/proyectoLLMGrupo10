@@ -15,6 +15,7 @@ Uso (el catálogo se elige con AMN_CATALOGO_DB):
 
 import argparse
 import json
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -28,7 +29,7 @@ from mcp_tienda.config import RAIZ, ruta_catalogo_db
 from model import get_model
 
 SALIDA = RAIZ / "evaluacion" / "resultados" / "armado_con_entrevista.json"
-TURNOS_MAXIMOS = 8   # entrevista (una vuelta por pregunta) + presupuesto + armado
+TURNOS_MAXIMOS = 20   # entrevista + pasos guiados (CPU -> motherboard -> RAM -> disco -> GPU -> gabinete/fuente/cooler)
 TEMPERATURA = 0.6
 MENSAJE_SIN_RESPUESTA = "No sé, elegí vos lo que más convenga."
 
@@ -44,6 +45,10 @@ PEDIDOS = [
      "respuestas": {"uso": "Diseño o edición de video", "tipo_de_trabajo": "Edición de video",
                     "multitarea": "Sí, muchos", "archivos": "Sí, muchos", "mejora": "Sí"},
      "perfil": "edicion_video", "presupuesto": "Gama alta"},
+    {"pedido": "Quiero armar una PC para jugar en 1440p. Tengo 4.500.000.",
+     "respuestas": {"uso": "Jugar", "monitor": "Un monitor 2K (1440p)", "transmitir": "No",
+                    "multitarea": "Lo normal", "archivos": "No tanto", "mejora": "No"},
+     "perfil": "juegos_1440p", "presupuesto": "Gama alta"},
 ]
 
 
@@ -68,12 +73,34 @@ def _ultima_pregunta(mensajes) -> dict | None:
     return None
 
 
-def _respuesta_del_usuario(estado: dict, pedido: dict, ultima: dict | None) -> str | None:
+def _precio_opcion(etiqueta: str) -> float | None:
+    montos = re.findall(r"\$\s*([\d.]+)", etiqueta)
+    if not montos:
+        return None
+    try:
+        return float(montos[-1].replace(".", ""))
+    except ValueError:
+        return None
+
+
+def _respuesta_del_usuario(estado: dict, pedido: dict, ultima: dict | None, estrategia: str = "primera") -> str | None:
     """Qué contesta el usuario simulado. None = no hay nada que contestar (la corrida puede terminar)."""
     entrevista = estado.get("entrevista") or {}
     pendiente = entrevista.get("pendiente")
     if pendiente is not None:
         return pedido["respuestas"].get(pendiente, MENSAJE_SIN_RESPUESTA)
+    paso = estado.get("paso_armado") or {}
+    if paso.get("activo") and ultima:
+        opciones = ultima.get("opciones", [])
+        if not opciones:
+            return None
+        if estrategia == "barata":
+            if "Ver otras opciones" in opciones:
+                return "Ver otras opciones"
+            con_precio = [(precio, o) for o in opciones if (precio := _precio_opcion(o)) is not None]
+            if con_precio:
+                return min(con_precio, key=lambda par: par[0])[1]
+        return opciones[0]
     if not ultima:
         return None
     opciones = ultima.get("opciones", [])
@@ -101,8 +128,8 @@ def _detalle_llamadas(mensajes) -> list[dict]:
     return detalle
 
 
-def correr(pedido: dict, semilla: int, cliente: ClienteTienda, carpeta: Path) -> dict:
-    agente = crear_agente(_modelo(semilla), cliente, crear_checkpointer(carpeta / f"memoria_{semilla}.db"))
+def correr(pedido: dict, semilla: int, cliente: ClienteTienda, carpeta: Path, estrategia: str = "primera") -> dict:
+    agente = crear_agente(_modelo(semilla), cliente, crear_checkpointer(carpeta / f"memoria_{semilla}_{estrategia}.db"))
     config = new_thread()
     inicio = time.perf_counter()
     mensaje, turnos, error = pedido["pedido"], 0, None
@@ -124,9 +151,12 @@ def correr(pedido: dict, semilla: int, cliente: ClienteTienda, carpeta: Path) ->
         # Pregunta de gama o de uso por fuera de la entrevista. Las del presupuesto traen «(cerca de» en
         # sus opciones: no cuentan.
         if ultima and "gama" in ultima.get("pregunta", "").lower() \
-                and not any("cerca de" in o for o in ultima.get("opciones", [])):
+                and not any("cerca de" in o for o in ultima.get("opciones", [])) \
+                and not (estado.get("paso_armado") or {}).get("activo"):
             preguntas_de_gama += 1
-        mensaje = _respuesta_del_usuario(estado, pedido, ultima)
+        if (estado.get("paso_armado") or {}).get("completa"):
+            break
+        mensaje = _respuesta_del_usuario(estado, pedido, ultima, estrategia=estrategia)
         if mensaje is None and mensajes and mensajes[-1].type == "ai" and "?" in str(mensajes[-1].content)[-300:]:
             mensaje = MENSAJE_SIN_RESPUESTA   # preguntó en texto, no con botones: el usuario contesta «elegí vos»
         if mensaje is None:
@@ -147,7 +177,7 @@ def correr(pedido: dict, semilla: int, cliente: ClienteTienda, carpeta: Path) ->
     turnos_entrevista = (turno_fin_entrevista - 1) if turno_fin_entrevista else turnos
     turnos_armado = turnos - turnos_entrevista
     return {
-        "pedido": pedido["pedido"], "semilla": semilla, "turnos": turnos, "error": error,
+        "pedido": pedido["pedido"], "semilla": semilla, "estrategia": estrategia, "turnos": turnos, "error": error,
         "turnos_entrevista": turnos_entrevista, "turnos_armado": turnos_armado,
         "entrevista_completa": bool(perfil),
         "perfil": perfil.get("clave"), "perfil_esperado": pedido["perfil"],
@@ -196,17 +226,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--semillas", type=int, nargs="+", default=[1, 2, 3])
     parser.add_argument("--pedidos", type=int, nargs="+", help="índices de PEDIDOS (por defecto, todos)")
+    parser.add_argument("--estrategia", choices=["primera", "barata"], default="primera",
+                        help="criterio para elegir botones en el armado guiado")
+    parser.add_argument("--salida", type=Path, default=SALIDA, help="archivo JSON donde guardar el detalle")
     args = parser.parse_args()
     pedidos = [PEDIDOS[i] for i in args.pedidos] if args.pedidos else PEDIDOS
 
-    print(f"Catálogo: {ruta_catalogo_db()}")
+    print(f"Catálogo: {ruta_catalogo_db()} · estrategia: {args.estrategia}")
     corridas = []
     cliente = ClienteTienda()
     try:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as carpeta:
             for pedido in pedidos:
                 for semilla in args.semillas:
-                    c = correr(pedido, semilla, cliente, Path(carpeta))
+                    c = correr(pedido, semilla, cliente, Path(carpeta), estrategia=args.estrategia)
                     corridas.append(c)
                     print(f"[{semilla}] {pedido['pedido'][:40]:40} entrevista={c['entrevista_completa']} "
                           f"perfil={c['perfil']} piezas {len(c['piezas'])} faltan {c['faltan']} {c['estado']} "
@@ -217,10 +250,13 @@ def main() -> None:
         cliente.cerrar()
     resumen = resumir(corridas)
     print("\n" + json.dumps(resumen, ensure_ascii=False, indent=1))
-    SALIDA.parent.mkdir(parents=True, exist_ok=True)
-    SALIDA.write_text(json.dumps({"catalogo": str(ruta_catalogo_db()), "resumen": resumen, "corridas": corridas},
-                                 ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Detalle en {SALIDA.relative_to(RAIZ)}")
+    args.salida.parent.mkdir(parents=True, exist_ok=True)
+    args.salida.write_text(
+        json.dumps({"catalogo": str(ruta_catalogo_db()), "estrategia": args.estrategia,
+                    "resumen": resumen, "corridas": corridas}, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    print(f"Detalle en {args.salida}")
 
 
 if __name__ == "__main__":
