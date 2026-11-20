@@ -220,6 +220,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Qué se vio:** el bloque «Razonamiento» de `qwen3:4b` está escrito en inglés («Yes, that should get the necessary specs from the web…»), aunque la respuesta final sale en español.
 - **Causa:** Qwen3 piensa en inglés por defecto. El prompt le pide hablar en español rioplatense, pero eso solo afecta la respuesta.
 - **Idea de arreglo:** agregar al prompt «Pensá y respondé siempre en español», o aceptar que el razonamiento es interno (el servicio para la tienda no lo expone). Con `MODEL_RAZONAMIENTO=0` no se muestra.
+- **Agregado sin medir (2026-11-20, #9):** se sumó «Pensá y razoná siempre en español, nunca en inglés.» al encabezado de `PROMPT_SISTEMA` en `agente.py`. Falta probarlo a mano con el modelo local (`qwen3:4b`).
 
 ## 10. El detalle de «Skill armado_pc» se ve vacío
 
