@@ -107,6 +107,23 @@ def test_buscar_ram_para_64_gb_sugiere_la_cantidad(cliente):
         assert p["atributos"]["capacidad_gb"] * p["cantidad_sugerida"] >= 64
 
 
+def test_un_codigo_de_buscar_pieza_armado_se_puede_agregar(cliente):
+    # Antes buscar_pieza_armado no contaba para el control de códigos inventados (problema 20) y
+    # agregar_o_reemplazar_componente rechazaba la pieza que acababa de encontrar.
+    perfil = siguiente({"uso": "Oficina o estudio", "multitarea": "Lo normal", "archivos": "No tanto",
+                        "mejora": "No"})["perfil"]
+    estado_inicial = {"entrevista": {"respuestas": {}, "pendiente": None, "perfil": perfil, "presupuesto": 1_000_000}}
+    busqueda = crear_agente(modelo_con(llamada("buscar_pieza_armado", {"lugar": "cpu"}, "b1"), texto("ok")),
+                            cliente).invoke({"messages": [("user", "PC para oficina")], **estado_inicial})
+    codigo = _json_de(busqueda, "buscar_pieza_armado")["productos"][0]["codigo"]
+    agente = crear_agente(modelo_con(
+        llamada("buscar_pieza_armado", {"lugar": "cpu"}, "b1"),
+        llamada("agregar_o_reemplazar_componente", {"lugar": "cpu", "codigo": codigo}, "a1"),
+        texto("ok")), cliente)
+    resultado = agente.invoke({"messages": [("user", "PC para oficina")], **estado_inicial})
+    assert resultado["configuracion"]["componentes"]["cpu"]["codigo"] == codigo
+
+
 def test_buscar_pieza_sin_entrevista_avisa(cliente):
     agente = crear_agente(modelo_con(llamada("buscar_pieza_armado", {"lugar": "cpu"}, "b1"), texto("ok")), cliente)
     resultado = agente.invoke({"messages": [("user", "buscá un procesador")]})

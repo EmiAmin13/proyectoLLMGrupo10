@@ -207,6 +207,8 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - Reglas 13 y 15 del prompt ajustadas como refuerzo.
 - **Resultado** (5 semillas): con una tabla de prueba que conoce esos modelos, **5/5** propusieron la gama media (2 en el texto, 3 con el botón marcado por el código). Con la tabla real, **5/5** explicaron que los requisitos no están en la tabla antes de preguntar. 0 gamas inventadas en todos los casos. Los 10 modelos del resultado real se leen bien.
 - **Prueba:** `tests/test_requisitos.py` (19 tests).
+- **Cambio de criterio (2026-11-20):** la regla 13 solo pasaba la gama, así que el modelo buscaba cualquier pieza de esa gama y nunca la CPU o GPU que pedía el juego. Ahora, por código, `buscar_especificaciones_web` busca en la tienda cada CPU y GPU de los requisitos recomendados (o de los mínimos, si no hay recomendados): `buscar_en_catalogo` y `texto_de_catalogo` en `requisitos.py`, con `mismo_modelo` en `gamas.py` (la RTX 4060 no se confunde con la 4060 Ti). Si la pieza está con stock, el modelo recibe su código y la usa; solo si no está, busca otra de la misma gama con `buscar_pieza_armado`. Regla 13 y `skills/armado_pc.md` actualizadas. Tests: 11 más en `tests/test_requisitos.py`.
+- **Arreglado de paso:** `buscar_pieza_armado` no estaba en `TOOLS_QUE_MUESTRAN_CODIGOS`, así que el control de códigos del problema 20 rechazaba la pieza que la propia tool acababa de encontrar. Ahora cuenta, y también `buscar_especificaciones_web`. Test en `tests/test_entrevista_tools.py`.
 - **Pendiente:** cargar en la tabla los modelos viejos que piden los juegos (problema 25) y medir con ~15 juegos, como pide la evaluación.
 
 ## 9. El razonamiento del modelo local sale en inglés
