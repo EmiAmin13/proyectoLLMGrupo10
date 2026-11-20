@@ -217,7 +217,7 @@ def validar_modelo(modelo: str | None) -> str:
 
 def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
     """Arma la aplicación. `agente`, `cliente` y `pedidos` permiten inyectar dobles/rutas en tests."""
-    app = FastAPI(title="Asistente de compra AMN", version="0.1.0",
+    app = FastAPI(title="Asistente de compra Todo Computación", version="0.1.0",
                   description="Servicio del agente. Ver docs/GUIA_INTEGRACION.md.")
     ocupadas: set[str] = set()   # conversaciones con un turno en curso
     candado = threading.Lock()

@@ -1,4 +1,4 @@
-# Asistente de compra AMN — Proyecto Integrador (Grupo 10)
+# Asistente de compra Todo Computación — Proyecto Integrador (Grupo 10)
 
 Proyecto integrador de **Modelos de Lenguaje** (UTN FRM, 2026). Es un agente conversacional para **tienda.amn.com.ar**, la tienda de tecnología de Todo Computación (Mendoza). La tienda vende de todo: componentes de PC, notebooks, cámaras, cables, UPS, periféricos, redes y más.
 

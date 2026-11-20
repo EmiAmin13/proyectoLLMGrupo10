@@ -31,7 +31,7 @@ NOMBRES_LUGAR = {"cpu": "Procesador", "motherboard": "Motherboard", "ram": "Memo
 ESTADOS = {"compatible": "✅ Compatible", "incompatible": "❌ Incompatible",
            "sin_confirmar": "❔ Sin confirmar", "sin_verificar": "❔ Sin verificar"}
 
-st.set_page_config(page_title="Asistente AMN", page_icon="🖥️", layout="wide")
+st.set_page_config(page_title="Asistente Todo Computación", page_icon="🖥️", layout="wide")
 
 
 def pesos(valor: float | int | str | None) -> str:
@@ -438,7 +438,7 @@ def render_panel() -> None:
 if "config" not in st.session_state:
     init_session(agente.resume_thread())
 
-st.title("🖥️ Asistente de compra AMN")
+st.title("🖥️ Asistente de compra Todo Computación")
 render_sidebar()
 columna_chat, columna_panel = st.columns([3, 2], gap="large")
 

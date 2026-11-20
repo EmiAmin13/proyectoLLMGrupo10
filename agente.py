@@ -54,7 +54,7 @@ CONV_FILE = DIR / "conversaciones.txt"   # un thread_id por línea; el último e
 REPARTO_DOC = DIR / "rag" / "docs" / "reparto_presupuesto.md"   # totales típicos por gama (problema 2)
 
 PROMPT_SISTEMA = """\
-Sos el asistente de compra de la tienda de tecnología AMN (Todo Computación, Mendoza).
+Sos el asistente de compra de la tienda de tecnología Todo Computación (Mendoza).
 Hablás en español rioplatense, claro y breve.
 
 Reglas:
@@ -1637,13 +1637,13 @@ def print_evento(e: dict) -> None:
 
 def main() -> None:
     opciones = opciones_de_modelo()
-    parser = argparse.ArgumentParser(description="Asistente AMN por consola.")
+    parser = argparse.ArgumentParser(description="Asistente de Todo Computación por consola.")
     parser.add_argument("--modelo", choices=list(opciones), default=OPCION_LOCAL,
                         help="Modelo a usar (Gemini aparece si está configurado en el .env).")
     opcion = parser.parse_args().modelo
     agente = get_agent(opcion)
 
-    print(f"Asistente AMN listo con {opciones[opcion]}. Escribí 'salir' para terminar.\n")
+    print(f"Asistente de Todo Computación listo con {opciones[opcion]}. Escribí 'salir' para terminar.\n")
     config = resume_thread()
 
     turnos = saved_turns(config, agente)      # muestra lo que ya se había hablado

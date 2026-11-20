@@ -1,4 +1,4 @@
-# Asistente de compra AMN — Grupo 10
+# Asistente de compra Todo Computación — Grupo 10
 
 Agente conversacional para tienda.amn.com.ar (Modelos de Lenguaje, UTN FRM 2026).
 

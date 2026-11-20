@@ -1,4 +1,4 @@
-# Plan — Asistente de compra AMN (Grupo 10) · revisión 3
+# Plan — Asistente de compra Todo Computación (Grupo 10) · revisión 3
 
 ## Contexto
 
