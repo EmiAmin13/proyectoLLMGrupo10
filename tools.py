@@ -651,10 +651,10 @@ def aviso_sin_datos(pregunta: str, opciones: list[str], requisitos: dict | None,
     modelos = requisitos["sin_datos"]
     lista = ", ".join(modelos[:4]) + (", …" if len(modelos) > 4 else "")
     entrevista = entrevista or {}
-    if perfil := entrevista.get("perfil"):
-        texto = (f"Los modelos de los requisitos ({lista}) no están en la tabla de referencia; "
-                 f"seguimos con tu perfil ya definido ({perfil['nombre']}).")
-        return texto, ["Armar la PC"], None
+    if entrevista.get("perfil"):
+        # Con el perfil ya definido, las opciones de gama son la pregunta del presupuesto
+        # («Gama media (cerca de $ …)», regla 15): se deja pasar tal cual.
+        return pregunta, opciones, None
     respuestas = dict(entrevista.get("respuestas") or {})
     siguiente = siguiente_entrevista(respuestas)
     if siguiente["completa"]:

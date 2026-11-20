@@ -266,3 +266,29 @@ def test_requisitos_sin_datos_no_preguntan_la_gama(tmp_path, monkeypatch, client
     assert estado_2["configuracion"]["presupuesto"] == 2_800_000
     assert "gama media" in modelo_2.recibidos[2][-1].text
     assert not any(m.type == "tool" and m.name == "preguntar_al_usuario" for m in estado_2["messages"])
+
+
+OPCIONES_PRESUPUESTO = ["Gama baja (cerca de $ 1.000.000)", "Gama media (cerca de $ 2.800.000)",
+                        "Gama alta (cerca de $ 5.300.000)", "Gama premium (cerca de $ 8.800.000)", "Otro monto"]
+
+
+def test_con_perfil_y_sin_datos_la_pregunta_del_presupuesto_no_se_pisa():
+    """Con el perfil completo, las opciones de gama son la pregunta del presupuesto (regla 15)."""
+    from tools import aviso_sin_datos
+
+    perfil = siguiente_entrevista({"uso": "Oficina o estudio", "multitarea": "Lo normal",
+                                   "archivos": "No tanto", "mejora": "No"})["perfil"]
+    requisitos = {"gama_sugerida": None, "sin_datos": ["RTX 9999"]}
+    pregunta, opciones, nueva = aviso_sin_datos("¿Cuál es tu presupuesto?", OPCIONES_PRESUPUESTO, requisitos,
+                                                {"respuestas": {}, "pendiente": None, "perfil": perfil})
+    assert (pregunta, opciones, nueva) == ("¿Cuál es tu presupuesto?", OPCIONES_PRESUPUESTO, None)
+
+
+def test_preguntar_el_presupuesto_con_gamas_no_es_repregunta_si_falta_el_monto():
+    from agente import _es_pregunta_redundante
+
+    mensaje = AIMessage(content="", tool_calls=[{"name": "preguntar_al_usuario", "id": "p1",
+                                                 "args": {"pregunta": "¿Qué gama y presupuesto?",
+                                                          "opciones": OPCIONES_PRESUPUESTO}}])
+    assert _es_pregunta_redundante(mensaje, False, ya_tiene_presupuesto=False) == (False, False)
+    assert _es_pregunta_redundante(mensaje, False, ya_tiene_presupuesto=True) == (False, True)

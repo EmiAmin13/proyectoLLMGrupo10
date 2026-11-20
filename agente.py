@@ -775,7 +775,10 @@ def _es_pregunta_redundante(mensaje: AIMessage, tiene_configuracion: bool, ya_ti
             args = call.get("args") or {}
             pregunta = str(args.get("pregunta", ""))
             opciones = [str(o) for o in (args.get("opciones") or [])]
-            es_gama = es_pregunta_de_gamas(opciones) or ("gama" in pregunta.lower() and not any("cerca de" in o for o in opciones))
+            # Las opciones «Gama X (cerca de $ …)» o «Otro monto» son la pregunta del presupuesto (regla 15):
+            # solo es repregunta si el presupuesto ya se conoce (es_presup).
+            forma_presupuesto = any("cerca de" in o or "otro monto" in o.lower() for o in opciones)
+            es_gama = not forma_presupuesto and (es_pregunta_de_gamas(opciones) or "gama" in pregunta.lower())
             es_presup = ya_tiene_presupuesto and (
                 bool(_PREGUNTA_DE_PRESUPUESTO.search(pregunta))
                 or any("cerca de" in o for o in opciones)
