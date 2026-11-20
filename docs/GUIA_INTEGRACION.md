@@ -282,6 +282,7 @@ Es un componente de cliente (`"use client"`). Si el layout es de servidor, alcan
 | `endpoint` | `/api/agente` | Ruta del puente. Tiene que exponer `/chat` y `/conversaciones/:id` |
 | `onConfirmarArmado` | — | El usuario tocó «Cargar en Armá tu PC». Recibe `pedido` (SKU y cantidades) y el `armado` completo. **Sin esta función el botón no aparece** |
 | `onVerProducto` | — | El usuario tocó una tarjeta de producto. Sin esta función las tarjetas no son clicables |
+| `onArmado` | — | El armado de la conversación cambió: el agente puso o cambió una pieza, se recuperó la conversación o se empezó una nueva (llega `null`). Sirve para mostrar el armado en vivo, por ejemplo en «Armá tu PC». No confirma nada. La página de prueba lo usa en `components/vista-armado/` |
 | `titulo`, `subtitulo` | «Asistente de compra», «Todo Computación» | Cabecera del panel |
 | `sugerencias` | tres ejemplos | Pedidos de ejemplo con el chat vacío |
 | `mostrarEstados` | `true` | Con `false`, en vez de «Buscando productos…» muestra solo «Escribiendo…» |
