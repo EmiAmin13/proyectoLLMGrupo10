@@ -429,6 +429,31 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   | Tiempo promedio | `4,7 min` | `4,1 min` | **`3,1 min`** |
 
   - **Turnos por etapa y trazas:** Fortnite completó las 6 preguntas en turnos 1–6 y armó las 7 piezas compatibles en el turno 7 (`$ 1.677.300 <= $ 2.800.000`, `confirmar=True`, `0` errores; turno 8 cerró tras `"¿Quieres confirmar?"`). Edición 4K completó las 5 preguntas en turnos 1–5 y armó 6 piezas obligatorias compatibles en el turno 6 (`$ 2.050.200 <= $ 5.500.000`, `confirmar=True`, `3` errores iniciales frenados por `codigo_visto`), aunque sin agregar GPU dedicada, segundo disco ni `cantidad=2` en RAM (puso 16 GB en lugar de 32 GB). Oficina completó las 4 preguntas en turnos 1–4, inició configuración con `$ 1.000.000` y buscó CPU en el turno 5, pero preguntó `"¿Prefieres Intel o AMD?"` (el usuario simulado no responde preferencias de marca y cerró en 5 turnos sin piezas). Queda pendiente tu prueba manual en la app antes de cambiar el estado a `[x]`.
+- **Solución aplicada (2026-11-20, paso 13, armado completo controlado por código):**
+  - **`piezas_faltantes` y `texto_piezas_faltantes` (`mcp_tienda/armado/entrevista.py`):** cálculo determinista de lo que exige el perfil más las piezas ya elegidas (`cpu`, `cooler` si la CPU no trae, `motherboard`, `ram` verificando `capacidad_gb * cantidad >= perfil["ram_gb"]`, `almacenamiento`, `almacenamiento_extra` si `segundo_disco`, `gpu` si `perfil["gpu"]` o si la CPU no tiene video integrado, `gabinete`, `fuente` si el gabinete no trae). Sin asumir si falta un atributo (`sin datos`).
+  - **RAM automática (`tools.py`):** si `agregar_o_reemplazar_componente` recibe `lugar="ram"` sin `cantidad` habiendo perfil, calcula `cantidad_de_ram(perfil, capacidad)` (ej. `2` unidades de 16 GB para 32 GB) o devuelve error pidiendo un módulo más grande si supera 2 unidades. `buscar_pieza_armado(lugar="gpu")` también permite buscar GPU cuando la CPU no tiene video integrado aunque el perfil tenga `gpu=False`.
+  - **Estado del perfil en tools (`tools.py`):** `agregar_o_reemplazar_componente` y `obtener_configuracion` agregan el dato `"estado_perfil"` (`"Faltan: …"` / `"Armado completo según el perfil."`) solo en el texto JSON para el modelo, nunca en `artifact`.
+  - **Middleware `armado_completo` (`agente.py`, después de `entrevista_por_codigo`):** ante perfil + configuración iniciada + `piezas_faltantes` no vacía, si el modelo frena en texto final o pregunta algo distinto del presupuesto (`¿Intel o AMD?`), reintenta UNA sola vez con `[Aviso del sistema]` pidiendo elegir de `buscar_pieza_armado` y recordar preferencias previas (`Intel`/`AMD`) si hubo, sin preguntar marca y sin bloquear preguntas del presupuesto ni casos de presupuesto insuficiente. También actualizado `skills/armado_pc.md` y regla 11.
+  - **Métricas y pruebas:** agregadas métricas `cumple_perfil`, `ram_total_gb`, `tiene_gpu`, `tiene_segundo_disco`, `turnos_entrevista` y `turnos_armado` en `evaluacion/armado_con_entrevista.py` (`TURNOS_MAXIMOS=8` sin cambios); nueva suite `tests/test_armado_completo.py` (`9 passed`) y 34 suites completas (`490 passed, 0 failed`, cubriendo también `b71b853`).
+- **Medido (2026-11-20, paso 13):** `uv run python -m evaluacion.armado_con_entrevista --semillas 1` (`qwen3:4b`, `MODEL_NUM_CTX=8192`, Ollama `0.40.16`, `datos/catalogo_real.sqlite`; guardado en `evaluacion/resultados/armado_con_entrevista_paso13.json`):
+
+  | Métrica (semilla 1, 3 corridas) | Paso 12 | Paso 13 |
+  |---|---|---|
+  | Entrevista completa | `3/3` | **`3/3`** |
+  | Perfil correcto | `3/3` | **`3/3`** |
+  | Preguntas de gama fuera de entrevista | `0` | **`0`** |
+  | Armados completos | `2/3` | **`2/3`** |
+  | Cumplen el perfil completo | `1/3` *(Fortnite)* | **`2/3`** *(Oficina + Edición 4K)* |
+  | Compatibles (`se_pueden_confirmar`) | `2/3` | **`2/3`** |
+  | Dentro del presupuesto | `3/3` | **`3/3`** |
+  | Llamadas con error | `3` | **`0`** |
+  | Afirmaciones sin tool | `0` | **`0`** |
+  | Tiempo promedio | `3,1 min` | `5,0 min` |
+
+  - **Detalle por pedido:**
+    - **Oficina (`0 → 1`):** `8` turnos (`4` entrevista + `4` armado), **`6` piezas compatibles**, `cumple_perfil=True`, `ram_total_gb=8`, `tiene_gpu=False`, `confirmar=True`, `$ 705.200 <= $ 1.000.000`, `0` errores (`220,6 s`). El middleware `armado_completo` evitó que preguntara marca y lo llevó a armar todas las piezas.
+    - **Edición de video 4K (`parcial → completo según perfil`):** `7` turnos (`5` entrevista + `2` armado), **`8` piezas compatibles**, **`cumple_perfil=True`** (**`ram_total_gb=32` automática**, **`tiene_gpu=True`**, **`tiene_segundo_disco=True`**), `confirmar=True`, `$ 3.461.550 <= $ 5.500.000`, `0` errores (`358,4 s`). *(Nota menor en texto final: el modelo sugirió subir a 32 GB aunque el armado ya quedó guardado con `cantidad=2` = 32 GB.)*
+    - **Fortnite 1080p (`1 → 0` por búsqueda de placa sin agregar CPU):** `7` turnos (`6` entrevista + `1` armado), `0` piezas, `18` llamadas (`0` error, `317,2 s`). Buscó CPU (`12400F`) y enseguida buscó motherboard con `texto="LGA1700"` (`0` resultados porque el catálogo escribe `"1700"`) en vez de agregar primero la CPU para que `compatible_con` filtre la placa madre automáticamente; tras los reintentos de `armado_completo`, cerró con texto sin usar tools. Sigue pendiente tu prueba manual antes de cerrar `#26`.
 
 ## 27. Ajustes de Ollama / llama.cpp para que el modelo ande más liviano
 

@@ -162,3 +162,51 @@ Corrida `uv run python -m evaluacion.armado_con_entrevista --semillas 1` (`qwen3
 2. **Pregunta fuera de opción en mitad de la entrevista:** ante una pregunta con botones (p. ej. monitor), escribir texto libre («¿Qué diferencia hay entre 1080p y 1440p?»), comprobar que el asistente responde la duda y permite seguir la entrevista.
 3. **Monto ambiguo o en dólares:** probar «Quiero armar una PC entre 1 y 2 millones» (o en dólares) y confirmar que completa la entrevista y luego pregunta cuál presupuesto usar sin adivinar.
 4. **Edición de video / 4K:** verificar en una conversación interactiva si al terminar la entrevista agrega GPU dedicada, `cantidad=2` en RAM (32 GB) y segundo disco, o si conviene reforzarlo en el aviso del perfil o skill.
+
+---
+
+## Paso 13: armado completo controlado por código (`#26`, parte 2)
+
+Trabajo realizado sin supervisión en la rama **`paso-13-armado-completo`** (partiendo de `paso-12-entrevista-por-codigo` `b71b853`), sin modificar `web/`, `.env`, `TURNOS_MAXIMOS=8` ni pasar el estado de `#26` a `[x]`.
+
+### Commits del paso 13
+
+- `e82ec61` — Paso 13 (`#26`): controlar por código las piezas que exige el perfil y evitar que pregunte marca (`mcp_tienda/armado/entrevista.py`, `tools.py`, `agente.py`, `skills/armado_pc.md`, `evaluacion/armado_con_entrevista.py`, `tests/test_armado_completo.py` y ajustes mínimos en tests previos).
+- Commit siguiente de cierre — Documentar medición y cierre en `PROBLEMAS_DETECTADOS.md` y `RESUMEN_NOCHE.md`.
+
+### Suites de tests (paso 13)
+
+- **34 suites completas de Python (`uv run pytest -q -m "not ollama and not embeddings and not tavily" tests/<archivo>.py` de a una, cubriendo también `b71b853`):** **490 passed, 0 failed** (`3 deselected`, `1 skipped` en `test_contrato_fuente.py`).
+- **Suite nueva `tests/test_armado_completo.py`:** `9 passed` (`piezas_faltantes`, GPU si falta o sin video integrado, RAM automática con `cantidad=2` y rechazo si supera 2 módulos, `estado_perfil` solo en texto y no en `artifact`, reintento único de `armado_completo` recordando preferencia, sin bloquear presupuesto ni presupuesto insuficiente, regla 11 y skill).
+- **Suites focalizadas verificadas:** `test_entrevista_por_codigo.py` (`11 passed`), `test_entrevista_tools.py` (`12 passed`), `test_armado.py` (`22 passed`), `test_servicio.py` (`18 passed`), `test_app_botones.py` (`4 passed`), `test_model.py` (`12 passed`), `test_explicaciones_rag.py` (`16 passed`).
+
+### Medición única (`evaluacion/resultados/armado_con_entrevista_paso13.json`)
+
+Corrida `uv run python -m evaluacion.armado_con_entrevista --semillas 1` (`qwen3:4b`, `MODEL_NUM_CTX=8192`, Ollama `0.40.16`, `datos/catalogo_real.sqlite`):
+
+| Métrica (semilla 1, 3 corridas) | Paso 12 | Paso 13 |
+|---|---|---|
+| Entrevista completa | `3/3` | **`3/3`** |
+| Perfil correcto | `3/3` | **`3/3`** |
+| Preguntas de gama fuera de entrevista | `0` | **`0`** |
+| Armados completos | `2/3` | **`2/3`** |
+| Cumplen el perfil completo | `1/3` *(solo Fortnite)* | **`2/3`** *(Oficina + Edición 4K)* |
+| Compatibles (`se_pueden_confirmar`) | `2/3` | **`2/3`** |
+| Dentro del presupuesto | `3/3` | **`3/3`** |
+| Con críticas sin datos | `0/3` | **`0/3`** |
+| Afirmaciones sin tool | `0` | **`0`** |
+| Llamadas promedio | `22,7` | `22,7` |
+| Llamadas con error | `3` | **`0`** |
+| Tiempo promedio | `3,1 min` | `5,0 min` |
+
+**Turnos por etapa (`TURNOS_MAXIMOS=8`) y piezas del perfil:**
+- **Oficina (`Tengo un millón`, `oficina`):** `8` turnos (`4` entrevista + `4` armado) — **`6` piezas**, `faltan=[]`, **`cumple_perfil=True`**, `ram_total_gb=8`, `tiene_gpu=False` (CPU con integrado `IG5900`), `tiene_segundo_disco=False`, `compatible`, `confirmar=True`, `$ 705.200 <= $ 1.000.000`, `22` llamadas (`0` error), `220,6 s`. Superó el bloqueo de `"¿Prefieres Intel o AMD?"` del paso 12.
+- **Edición de video 4K (`Tengo 5.500.000`, `edicion_video`):** `7` turnos (`5` entrevista + `2` armado) — **`8` piezas**, `faltan=[]`, **`cumple_perfil=True`**, **`ram_total_gb=32`** (`162X8G` ×2 automática), **`tiene_gpu=True`** (`56TI3F`), **`tiene_segundo_disco=True`** (`WDB1TB`), `compatible`, `confirmar=True`, `$ 3.461.550 <= $ 5.500.000`, `28` llamadas (`0` error), `358,4 s`.
+- **Fortnite 1080p (`Tengo 2.800.000 y prefiero Intel`, `juegos_1080p`):** `7` turnos (`6` entrevista + `1` armado) — `0` piezas, `cumple_perfil=False`, `18` llamadas (`0` error), `317,2 s`. Buscó CPU (`12400F`) y enseguida buscó `motherboard` con `texto="LGA1700"` (`0` resultados porque el catálogo usa `"1700"`) en lugar de agregar primero la CPU para activar `compatible_con`, agotando el turno en texto sin agregar componentes.
+
+### Qué probar a mano en la app (paso 13)
+
+1. **Oficina sin preferencia de marca:** pedir «Necesito una PC para oficina: planillas y mail. Tengo un millón», responder los botones y verificar que arma las **6 piezas compatibles** sin frenar a preguntar Intel o AMD.
+2. **Edición 4K completo según perfil:** pedir «Quiero una PC para editar video en 4K, con un disco rápido y otro grande. Tengo 5.500.000», responder los botones y comprobar en el panel derecho que quedan cargados **RAM ×2 (32 GB)**, **GPU dedicada** y **segundo disco (almacenamiento_extra)** dentro del presupuesto.
+3. **Fortnite 1080p con preferencia Intel:** probar «Armame una PC para jugar Fortnite en 1080p. Tengo 2.800.000 y prefiero Intel» y verificar si agrega el procesador Intel primero y luego la motherboard compatible (o si vuelve a buscar `"LGA1700"` por texto).
+4. **Botón Cambiar después del armado:** tras armar sin preguntar marca, probar cambiar procesador o gabinete desde el botón **Cambiar** del panel derecho.
