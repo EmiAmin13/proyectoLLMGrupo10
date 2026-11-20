@@ -7,7 +7,11 @@ Para cambiar de modelo —por ejemplo, del base al afinado— se edita el .env:
     MODEL_PROVIDER=ollama        MODEL_NAME=amn-qwen3-lora    (modelo afinado, importado con `ollama create`)
     MODEL_PROVIDER=lmstudio      MODEL_NAME=<id del modelo cargado en LM Studio>
 
-Todo corre local: el chat y los embeddings del RAG usan Ollama o LM Studio.
+Por defecto todo corre local: el chat y los embeddings del RAG usan Ollama o LM Studio.
+
+Selector de modelo: además del modelo local se puede usar Gemini por API, eligiéndolo en cada
+mensaje. `opciones_de_modelo()` dice cuáles hay; `get_model(opcion="gemini")` lo arma. Gemini solo
+aparece si el .env tiene GOOGLE_API_KEY y GEMINI_MODEL. Los embeddings siguen siendo locales.
 """
 import os
 
@@ -22,6 +26,33 @@ load_dotenv()
 PROVEEDOR_POR_DEFECTO = "ollama"
 MODELO_POR_DEFECTO = "qwen3:4b"
 EMBEDDINGS_POR_DEFECTO = "bge-m3"   # multilingüe: los documentos y las consultas están en español
+
+OPCION_LOCAL = "local"     # el modelo del .env (MODEL_PROVIDER, MODEL_NAME)
+OPCION_GEMINI = "gemini"   # Gemini por API (GOOGLE_API_KEY, GEMINI_MODEL)
+
+
+def gemini_configurado() -> bool:
+    return bool(os.getenv("GOOGLE_API_KEY") and os.getenv("GEMINI_MODEL"))
+
+
+def opciones_de_modelo() -> dict[str, str]:
+    """Modelos que se pueden elegir, como {opción: etiqueta para mostrar}. El local siempre está."""
+    opciones = {OPCION_LOCAL: f"Local ({os.getenv('MODEL_NAME', MODELO_POR_DEFECTO)})"}
+    if gemini_configurado():
+        opciones[OPCION_GEMINI] = f"Gemini ({os.getenv('GEMINI_MODEL')})"
+    return opciones
+
+
+def es_error_de_cuota(error: BaseException) -> bool:
+    """True si el proveedor rechazó el pedido por límite de uso (por ejemplo, el plan gratis de Gemini)."""
+    texto = f"{type(error).__name__} {error}"
+    return any(marca in texto for marca in ("429", "RESOURCE_EXHAUSTED", "ResourceExhausted", "quota"))
+
+
+def es_error_transitorio(error: BaseException) -> bool:
+    """True si el proveedor está saturado o caído por un rato (por ejemplo, «alta demanda» de Gemini)."""
+    texto = f"{type(error).__name__} {error}"
+    return any(marca in texto for marca in ("503", "UNAVAILABLE", "ServiceUnavailable", "high demand"))
 
 
 def _ollama_url() -> str:
@@ -58,8 +89,31 @@ def get_embeddings() -> Embeddings:
     )
 
 
-def get_model(name: str | None = None) -> BaseChatModel:
-    """Modelo de chat según el .env. `name` permite forzar un modelo (evaluación base vs. afinado)."""
+def _modelo_gemini() -> BaseChatModel:
+    if not gemini_configurado():
+        raise RuntimeError("Para usar Gemini completá GOOGLE_API_KEY y GEMINI_MODEL en el .env.")
+    from langchain_google_genai import ChatGoogleGenerativeAI
+
+    return ChatGoogleGenerativeAI(
+        model=os.environ["GEMINI_MODEL"],   # la clave la lee de GOOGLE_API_KEY
+        temperature=0,
+        # Gemini a veces responde 503 («alta demanda») y se recupera en segundos: se reintenta.
+        # Si se agotó la cuota del plan gratis (429), reintentar no sirve y el error sube igual.
+        max_retries=4,
+    )
+
+
+def get_model(name: str | None = None, opcion: str = OPCION_LOCAL) -> BaseChatModel:
+    """Modelo de chat.
+
+    `opcion` elige entre el modelo local del .env y Gemini (ver `opciones_de_modelo`).
+    `name` fuerza un modelo local puntual (evaluación base vs. afinado).
+    """
+    if opcion == OPCION_GEMINI:
+        return _modelo_gemini()
+    if opcion != OPCION_LOCAL:
+        raise ValueError(f"Modelo desconocido: {opcion!r}. Opciones: {', '.join(opciones_de_modelo())}.")
+
     provider = os.getenv("MODEL_PROVIDER", PROVEEDOR_POR_DEFECTO)
     name = name or os.getenv("MODEL_NAME", MODELO_POR_DEFECTO)
 

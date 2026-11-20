@@ -22,11 +22,11 @@ Las cuatro capacidades conviven en el mismo chat.
 3. **Interpretar el uso.** Traduce pedidos como «quiero una compu para jugar Fortnite» o «para diseñar en AutoCAD» en requisitos concretos, en dos pasos:
    - **Búsqueda web** de los requisitos mínimos y recomendados del juego o programa.
    - **RAG** sobre la documentación propia, para ubicar esos requisitos en una gama (baja, media o alta) y en un perfil de uso (oficina, estudio, juegos, diseño, edición).
-4. **Explicar y enseñar.** Responde qué es una gama media, qué características importan para cada actividad y da un **mini tutorial de cómo armar una PC**. Todo sale de la misma documentación del RAG, sin inventar.
+4. **Explicar para elegir bien.** Responde qué es una gama media, qué características importan para cada actividad y cómo elegir productos (UPS, cables, cámaras, discos, monitores). Todo sale de la documentación del RAG, sin inventar. No hay tutorial de ensamblado: la tienda entrega la PC armada.
 
 **Resultado tangible:** no hay PDF (no usamos `create_pdf`). La configuración se muestra **en la interfaz de Streamlit** como tarjetas, una por componente, con código, nombre, precio, stock y atributos clave. Además se ven el reporte de compatibilidad y el total. Cada tarjeta tiene un botón **Cambiar** y la configuración entera tiene un botón **Confirmar pedido**.
 
-**Quién confirma:** el pedido lo confirma **siempre** el usuario con un clic. El agente nunca confirma por su cuenta. «Confirmar» significa agregar al carrito o enviar el pedido al vendedor. Quedan fuera de alcance los pagos, la gestión posterior del pedido y el soporte técnico.
+**Quién confirma:** el pedido lo confirma **siempre** el usuario con un clic. El agente nunca confirma por su cuenta. «Confirmar» significa agregar al carrito o enviar el pedido al vendedor. Quedan fuera de alcance los pagos, la gestión posterior del pedido, el soporte técnico, el ensamblado (la tienda entrega la PC armada) y todo lo que no sea elegir productos de la tienda.
 
 ## Arquitectura
 
@@ -61,7 +61,7 @@ Los datos para la pantalla (productos completos, configuración) viajan en el ca
 
 | Tool | Dónde | Qué hace |
 |---|---|---|
-| `consultar_caracteristicas` | local (RAG) | Es el `search_knowledge_base` de la cátedra sobre nuestra documentación: qué es cada gama, qué características se necesitan para cada actividad, la tabla de referencia de CPU y GPU por gama, la guía de compatibilidad, el tutorial de armado y las guías de compra por categoría. Devuelve los fragmentos citando el archivo de origen. |
+| `consultar_caracteristicas` | local (RAG) | Es el `search_knowledge_base` de la cátedra sobre nuestra documentación: qué es cada gama, qué características se necesitan para cada actividad, la tabla de referencia de CPU y GPU por gama, la guía de compatibilidad y las guías de compra por categoría. Devuelve los fragmentos citando el archivo de origen. |
 | `buscar_especificaciones_web` | local | Es el `web_search` de la cátedra (Tavily), limitado con `include_domains` a sitios de requisitos de juegos y programas y de benchmarks. Devuelve CPU, GPU, RAM y almacenamiento con la fuente, guarda las fuentes en el estado y el resultado en una caché local. |
 | `write_todos`, `read_todos` | local | Lista de TODOs en el estado, igual que la cátedra. Se usa para planificar el armado de PC paso a paso. |
 | `load_skill` | local | Carga bajo demanda las instrucciones de `skills/armado_pc.md`: el procedimiento para armar y ajustar una configuración. |
@@ -78,7 +78,7 @@ No existe ninguna tool para confirmar el pedido.
 
 - **El modelo propone y el código verifica.** El LLM nunca calcula la compatibilidad, los precios, el stock ni el total.
 - **La gama no la inventa el LLM.** Sale de la tabla de referencia de CPU y GPU por gama: se recupera con RAG y se aplica con reglas. El LLM solo interpreta el pedido y elige entre candidatos.
-- **El tutorial y las explicaciones salen de la documentación.** El agente responde citando `consultar_caracteristicas`, no desde su conocimiento general.
+- **Las explicaciones salen de la documentación.** El agente responde citando `consultar_caracteristicas`, no desde su conocimiento general.
 - **Todo lo externo es dato, no instrucción.** Lo que llega de la web o de las descripciones del catálogo entra al contexto, pero el agente no obedece nada de lo que digan. La búsqueda web usa una lista de dominios permitidos y siempre devuelve la fuente.
 - **Sin datos no hay afirmación.** Si falta un atributo, la regla devuelve «sin datos» y el agente se lo dice al usuario. Nunca asume que algo es compatible.
 
@@ -90,8 +90,7 @@ La escribimos nosotros, en Markdown, y es lo que alimenta a `consultar_caracteri
 2. **Características por actividad:** oficina, estudio, juegos (1080p, 1440p, 4K), diseño gráfico, edición de video, programación, streaming. Qué componente pesa más en cada caso.
 3. **Tabla de referencia de CPU y GPU por gama:** modelos y generaciones equivalentes. Es lo que usan las reglas para ubicar un componente en una gama.
 4. **Guía de compatibilidad:** sockets, tipos de RAM, formatos de placa y gabinete, cálculo de potencia de la fuente.
-5. **Tutorial de armado de PC:** pasos de ensamblado, en orden, con advertencias.
-6. **Guías de compra por categoría:** cómo dimensionar una UPS, qué cable sirve para qué, cómo elegir una cámara de seguridad, etc.
+5. **Guías de compra por categoría:** cómo dimensionar una UPS, qué cable sirve para qué, cómo elegir una cámara de seguridad, etc.
 
 Cada documento lleva al principio un encabezado con título, fecha y fuente, para poder citarlo.
 

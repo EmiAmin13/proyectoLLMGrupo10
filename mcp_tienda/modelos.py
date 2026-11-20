@@ -13,9 +13,19 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 ValorAtributo = str | int | float | list[str] | None
 
-Slot = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuente", "gabinete", "cooler"]
+Slot = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "almacenamiento_extra", "fuente", "gabinete",
+               "cooler"]
 SLOTS: tuple[str, ...] = Slot.__args__
-SLOTS_OBLIGATORIOS = ("cpu", "motherboard", "ram", "almacenamiento", "fuente", "gabinete")
+# Lugares cuya categoría no es su propio nombre: el segundo disco es un producto de almacenamiento.
+CATEGORIA_DE_LUGAR = {"almacenamiento_extra": "almacenamiento"}
+# Lugares que admiten más de una unidad (dos módulos de RAM iguales, dos discos iguales).
+LUGARES_CON_CANTIDAD = ("ram", "almacenamiento", "almacenamiento_extra")
+CANTIDAD_MAXIMA = 4
+
+
+def categoria_de_lugar(lugar: str) -> str:
+    return CATEGORIA_DE_LUGAR.get(lugar, lugar)
+# Los lugares obligatorios dependen de lo elegido: ver mcp_tienda/armado/reglas.py (lugares_obligatorios).
 
 
 class ProductoCrudo(BaseModel):
@@ -30,6 +40,10 @@ class ProductoCrudo(BaseModel):
     stock: int = Field(ge=0)
     url: str | None = None
     imagen: str | None = None
+    atributos_declarados: dict[str, ValorAtributo] = Field(
+        default_factory=dict,
+        description="Atributos que la fuente ya entrega como dato estructurado (no hay que leerlos del texto). "
+                    "Se suman a los extraídos y, si un valor no es nulo, manda sobre el extraído.")
 
 
 class ProductoCrudoAMN(ProductoCrudo):
@@ -73,26 +87,35 @@ class Producto(BaseModel):
 
 
 class Configuracion(BaseModel):
-    """Un armado de PC: un producto por lugar (slot). El total lo calcula el código."""
+    """Un armado de PC: un producto por lugar (slot), con cantidad. El total lo calcula el código."""
 
     id: str | None = None
     presupuesto: float | None = None
     perfil_uso: str | None = None
     componentes: dict[Slot, Producto] = Field(default_factory=dict)
+    cantidades: dict[Slot, int] = Field(default_factory=dict, description="Unidades por lugar; si falta, es 1")
 
     @model_validator(mode="after")
     def _categoria_coincide_con_slot(self):
         for slot, producto in self.componentes.items():
-            if producto.categoria != slot:
+            if producto.categoria != categoria_de_lugar(slot):
                 raise ValueError(
                     f"El producto {producto.codigo} es de categoría '{producto.categoria}' "
                     f"y no puede ir en el lugar '{slot}'"
                 )
+        for slot, cantidad in self.cantidades.items():
+            if cantidad != 1 and slot not in LUGARES_CON_CANTIDAD:
+                raise ValueError(f"El lugar '{slot}' lleva una sola unidad")
+            if not 1 <= cantidad <= CANTIDAD_MAXIMA:
+                raise ValueError(f"La cantidad de '{slot}' tiene que ser de 1 a {CANTIDAD_MAXIMA}")
         return self
+
+    def cantidad(self, slot: str) -> int:
+        return self.cantidades.get(slot, 1)
 
     @property
     def total(self) -> float:
-        return round(sum(p.precio for p in self.componentes.values()), 2)
+        return round(sum(p.precio * self.cantidad(s) for s, p in self.componentes.items()), 2)
 
 
 EstadoRegla = Literal["cumple", "no_cumple", "sin_datos"]
@@ -102,6 +125,7 @@ class ResultadoRegla(BaseModel):
     regla: str
     estado: EstadoRegla
     detalle: str
+    critica: bool = Field(default=True, description="Si es crítica, «sin datos» impide confirmar el pedido")
 
 
 class ReporteCompatibilidad(BaseModel):
@@ -109,17 +133,23 @@ class ReporteCompatibilidad(BaseModel):
 
     @property
     def estado_general(self) -> Literal["compatible", "incompatible", "sin_confirmar"]:
-        estados = {r.estado for r in self.resultados}
-        if "no_cumple" in estados:
+        """Un «no cumple» de cualquier regla es incompatible; un «sin datos» solo cuenta en las críticas."""
+        if any(r.estado == "no_cumple" for r in self.resultados):
             return "incompatible"
-        if "sin_datos" in estados:
+        if any(r.estado == "sin_datos" and r.critica for r in self.resultados):
             return "sin_confirmar"
         return "compatible"
+
+    @property
+    def avisos(self) -> list[str]:
+        """Reglas no críticas que no se pudieron verificar: no bloquean, pero hay que decírselo al usuario."""
+        return [f"{r.regla}: {r.detalle}" for r in self.resultados if r.estado == "sin_datos" and not r.critica]
 
     def como_dict(self) -> dict:
         return {
             "estado_general": self.estado_general,
             "resultados": [r.model_dump() for r in self.resultados],
+            "avisos": self.avisos,
         }
 
 
@@ -128,6 +158,9 @@ class Atributo(BaseModel):
 
     tipo: Literal["texto", "entero", "decimal", "lista"]
     valores: list[str] | None = None
+    valores_fuera_del_armado: list[str] | None = Field(
+        default=None, description="Valores reales que se guardan (para que las reglas digan «no cumple» en vez de "
+                                  "«sin datos») pero que el armado no ofrece; no se listan en el prompt.")
     unidad: str | None = None
     opcional: bool = False
     descripcion: str | None = None

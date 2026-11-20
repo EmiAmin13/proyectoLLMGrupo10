@@ -21,12 +21,12 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 
-from mcp_tienda.armado.candidatos import filtros_compatibles
+from mcp_tienda.armado.candidatos import descarta_por_reglas, filtros_compatibles
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA, clasificar_gama
 from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
 from mcp_tienda.catalogo import Catalogo, FiltroInvalido
 from mcp_tienda.ingesta.extraccion import limpiar_texto
-from mcp_tienda.modelos import SLOTS, Configuracion, Producto
+from mcp_tienda.modelos import SLOTS, Configuracion, Producto, categoria_de_lugar
 
 Categoria = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuente", "gabinete",
                     "cooler", "ups", "cables", "otros"]
@@ -73,7 +73,7 @@ def _cargar_componentes(catalogo: Catalogo, codigos: dict[str, str | None]) -> d
         producto = catalogo.obtener(codigo)
         if producto is None:
             return f"No existe un producto con código {codigo}"
-        if producto.categoria != slot:
+        if producto.categoria != categoria_de_lugar(slot):
             return f"El producto {codigo} es de categoría '{producto.categoria}' y no puede ir en el lugar '{slot}'"
         componentes[slot] = producto
     return componentes
@@ -88,9 +88,11 @@ def buscar_productos(
     marca: str | None = None,
     atributos: dict[str, str | float | list[str]] | None = None,
     compatible_con: dict[str, str] | None = None,
-    gama: Literal["baja", "media", "alta"] | None = None,
+    gama: Literal["baja", "media", "alta", "premium"] | None = None,
     solo_con_stock: bool = True,
     limite: int = 5,
+    cantidades: dict[str, int] | None = None,
+    para_lugar: str | None = None,
 ) -> CallToolResult:
     """Busca productos en el catálogo de la tienda. Combiná texto con filtros.
 
@@ -103,9 +105,13 @@ def buscar_productos(
         atributos: filtros por atributo, p. ej. {"socket": "AM4"} o {"potencia_w__min": 650}.
         compatible_con: piezas ya elegidas, como {"cpu": "CPU002", "gabinete": "GAB004"}. Con esto y
             `categoria`, devuelve solo productos compatibles con esas piezas.
-        gama: baja, media o alta. Solo para cpu y gpu; sale de la tabla de referencia, no se adivina.
+        gama: baja, media, alta o premium. Solo para cpu y gpu; sale de la tabla de referencia, no se
+            adivina. Si nada cumple, los productos sin gama asignada vuelven aparte en productos_sin_gama.
         solo_con_stock: si es true, solo devuelve productos con stock.
         limite: cantidad máxima de resultados (1 a 20).
+        cantidades: unidades por lugar del armado, como {"ram": 2}. Opcional; si falta, 1.
+        para_lugar: lugar del armado que se llena, si no es el de la categoría (el segundo disco es
+            "almacenamiento_extra"). Opcional.
     """
     catalogo = Catalogo()
     if gama and categoria not in COMPONENTES_CON_GAMA:
@@ -119,24 +125,43 @@ def buscar_productos(
         componentes = _cargar_componentes(catalogo, compatible_con)
         if isinstance(componentes, str):
             return _error(componentes)
-        por_compatibilidad, notas = filtros_compatibles(categoria, componentes)
+        por_compatibilidad, notas = filtros_compatibles(categoria, componentes, lugar=para_lugar,
+                                                        cantidades=cantidades)
         filtros.update(por_compatibilidad)
     comunes = dict(categoria=categoria, precio_min=precio_min, precio_max=precio_max, marca=marca,
                    solo_con_stock=solo_con_stock)
     try:
-        # La gama no está en la base: se calcula con la tabla, así que se filtra después de buscar.
-        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=50 if gama else limite, **comunes)
+        # La gama no está en la base y la verificación por reglas tampoco: se filtra después de
+        # buscar, así que en esos casos se traen más productos.
+        despues = bool(gama or compatible_con)
+        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=50 if despues else limite, **comunes)
         sin_dato = catalogo.contar_sin_dato(filtros, **comunes)
     except (FiltroInvalido, ValueError) as e:
         return _error(str(e))
 
-    extra = {}
+    if compatible_con:
+        # El filtro es un primer recorte; la regla decide. Así nunca se ofrece algo que la
+        # verificación después marque como incompatible.
+        compatibles = [p for p in productos
+                       if not descarta_por_reglas(categoria, componentes, p, para_lugar, cantidades)]
+        if descartados := len(productos) - len(compatibles):
+            notas.append(f"{descartados} productos se descartaron porque no cumplen alguna regla de compatibilidad.")
+        productos = compatibles if gama else compatibles[:limite]
+
+    extra, extra_interfaz = {}, {}
     if gama:
         gamas = {p.codigo: clasificar_gama(p.nombre, p.categoria) for p in productos}
-        sin_gama = sum(g is None for g in gamas.values())
+        sin_gama = [p for p in productos if gamas[p.codigo] is None]
         productos = [p for p in productos if gamas[p.codigo] == gama][:limite]
         if sin_gama:
-            notas.append(f"{sin_gama} productos no están en la tabla de gamas: no se sabe su gama.")
+            notas.append(f"{len(sin_gama)} productos no están en la tabla de gamas: no se sabe su gama.")
+        if sin_gama and not productos:
+            # No descartar en silencio: el modelo los ve, pero sabiendo que no tienen gama.
+            extra["productos_sin_gama"] = [producto_resumido(p) for p in sin_gama[:limite]]
+            extra_interfaz["productos_sin_gama"] = [producto_completo(p) for p in sin_gama[:limite]]
+            notas.append(f"Ninguno tiene gama {gama}. Los que no tienen gama asignada van en productos_sin_gama: "
+                         f"no los presentes como de gama {gama}; si los ofrecés, decile al usuario que su gama "
+                         "no está en la tabla de referencia.")
     if sin_dato:
         extra["sin_dato"] = sin_dato
         notas.append(f"{sin_dato} productos quedaron afuera porque no informan el dato filtrado: "
@@ -145,7 +170,8 @@ def buscar_productos(
         extra["notas"] = notas
     return _resultado(
         {"cantidad": len(productos), "productos": [producto_resumido(p) for p in productos], **extra},
-        {"productos": [producto_completo(p) for p in productos], "filtros_aplicados": filtros, **extra},
+        {"productos": [producto_completo(p) for p in productos], "filtros_aplicados": filtros,
+         **extra, **extra_interfaz},
     )
 
 
@@ -176,6 +202,8 @@ def verificar_compatibilidad(
     fuente: str | None = None,
     gabinete: str | None = None,
     cooler: str | None = None,
+    almacenamiento_extra: str | None = None,
+    cantidades: dict[str, int] | None = None,
 ) -> CallToolResult:
     """Verifica con reglas fijas si un armado de PC es compatible y calcula el total.
 
@@ -188,18 +216,23 @@ def verificar_compatibilidad(
         fuente: código de la fuente.
         gabinete: código del gabinete.
         cooler: código del cooler (opcional).
+        almacenamiento_extra: código del segundo disco (opcional).
+        cantidades: unidades por lugar, como {"ram": 2}; solo ram y discos llevan más de una.
     """
     codigos = {"cpu": cpu, "motherboard": motherboard, "ram": ram, "gpu": gpu,
-               "almacenamiento": almacenamiento, "fuente": fuente, "gabinete": gabinete, "cooler": cooler}
+               "almacenamiento": almacenamiento, "almacenamiento_extra": almacenamiento_extra,
+               "fuente": fuente, "gabinete": gabinete, "cooler": cooler}
     componentes = _cargar_componentes(Catalogo(), codigos)
     if isinstance(componentes, str):
         return _error(componentes)
     try:
-        config = Configuracion(componentes=componentes)
+        config = Configuracion(componentes=componentes,
+                               cantidades={s: n for s, n in (cantidades or {}).items() if s in componentes})
     except ValidationError as e:
         return _error(e.errors()[0]["msg"].removeprefix("Value error, "))
     reporte = aplicar_reglas(config).como_dict()
     reporte["total"] = config.total
+    reporte["cantidades"] = {s: config.cantidad(s) for s in componentes}
     return _resultado(
         reporte,
         {**reporte, "componentes": {slot: producto_completo(p) for slot, p in componentes.items()}},

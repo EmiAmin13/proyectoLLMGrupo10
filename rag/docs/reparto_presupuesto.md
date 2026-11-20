@@ -1,8 +1,8 @@
 # Reparto del presupuesto por componente
 
 > **Título:** Reparto del presupuesto por componente  
-> **Fecha:** 13-11-2026  
-> **Fuente:** precios del catálogo de Todo Computación al 2026-11-13 (511 piezas de PC, productos con y sin stock (la tienda también vende a pedido)). Calculado con `evaluacion/reparto_presupuesto.py`; no usa precios de internet.
+> **Fecha:** 2026-11-18  
+> **Fuente:** precios del catálogo de Todo Computación al 2026-11-18 (508 piezas de PC, productos con y sin stock (la tienda también vende a pedido)). Calculado con `evaluacion/reparto_presupuesto.py`; no usa precios de internet.
 
 ## Para qué sirve
 
@@ -12,47 +12,47 @@ Los porcentajes son orientativos. Salen de armar miles de PCs compatibles con pr
 
 ## Reparto del presupuesto en gama baja
 
-Gama baja: procesador con video integrado, 16 GB DDR4, sin placa de video. Una PC de gama baja en la tienda cuesta típicamente $ 1.380.000 (entre $ 1.265.000 y $ 1.508.000).
+Gama baja: procesador con video integrado, 8 GB DDR4, sin placa de video. Una PC de gama baja en la tienda cuesta típicamente $ 998.000 (entre $ 919.000 y $ 1.119.000).
 
 Porcentaje del presupuesto por componente en gama baja:
 
 - Gama baja, placa de video: 0 % (usa el video integrado del procesador)
-- Gama baja, memoria ram: 39 % (entre 35 % y 43 %)
-- Gama baja, procesador: 10 % (entre 9 % y 16 %)
-- Gama baja, placa madre: 12 % (entre 10 % y 16 %)
-- Gama baja, disco (ssd nvme): 21 % (entre 18 % y 29 %)
-- Gama baja, fuente: 7 % (entre 4 % y 8 %)
-- Gama baja, gabinete: 6 % (entre 5 % y 7 %)
+- Gama baja, memoria ram: 26 % (entre 22 % y 30 %)
+- Gama baja, procesador: 14 % (entre 11 % y 21 %)
+- Gama baja, placa madre: 16 % (entre 13 % y 22 %)
+- Gama baja, disco (ssd m.2 nvme o ssd 2,5"): 21 % (entre 17 % y 25 %)
+- Gama baja, fuente: 9 % (entre 5 % y 11 %)
+- Gama baja, gabinete: 8 % (entre 7 % y 9 %)
 - Gama baja, cooler: 0 % (usa el cooler que trae el procesador)
 
 ## Reparto del presupuesto en gama media
 
-Gama media: 16 o 32 GB de memoria y placa de video de entrada. Una PC de gama media en la tienda cuesta típicamente $ 3.083.000 (entre $ 2.725.000 y $ 3.468.000).
+Gama media: 16 GB de memoria y placa de video de entrada. Una PC de gama media en la tienda cuesta típicamente $ 2.762.000 (entre $ 2.488.000 y $ 3.035.000).
 
 Porcentaje del presupuesto por componente en gama media:
 
-- Gama media, placa de video: 23 % (entre 18 % y 28 %)
-- Gama media, memoria ram: 27 % (entre 22 % y 36 %)
-- Gama media, procesador: 12 % (entre 9 % y 14 %)
-- Gama media, placa madre: 6 % (entre 5 % y 9 %)
-- Gama media, disco (ssd nvme): 20 % (entre 16 % y 25 %)
-- Gama media, fuente: 3 % (entre 2 % y 4 %)
-- Gama media, gabinete: 3 % (entre 3 % y 5 %)
+- Gama media, placa de video: 26 % (entre 20 % y 31 %)
+- Gama media, memoria ram: 23 % (entre 20 % y 26 %)
+- Gama media, procesador: 13 % (entre 11 % y 16 %)
+- Gama media, placa madre: 7 % (entre 6 % y 10 %)
+- Gama media, disco (ssd m.2 nvme o ssd 2,5"): 21 % (entre 16 % y 27 %)
+- Gama media, fuente: 4 % (entre 2 % y 5 %)
+- Gama media, gabinete: 4 % (entre 3 % y 5 %)
 - Gama media, cooler: 0 % (usa el cooler que trae el procesador)
 
 ## Reparto del presupuesto en gama alta
 
-Gama alta: 32 GB DDR5 y placa de video media o alta. Una PC de gama alta en la tienda cuesta típicamente $ 5.539.000 (entre $ 5.130.000 y $ 5.967.000).
+Gama alta: 32 GB DDR4 o DDR5 y placa de video media o alta. Una PC de gama alta en la tienda cuesta típicamente $ 5.320.000 (entre $ 4.854.000 y $ 5.774.000).
 
 Porcentaje del presupuesto por componente en gama alta:
 
-- Gama alta, placa de video: 26 % (entre 23 % y 31 %)
-- Gama alta, memoria ram: 26 % (entre 24 % y 29 %)
-- Gama alta, procesador: 17 % (entre 14 % y 20 %)
+- Gama alta, placa de video: 27 % (entre 24 % y 32 %)
+- Gama alta, memoria ram: 25 % (entre 22 % y 28 %)
+- Gama alta, procesador: 16 % (entre 12 % y 20 %)
 - Gama alta, placa madre: 5 % (entre 4 % y 6 %)
-- Gama alta, disco (ssd nvme): 14 % (entre 10 % y 19 %)
+- Gama alta, disco (ssd m.2 nvme o ssd 2,5"): 15 % (entre 11 % y 20 %)
 - Gama alta, fuente: 4 % (entre 3 % y 5 %)
-- Gama alta, gabinete: 4 % (entre 3 % y 5 %)
+- Gama alta, gabinete: 4 % (entre 3 % y 6 %)
 - Gama alta, cooler: 2 % (entre 2 % y 2 %)
 
 ## Reparto del presupuesto en gama premium
@@ -65,7 +65,7 @@ Porcentaje del presupuesto por componente en gama premium:
 - Gama premium, memoria ram: 32 % (entre 30 % y 34 %)
 - Gama premium, procesador: 16 % (entre 14 % y 17 %)
 - Gama premium, placa madre: 6 % (entre 5 % y 6 %)
-- Gama premium, disco (ssd nvme): 13 % (entre 10 % y 15 %)
+- Gama premium, disco (ssd m.2 nvme o ssd 2,5"): 13 % (entre 10 % y 15 %)
 - Gama premium, fuente: 3 % (entre 2 % y 3 %)
 - Gama premium, gabinete: 4 % (entre 3 % y 4 %)
 - Gama premium, cooler: 2 % (entre 1 % y 2 %)
@@ -79,9 +79,9 @@ Porcentaje del presupuesto por componente en gama premium:
 
 ## Qué se consideró en cada gama
 
-- Gama baja: Celeron, Pentium, Core i3 o Ryzen 3 con video integrado; 16 GB DDR4; disco de 480 a 512 GB; fuente de 500 a 600 W; gabinete económico.
-- Gama media: Core i5 o Ryzen 5; 16 o 32 GB; disco de 1 TB; placa de video GTX 1650, RTX 3050, RX 580, RX 7600 o RTX 5050.
-- Gama alta: Core i7, Core i9, Ryzen 7 o Ryzen 9 con memoria DDR5; 32 GB; disco de 1 a 2 TB; placa de video RTX 5060, RTX 5060 Ti o RTX 5070; fuente certificada; cooler aparte.
+- Gama baja: Celeron, Pentium, Core i3 o Ryzen 3 con video integrado; 8 GB DDR4; disco de 240 a 512 GB (SSD M.2 NVMe o SSD 2,5"); fuente de 500 a 600 W; gabinete económico.
+- Gama media: Core i5 o Ryzen 5; 16 GB; disco M.2 NVMe de 512 GB a 1 TB; placa de video GTX 1650, RTX 3050, RX 580, RX 7600 o RTX 5050.
+- Gama alta: Core i7, Core i9, Ryzen 7 o Ryzen 9 con memoria DDR4 o DDR5; 32 GB; disco M.2 NVMe de 1 a 2 TB (el disco secundario SSD 2,5" o HDD no entra en el reparto); placa de video RTX 5060, RTX 5060 Ti o RTX 5070; fuente certificada; cooler aparte.
 - Gama premium: Core Ultra 9 o Ryzen 9 9900X / 9950X; 64 GB DDR5; disco de 2 TB; placa de video RTX 5070 o RTX 5070 Ti; fuente certificada de 750 W o más; cooler de los más potentes.
 
 En todos los casos las piezas son compatibles entre sí: mismo socket y generación, memoria del tipo de la placa madre, fuente que cubre lo que pide la placa de video y gabinete donde entra la placa madre.

@@ -44,6 +44,7 @@ const LUGARES: Record<string, string> = {
   motherboard: "Placa madre",
   ram: "Memoria",
   almacenamiento: "Disco",
+  almacenamiento_extra: "Segundo disco",
   gpu: "Placa de video",
   gabinete: "Gabinete",
   fuente: "Fuente",

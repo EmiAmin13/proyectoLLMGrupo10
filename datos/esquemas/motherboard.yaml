@@ -6,9 +6,11 @@ atributos:
   socket:
     tipo: texto
     valores: [AM4, AM5, LGA1200, LGA1700, LGA1851]
+    valores_fuera_del_armado: [LGA775, LGA1150, LGA1151, LGA1155, LGA1156, AM1, AM3, AM3+, FM2, FM2+]   # plataformas viejas que la tienda todavía vende
   tipo_ram:
     tipo: texto
     valores: [DDR4, DDR5]
+    valores_fuera_del_armado: [DDR2, DDR3]   # plataformas viejas que la tienda todavía vende
   formato:
     tipo: texto
     valores: [E-ATX, ATX, Micro-ATX, Mini-ITX]

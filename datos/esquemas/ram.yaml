@@ -6,6 +6,7 @@ atributos:
   tipo:
     tipo: texto
     valores: [DDR4, DDR5]
+    valores_fuera_del_armado: [DDR2, DDR3]   # plataformas viejas que la tienda todavía vende
   capacidad_gb:
     tipo: entero
     unidad: GB

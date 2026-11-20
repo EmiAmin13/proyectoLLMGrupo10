@@ -9,11 +9,11 @@
 La gama agrupa componentes segun rendimiento y precios similares.
 Las piezas mas importantes son el Procesador, la Placa de video y por ultimo la RAM que representa un gran porcentaje del monto total de un presupuesto. El almacenamiento, la Placa madra, la Fuente, el Gabinete y el cooler completan la PC, pero no deciden la gama.
 
-Hay cuatro gamas: baja, media, alta y premium. Cada una tiene un valor máximo de referencia en dólares y una familia de componentes. Los valores son orientativos y cambia con los precios de la tienda.
+Hay cuatro gamas: baja, media, alta y premium. Cada una tiene un valor máximo de referencia en pesos y una familia de componentes. Los valores son orientativos y cambia con los precios de la tienda.
 
 
 ## Gama baja
-Valor Máximo UDS 500
+Valor máximo: $ 1.120.000 (precio de la tienda al 2026-11-13)
 
 Procesador: Intel Celeron, Pentium o Core i3 (slot 1200/1700) o AMD Ryzen 3 (slot AM4), con gráficos integrados.
 
@@ -34,7 +34,7 @@ Gabinete: económico.
 
 ## Gama media
 
-Valor Máximo UDS 1000
+Valor máximo: $ 3.040.000 (precio de la tienda al 2026-11-13)
 
 Procesador: Intel i5 (slot 1200/1700) o AMD Ryzen 5 (slot AM4/AM5).
 
@@ -56,7 +56,7 @@ Gabinete:
 
 ## Gama alta
 
-Valor Máximo UDS 1500
+Valor máximo: $ 5.780.000 (precio de la tienda al 2026-11-13)
 
 Procesador: Intel i7 i9 (slot 1700) o AMD Ryzen 7 (slot AM4/AM5) Ryzen 9 (slot AM5)
 
@@ -79,7 +79,7 @@ Gabinete:
 
 ## Gama Premium
 
-Valor Mayor a UDS 1500
+Valor: más de $ 5.780.000 (típico $ 8.800.000, hasta unos $ 9.380.000)
 
 Procesador: Intel Ultra 9 (slot 1851) o AMD Ryzen 9 9900x 9950x (slot AM5)
 

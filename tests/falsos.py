@@ -18,6 +18,16 @@ def llamada(nombre: str, args: dict, id_: str = "c1") -> AIMessage:
     return AIMessage(content="", tool_calls=[{"name": nombre, "args": args, "id": id_}])
 
 
+def buscar(lugar: str, id_: str | None = None) -> AIMessage:
+    """El «modelo» busca una categoría entera antes de agregar una pieza.
+
+    agregar_o_reemplazar_componente solo acepta códigos que ya aparecieron en la conversación
+    (problema 20): por eso los guiones de los tests buscan antes de agregar, como el modelo real.
+    """
+    return llamada("buscar_productos", {"categoria": lugar, "solo_con_stock": False, "limite": 20},
+                   id_ or f"b-{lugar}")
+
+
 def texto(contenido: str) -> AIMessage:
     return AIMessage(content=contenido)
 

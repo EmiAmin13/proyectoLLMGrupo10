@@ -310,7 +310,7 @@ def validar_contra_esquema(categoria: str, crudos: dict) -> dict[str, ValorAtrib
     for clave, definicion in esquema.atributos.items():
         valor = crudos.get(clave)
         if valor is not None and definicion.valores:
-            permitidos = set(definicion.valores)
+            permitidos = set(definicion.valores) | set(definicion.valores_fuera_del_armado or [])
             if isinstance(valor, list):
                 valor = [v for v in valor if v in permitidos] or None
             elif valor not in permitidos:

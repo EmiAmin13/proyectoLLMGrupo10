@@ -18,15 +18,16 @@ Si el usuario nombra un juego o un programa, buscá primero sus requisitos y ubi
 2. `iniciar_configuracion` con el presupuesto y el uso.
 3. Elegí las piezas **de a una**, en este orden. El orden importa: cada pieza condiciona a las siguientes.
    1. **cpu**
-   2. **motherboard**
-   3. **ram**
-   4. **gpu** (opcional: solo si el uso la necesita o el procesador no tiene gráficos integrados)
-   5. **almacenamiento**
-   6. **fuente**
+   2. **cooler** (solo si la CPU no trae cooler)
+   3. **motherboard**
+   4. **ram**, con `cantidad` (por ejemplo, 2 módulos para doble canal)
+   5. **almacenamiento**, y **almacenamiento_extra** si hace falta un segundo disco
+   6. **gpu** (obligatoria si la CPU no tiene video integrado; si no, solo si el uso la necesita)
    7. **gabinete**
-   8. **cooler** (opcional)
+   8. **fuente** (solo si el gabinete no trae)
 4. Para cada pieza:
    - `buscar_productos` con `categoria` y con `compatible_con` igual a las piezas ya elegidas, por ejemplo `{"cpu": "CPU002", "motherboard": "MOT003"}`. Así solo recibís candidatos que encajan.
+   - Si una pieza lleva más de una unidad, pasá `cantidades` también a `buscar_productos`.
    - Para cpu y gpu podés filtrar por `gama` (baja, media, alta).
    - Usá `precio_max` para no pasarte. Para saber cuánto destinar a cada pieza, consultá antes `consultar_caracteristicas` con «reparto del presupuesto en gama media» (o la gama que corresponda): devuelve qué porcentaje del presupuesto se lleva cada componente con los precios de la tienda. No repartas de memoria.
    - `agregar_o_reemplazar_componente` con el `lugar` y el `codigo` elegido.
@@ -45,6 +46,7 @@ Si aun así no entra (`dentro_del_presupuesto` en false), decilo con el motivo y
 ## Si una regla no cumple o queda sin datos
 - `no_cumple`: buscá un reemplazo para una de las dos piezas en conflicto con `compatible_con` y volvé a verificar.
 - `sin_datos`: **decíselo al usuario**. No digas que el armado es compatible. Ejemplo: «No puedo confirmar que la placa de video entre en el gabinete porque el gabinete no informa el largo máximo».
+- Los avisos (`critica: false`: largo de la placa de video y conectores) no impiden confirmar, pero contáselos al usuario. Un `sin_datos` crítico sí impide confirmar.
 - Si `buscar_productos` devuelve `sin_dato`, hay productos que quedaron afuera porque no informan el dato filtrado: avisalo.
 
 ## Cambios posteriores («cambiá la placa de video por una más potente»)

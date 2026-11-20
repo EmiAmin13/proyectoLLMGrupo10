@@ -10,6 +10,7 @@ tienda (mcp_tienda/servidor.py) y el agente los usa a través de mcp_tienda/clie
 
 import json
 import os
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
@@ -26,6 +27,8 @@ from langgraph.types import Command
 from typing_extensions import TypedDict
 
 import armado
+from mcp_tienda.armado.gamas import GAMAS
+from mcp_tienda.armado.requisitos import leer_requisitos, texto_de_gama, ubicar_requisitos
 from mcp_tienda.cliente import ClienteTienda, get_cliente
 from mcp_tienda.modelos import Slot
 
@@ -56,6 +59,7 @@ class EstadoTienda(AgentState):
     todos: list[Todo]
     sources: Annotated[list[dict], _merge_sources]   # fuentes, cada una con su turno
     configuracion: Annotated[dict, armado.fusionar]  # armado de PC (lo escriben las tools de armado y la interfaz)
+    requisitos: dict   # gama sugerida por los requisitos del último juego o programa buscado (problema 8)
 
 
 def _respond(runtime: ToolRuntime[Any, Any], texto: str, artifact=None, **update) -> Command:
@@ -135,31 +139,31 @@ def crear_tool_rag(base_conocimiento=None) -> BaseTool:
         """Busca en la documentación propia de la tienda: qué es cada gama (baja, media, alta), qué
         características importan para cada actividad (oficina, juegos, diseño, edición), la tabla de
         CPU y GPU por gama, cómo repartir el presupuesto entre los componentes según la gama, la guía
-        de compatibilidad, el tutorial para armar una PC y las guías de compra (UPS, cables, cámaras).
+        de compatibilidad y las guías de compra (UPS, cables, cámaras, discos, monitores).
 
         Devuelve fragmentos numerados con su archivo de origen. Usala para explicar y para ubicar un
         pedido en una gama; citá el archivo de cada dato que uses.
         """
+        from rag.consulta import buscar_en_documentacion
+
         try:
-            chunks = (base_conocimiento or _base_conocimiento()).similarity_search(query, k=4)
+            # Filas exactas de la tabla si nombra modelos, y fragmentos filtrados por la gama que nombra (problema 5).
+            fragmentos = buscar_en_documentacion(base_conocimiento or _base_conocimiento(), query, k=4)
         except Exception as e:   # noqa: BLE001  (base sin crear, servidor de embeddings apagado...)
             return _respond(runtime, f"No se pudo consultar la documentación: {e}")
         texto = "\n\n".join(
-            f"[{i}] Fuente: {c.metadata['source']}\n{c.page_content}"
-            for i, c in enumerate(chunks, 1)
+            f"[{i}] Fuente: {f['fuente']}\n{f['texto']}"
+            for i, f in enumerate(fragmentos, 1)
         ) or "Sin resultados."
         turno = runtime.context.turn
-        fuentes = [
-            {
-                "turn": turno,
-                "title": f"Documentación: {c.metadata['source']}",
-                "url": f"rag/docs/{c.metadata['source']}",   # ruta local, no un link
-            }
-            for c in chunks
-        ]
+        fuentes = list({f["fuente"]: {
+            "turn": turno,
+            "title": f"Documentación: {f['fuente']}",
+            "url": f"rag/docs/{f['fuente']}",   # ruta local, no un link
+        } for f in fragmentos}.values())
         reporte = [
-            {"archivo": c.metadata["source"], "fragmento": c.page_content[:150].replace("\n", " ")}
-            for c in chunks
+            {"archivo": f["fuente"], "fragmento": f["texto"][:150].replace("\n", " ")}
+            for f in fragmentos
         ]
         return _respond(runtime, texto, artifact=reporte, sources=fuentes)
 
@@ -271,9 +275,21 @@ def crear_tool_web(buscador=None, cache: CacheWeb | None = None) -> BaseTool:
             f"[{i}] {r['title']}\nURL: {r['url']}\n{r['content']}"
             for i, r in enumerate(resultados, 1)
         )
+        # La gama de los requisitos la calcula el código con la tabla (problema 8): el modelo no tiene que
+        # encadenar consultar_caracteristicas para saberla.
+        ubicados = ubicar_requisitos(leer_requisitos(resultados))
+        extra = {}
+        if gama := texto_de_gama(ubicados):
+            texto += f"\n\n{gama}"
+            # Queda en el estado: preguntar_al_usuario la marca si después se pregunta la gama.
+            # Modelos sin gama, primero los recomendados: con eso se le explica al usuario por qué se pregunta.
+            sin_datos = [m for s in ("recomendados", "minimos") for c in ("gpu", "cpu")
+                         for m, g in ubicados[s][c] if g is None]
+            extra["requisitos"] = {"consulta": consulta, "gama_sugerida": ubicados["gama_sugerida"],
+                                   "segun": ubicados["segun"], "sin_datos": sin_datos}
         turno = runtime.context.turn
         fuentes = [{"turn": turno, "title": r["title"], "url": r["url"]} for r in resultados]
-        return _respond(runtime, texto, artifact=fuentes, sources=fuentes)
+        return _respond(runtime, texto, artifact=fuentes, sources=fuentes, **extra)
 
     return buscar_especificaciones_web
 
@@ -282,6 +298,30 @@ def crear_tool_web(buscador=None, cache: CacheWeb | None = None) -> BaseTool:
 
 def _json(datos) -> str:
     return json.dumps(datos, ensure_ascii=False)
+
+
+# Resultados de tools en los que un código cuenta como «visto». obtener_producto queda afuera a propósito:
+# si contara, el modelo podría «lavar» un código inventado pidiéndolo primero.
+TOOLS_QUE_MUESTRAN_CODIGOS = {"buscar_productos", "obtener_configuracion", "iniciar_configuracion",
+                              "agregar_o_reemplazar_componente", "ajustar_presupuesto"}
+
+
+def codigo_visto(codigo: str, mensajes: list, configuracion: dict | None) -> bool:
+    """True si el código apareció antes: en un resultado de búsqueda o del armado, en un mensaje del
+    usuario o en el armado actual (problema 20: el modelo inventaba códigos con el formato del catálogo).
+    """
+    codigo = codigo.strip()
+    if not codigo:
+        return False
+    en_armado = {p.get("codigo", "").upper() for p in ((configuracion or {}).get("componentes") or {}).values()}
+    if codigo.upper() in en_armado:
+        return True
+    patron = re.compile(rf"(?<![A-Za-z0-9]){re.escape(codigo)}(?![A-Za-z0-9])", re.IGNORECASE)
+    for m in mensajes:
+        cuenta = m.type == "human" or (m.type == "tool" and getattr(m, "name", None) in TOOLS_QUE_MUESTRAN_CODIGOS)
+        if cuenta and patron.search(m.text):
+            return True
+    return False
 
 
 def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
@@ -316,15 +356,21 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         return _guardar(runtime, config)
 
     @tool
-    def agregar_o_reemplazar_componente(lugar: Slot, codigo: str, runtime: ToolRuntime[Context]) -> Command:
+    def agregar_o_reemplazar_componente(lugar: Slot, codigo: str, runtime: ToolRuntime[Context],
+                                        cantidad: int = 1) -> Command:
         """Pone un producto del catálogo en un lugar del armado; si el lugar estaba ocupado, lo reemplaza.
 
-        `lugar` es cpu, motherboard, ram, gpu, almacenamiento, fuente, gabinete o cooler.
+        `lugar` es cpu, motherboard, ram, gpu, almacenamiento, almacenamiento_extra (segundo disco),
+        fuente, gabinete o cooler.
         `codigo` es el código de un producto devuelto por buscar_productos.
+        `cantidad` son las unidades: solo ram y discos llevan más de una (por ejemplo, 2 módulos de 8 GB).
         Devuelve la configuración con el total y la compatibilidad ya verificados por la tienda.
         """
+        if not codigo_visto(codigo, runtime.state.get("messages", []), runtime.state.get("configuracion")):
+            return _error(runtime, f"El código {codigo} no salió de ninguna búsqueda en esta conversación. "
+                                   "Buscalo primero con buscar_productos y usá un código de los resultados.")
         try:
-            config = armado.poner_componente(runtime.state.get("configuracion"), lugar, codigo, cliente)
+            config = armado.poner_componente(runtime.state.get("configuracion"), lugar, codigo, cliente, cantidad)
         except armado.ErrorArmado as e:
             return _error(runtime, str(e))
         return _guardar(runtime, config)
@@ -371,6 +417,48 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
 MAX_OPCIONES = 4
 
 
+MARCA_SUGERIDA = " — la que piden los requisitos"
+
+
+def _gama_de(opcion: str) -> str | None:
+    """La gama que nombra una opción («Gama media (cerca de…)» → media); None si no nombra una sola."""
+    nombradas = [g for g in GAMAS if re.search(rf"\b{g}\b", opcion, re.IGNORECASE)]
+    return nombradas[0] if len(nombradas) == 1 else None
+
+
+def es_pregunta_de_gamas(opciones: list[str]) -> bool:
+    """True si las opciones nombran al menos dos gamas distintas."""
+    return len({_gama_de(o) for o in opciones} - {None}) >= 2
+
+
+def aviso_sin_datos(pregunta: str, opciones: list[str], requisitos: dict | None) -> str:
+    """Si se pregunta la gama porque los requisitos no están en la tabla, el código lo explica (problema 8).
+
+    El modelo no lo decía (0 de 5 corridas): preguntaba la gama sin contar por qué.
+    """
+    requisitos = requisitos or {}
+    if requisitos.get("gama_sugerida") or not requisitos.get("sin_datos") or not es_pregunta_de_gamas(opciones):
+        return pregunta
+    modelos = requisitos["sin_datos"]
+    lista = ", ".join(modelos[:4]) + (", …" if len(modelos) > 4 else "")
+    aviso = f"No pude ubicar estos requisitos en una gama: sus modelos ({lista}) no están en la tabla de referencia."
+    return pregunta if pregunta.startswith("No pude ubicar") else f"{aviso} {pregunta}"
+
+
+def marcar_gama_sugerida(opciones: list[str], gama: str | None) -> list[str]:
+    """Si las opciones son gamas y hay una gama sugerida por los requisitos, la pone primera y la marca.
+
+    Lo hace el código (problema 8): aunque el modelo pregunte la gama de más, el usuario ve cuál piden
+    los requisitos del juego. Una pregunta es «de gamas» si sus opciones nombran al menos dos gamas.
+    """
+    if not gama or not es_pregunta_de_gamas(opciones):
+        return opciones
+    sugerida = next((o for o in opciones if _gama_de(o) == gama), None)
+    if sugerida is None:
+        return opciones
+    return [sugerida + MARCA_SUGERIDA, *(o for o in opciones if o is not sugerida)]
+
+
 @tool(return_direct=True)   # return_direct: el turno termina acá, a la espera de la respuesta del usuario
 def preguntar_al_usuario(pregunta: str, opciones: list[str], runtime: ToolRuntime[Context]) -> Command:
     """Le hace al usuario UNA pregunta con pocas respuestas posibles y espera su respuesta.
@@ -380,6 +468,9 @@ def preguntar_al_usuario(pregunta: str, opciones: list[str], runtime: ToolRuntim
     con un clic o escribe otra cosa. Después de llamarla no hagas nada más en este turno.
     """
     opciones = list(dict.fromkeys(o.strip() for o in opciones if o and o.strip()))[:MAX_OPCIONES]
+    requisitos = runtime.state.get("requisitos")
+    opciones = marcar_gama_sugerida(opciones, (requisitos or {}).get("gama_sugerida"))
+    pregunta = aviso_sin_datos(pregunta, opciones, requisitos)
     # El texto de la pregunta queda en el historial (así el modelo sabe qué preguntó);
     # la interfaz recibe la pregunta y las opciones en `artifact` y dibuja los botones.
     return _respond(runtime, pregunta, artifact={"pregunta": pregunta, "opciones": opciones})

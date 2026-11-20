@@ -10,10 +10,14 @@ Formato de la tabla (Markdown):
     | cpu        | Ryzen 5 5600  | media | 60      |
     | gpu        | RTX 4060 Ti   | media | 65      |
 
-- `componente`: cpu o gpu.  `gama`: baja, media o alta.  `puntaje`: número opcional para ordenar.
+- `componente`: cpu o gpu.  `gama`: baja, media, alta o premium.  `puntaje`: número opcional para ordenar.
 - `modelo` se busca como palabras completas dentro del nombre del producto, sin distinguir
   mayúsculas, tildes ni guiones. Si coinciden dos filas gana la más larga («RTX 4060 Ti» antes
   que «RTX 4060»). «Ryzen 5 5600» NO coincide con «Ryzen 5 5600G»: son modelos distintos.
+- Los nombres pegados de la tienda («RTX5060TI», «GTX1650») coinciden con las filas escritas con
+  espacios («RTX 5060 Ti»), igual que los requisitos de juegos («GTX 1060»).
+- Si el mismo modelo aparece dos veces, manda la última fila: la sección manual del documento va
+  al final, así lo que corrige el grupo pisa lo generado (ver tabla_gamas.py).
 
 Si el modelo no está en la tabla, la gama es None («sin datos»): nunca se adivina.
 """
@@ -26,7 +30,7 @@ from pathlib import Path
 from mcp_tienda.config import RAIZ
 from mcp_tienda.esquemas import normalizar_texto
 
-GAMAS = ("baja", "media", "alta")
+GAMAS = ("baja", "media", "alta", "premium")
 COMPONENTES_CON_GAMA = ("cpu", "gpu")
 
 
@@ -35,14 +39,28 @@ def ruta_tabla() -> Path:
     return ruta if ruta.is_absolute() else RAIZ / ruta
 
 
+# Letras que, pegadas al número, son parte del modelo: «5060 Ti», «5600G», «12400F», «9800X3D».
+_SUFIJOS = r"(ti|super|xtx|xt|x3d|gt|ge|g|f|k|kf|ks|x)"
+
+
 def _normalizar(texto: str) -> str:
-    """Minúsculas, sin tildes, y todo lo que no es letra o número pasa a ser un espacio."""
-    return re.sub(r"[^a-z0-9]+", " ", normalizar_texto(texto)).strip()
+    """Forma comparable de un nombre: «PL.VIDEO GF RTX5060TI» y «RTX 5060 Ti» quedan igual.
+
+    1. Minúsculas, sin tildes, y todo lo que no es letra o número pasa a ser un espacio.
+    2. Las letras del principio de una palabra se separan del número: «rtx5060ti» → «rtx 5060ti»,
+       «i5» → «i 5». (Solo al principio: «9800x3d» queda entero.)
+    3. Un sufijo de modelo que quedó suelto se pega al número: «5060 ti» → «5060ti». Así «5600» y
+       «5600g» siguen siendo palabras distintas.
+    """
+    texto = re.sub(r"[^a-z0-9]+", " ", normalizar_texto(texto))
+    texto = re.sub(r"\b([a-z]+)(?=\d)", r"\1 ", texto)
+    texto = re.sub(rf"\b(\d+) {_SUFIJOS}\b", r"\1\2", texto)
+    return " ".join(texto.split())
 
 
 @lru_cache(maxsize=8)
 def _leer(ruta: str, _modificado: float) -> tuple[dict, ...]:
-    filas = []
+    filas: dict[tuple[str, str], dict] = {}
     for linea in Path(ruta).read_text(encoding="utf-8").splitlines():
         if not linea.strip().startswith("|"):
             continue
@@ -53,9 +71,10 @@ def _leer(ruta: str, _modificado: float) -> tuple[dict, ...]:
         if componente not in COMPONENTES_CON_GAMA or gama not in GAMAS or not modelo:
             continue   # encabezado, separador o fila incompleta
         puntaje = celdas[3] if len(celdas) > 3 else ""
-        filas.append({"componente": componente, "modelo": modelo, "gama": gama,
-                      "puntaje": float(puntaje) if re.fullmatch(r"\d+([.,]\d+)?", puntaje) else None})
-    return tuple(filas)
+        fila = {"componente": componente, "modelo": modelo, "gama": gama,
+                "puntaje": float(puntaje.replace(",", ".")) if re.fullmatch(r"\d+([.,]\d+)?", puntaje) else None}
+        filas[(componente, modelo)] = fila   # si se repite, manda la última (la corrección manual)
+    return tuple(filas.values())
 
 
 def leer_tabla(ruta: Path | None = None) -> tuple[dict, ...]:

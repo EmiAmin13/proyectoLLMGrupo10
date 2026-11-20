@@ -8,7 +8,13 @@
   "precio": 78000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "3",
+   "consumo_max_w": 65,
+   "incluye_cooler": "si",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU002",
@@ -19,7 +25,13 @@
   "precio": 145000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "3",
+   "consumo_max_w": 65,
+   "incluye_cooler": "si",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU003",
@@ -30,7 +42,13 @@
   "precio": 165000.0,
   "stock": 23,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "3",
+   "consumo_max_w": 65,
+   "incluye_cooler": "si",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU004",
@@ -41,7 +59,13 @@
   "precio": 198000.0,
   "stock": 11,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "3",
+   "consumo_max_w": 65,
+   "incluye_cooler": "no",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU005",
@@ -52,7 +76,13 @@
   "precio": 389000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "3",
+   "consumo_max_w": 105,
+   "incluye_cooler": "no",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU006",
@@ -63,7 +93,13 @@
   "precio": 265000.0,
   "stock": 7,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "4",
+   "consumo_max_w": 65,
+   "incluye_cooler": "si",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU007",
@@ -74,7 +110,13 @@
   "precio": 285000.0,
   "stock": 20,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "4",
+   "consumo_max_w": 65,
+   "incluye_cooler": "si",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU008",
@@ -85,7 +127,13 @@
   "precio": 375000.0,
   "stock": 13,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "4",
+   "consumo_max_w": 105,
+   "incluye_cooler": "no",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU009",
@@ -96,7 +144,13 @@
   "precio": 545000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "4",
+   "consumo_max_w": 120,
+   "incluye_cooler": "no",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU010",
@@ -107,7 +161,13 @@
   "precio": 520000.0,
   "stock": 22,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "4",
+   "consumo_max_w": 170,
+   "incluye_cooler": "no",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU011",
@@ -118,7 +178,13 @@
   "precio": 98000.0,
   "stock": 8,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "10",
+   "consumo_max_w": 65,
+   "incluye_cooler": "si",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU012",
@@ -129,7 +195,13 @@
   "precio": 89000.0,
   "stock": 13,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "12",
+   "consumo_max_w": 89,
+   "incluye_cooler": "si",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU013",
@@ -140,7 +212,13 @@
   "precio": 139000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "12",
+   "consumo_max_w": 117,
+   "incluye_cooler": "si",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU014",
@@ -151,7 +229,13 @@
   "precio": 215000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "13",
+   "consumo_max_w": 148,
+   "incluye_cooler": "si",
+   "video_integrado": "no"
+  }
  },
  {
   "codigo": "CPU015",
@@ -162,7 +246,13 @@
   "precio": 368000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "14",
+   "consumo_max_w": 181,
+   "incluye_cooler": "no",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU016",
@@ -173,7 +263,13 @@
   "precio": 495000.0,
   "stock": 17,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "14",
+   "consumo_max_w": 253,
+   "incluye_cooler": "no",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "CPU017",
@@ -184,7 +280,13 @@
   "precio": 395000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generacion": "2",
+   "consumo_max_w": 159,
+   "incluye_cooler": "no",
+   "video_integrado": "si"
+  }
  },
  {
   "codigo": "MOT001",
@@ -195,7 +297,17 @@
   "precio": 92000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "1",
+    "2",
+    "3"
+   ],
+   "ranuras_ram": 2,
+   "puertos_sata": 4,
+   "ranuras_m2": 1
+  }
  },
  {
   "codigo": "MOT002",
@@ -206,7 +318,17 @@
   "precio": 98000.0,
   "stock": 19,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "1",
+    "2",
+    "3"
+   ],
+   "ranuras_ram": 2,
+   "puertos_sata": 4,
+   "ranuras_m2": 1
+  }
  },
  {
   "codigo": "MOT003",
@@ -217,7 +339,16 @@
   "precio": 135000.0,
   "stock": 11,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "2",
+    "3"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 2
+  }
  },
  {
   "codigo": "MOT004",
@@ -228,7 +359,16 @@
   "precio": 210000.0,
   "stock": 6,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "2",
+    "3"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 6,
+   "ranuras_m2": 2
+  }
  },
  {
   "codigo": "MOT005",
@@ -239,7 +379,16 @@
   "precio": 195000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "2",
+    "3"
+   ],
+   "ranuras_ram": 2,
+   "puertos_sata": 4,
+   "ranuras_m2": 1
+  }
  },
  {
   "codigo": "MOT006",
@@ -250,7 +399,15 @@
   "precio": 125000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "4"
+   ],
+   "ranuras_ram": 2,
+   "puertos_sata": 4,
+   "ranuras_m2": 1
+  }
  },
  {
   "codigo": "MOT007",
@@ -261,7 +418,16 @@
   "precio": 235000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "4",
+    "5"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 2
+  }
  },
  {
   "codigo": "MOT008",
@@ -272,7 +438,16 @@
   "precio": 310000.0,
   "stock": 17,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "4",
+    "5"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 3
+  }
  },
  {
   "codigo": "MOT009",
@@ -283,7 +458,16 @@
   "precio": 85000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "10",
+    "11"
+   ],
+   "ranuras_ram": 2,
+   "puertos_sata": 4,
+   "ranuras_m2": 1
+  }
  },
  {
   "codigo": "MOT010",
@@ -294,7 +478,17 @@
   "precio": 105000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "12",
+    "13",
+    "14"
+   ],
+   "ranuras_ram": 2,
+   "puertos_sata": 4,
+   "ranuras_m2": 1
+  }
  },
  {
   "codigo": "MOT011",
@@ -305,7 +499,17 @@
   "precio": 185000.0,
   "stock": 8,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "12",
+    "13",
+    "14"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 2
+  }
  },
  {
   "codigo": "MOT012",
@@ -316,7 +520,17 @@
   "precio": 225000.0,
   "stock": 18,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "12",
+    "13",
+    "14"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 3
+  }
  },
  {
   "codigo": "MOT013",
@@ -327,7 +541,17 @@
   "precio": 520000.0,
   "stock": 23,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "12",
+    "13",
+    "14"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 4
+  }
  },
  {
   "codigo": "MOT014",
@@ -338,7 +562,15 @@
   "precio": 265000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "generaciones": [
+    "2"
+   ],
+   "ranuras_ram": 4,
+   "puertos_sata": 4,
+   "ranuras_m2": 2
+  }
  },
  {
   "codigo": "RAM001",
@@ -349,7 +581,11 @@
   "precio": 21000.0,
   "stock": 24,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM002",
@@ -360,7 +596,11 @@
   "precio": 26000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM003",
@@ -371,7 +611,11 @@
   "precio": 45000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM004",
@@ -382,7 +626,11 @@
   "precio": 52000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 2,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM005",
@@ -393,7 +641,11 @@
   "precio": 55000.0,
   "stock": 11,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM006",
@@ -404,7 +656,11 @@
   "precio": 98000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 2,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM007",
@@ -415,7 +671,11 @@
   "precio": 38000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM008",
@@ -426,7 +686,11 @@
   "precio": 58000.0,
   "stock": 8,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM009",
@@ -437,7 +701,11 @@
   "precio": 69000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 1,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM010",
@@ -448,7 +716,11 @@
   "precio": 135000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 2,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM011",
@@ -459,7 +731,11 @@
   "precio": 142000.0,
   "stock": 15,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 2,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "RAM012",
@@ -470,7 +746,11 @@
   "precio": 165000.0,
   "stock": 24,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "modulos": 2,
+   "formato_modulo": "DIMM"
+  }
  },
  {
   "codigo": "GPU001",
@@ -481,7 +761,10 @@
   "precio": 210000.0,
   "stock": 25,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 300
+  }
  },
  {
   "codigo": "GPU002",
@@ -492,7 +775,10 @@
   "precio": 315000.0,
   "stock": 21,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 450
+  }
  },
  {
   "codigo": "GPU003",
@@ -503,7 +789,10 @@
   "precio": 435000.0,
   "stock": 19,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 550
+  }
  },
  {
   "codigo": "GPU004",
@@ -514,7 +803,10 @@
   "precio": 465000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 550
+  }
  },
  {
   "codigo": "GPU005",
@@ -525,7 +817,10 @@
   "precio": 560000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 550
+  }
  },
  {
   "codigo": "GPU006",
@@ -536,7 +831,10 @@
   "precio": 890000.0,
   "stock": 13,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 650
+  }
  },
  {
   "codigo": "GPU007",
@@ -547,7 +845,10 @@
   "precio": 920000.0,
   "stock": 15,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 650
+  }
  },
  {
   "codigo": "GPU008",
@@ -558,7 +859,10 @@
   "precio": 1250000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 750
+  }
  },
  {
   "codigo": "GPU009",
@@ -569,7 +873,10 @@
   "precio": 1650000.0,
   "stock": 17,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 850
+  }
  },
  {
   "codigo": "GPU010",
@@ -580,7 +887,10 @@
   "precio": 330000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 500
+  }
  },
  {
   "codigo": "GPU011",
@@ -591,7 +901,10 @@
   "precio": 395000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 550
+  }
  },
  {
   "codigo": "GPU012",
@@ -602,7 +915,10 @@
   "precio": 820000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 700
+  }
  },
  {
   "codigo": "GPU013",
@@ -613,7 +929,10 @@
   "precio": 1150000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 750
+  }
  },
  {
   "codigo": "GPU014",
@@ -624,7 +943,10 @@
   "precio": 415000.0,
   "stock": 8,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "fuente_recomendada_w": 600
+  }
  },
  {
   "codigo": "ALM001",
@@ -635,7 +957,10 @@
   "precio": 52000.0,
   "stock": 7,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "M.2"
+  }
  },
  {
   "codigo": "ALM002",
@@ -646,7 +971,10 @@
   "precio": 55000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "M.2"
+  }
  },
  {
   "codigo": "ALM003",
@@ -657,7 +985,10 @@
   "precio": 79000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "M.2"
+  }
  },
  {
   "codigo": "ALM004",
@@ -668,7 +999,10 @@
   "precio": 85000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "M.2"
+  }
  },
  {
   "codigo": "ALM005",
@@ -679,7 +1013,10 @@
   "precio": 189000.0,
   "stock": 7,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "M.2"
+  }
  },
  {
   "codigo": "ALM006",
@@ -690,7 +1027,10 @@
   "precio": 29000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "SATA"
+  }
  },
  {
   "codigo": "ALM007",
@@ -701,7 +1041,10 @@
   "precio": 39000.0,
   "stock": 18,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "SATA"
+  }
  },
  {
   "codigo": "ALM008",
@@ -712,7 +1055,10 @@
   "precio": 115000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "SATA"
+  }
  },
  {
   "codigo": "ALM009",
@@ -723,7 +1069,10 @@
   "precio": 62000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "SATA"
+  }
  },
  {
   "codigo": "ALM010",
@@ -734,7 +1083,10 @@
   "precio": 89000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "conexion": "SATA"
+  }
  },
  {
   "codigo": "FUE001",
@@ -745,7 +1097,8 @@
   "precio": 32000.0,
   "stock": 6,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE002",
@@ -756,7 +1109,8 @@
   "precio": 62000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE003",
@@ -767,7 +1121,8 @@
   "precio": 68000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE004",
@@ -778,7 +1133,8 @@
   "precio": 72000.0,
   "stock": 20,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE005",
@@ -789,7 +1145,8 @@
   "precio": 89000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE006",
@@ -800,7 +1157,8 @@
   "precio": 92000.0,
   "stock": 14,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE007",
@@ -811,7 +1169,8 @@
   "precio": 145000.0,
   "stock": 18,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE008",
@@ -822,7 +1181,8 @@
   "precio": 139000.0,
   "stock": 15,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE009",
@@ -833,7 +1193,8 @@
   "precio": 198000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "FUE010",
@@ -844,7 +1205,8 @@
   "precio": 265000.0,
   "stock": 18,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "GAB001",
@@ -855,7 +1217,11 @@
   "precio": 55000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "si",
+   "potencia_fuente_w": 500
+  }
  },
  {
   "codigo": "GAB002",
@@ -866,7 +1232,10 @@
   "precio": 69000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB003",
@@ -877,7 +1246,10 @@
   "precio": 78000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB004",
@@ -888,7 +1260,10 @@
   "precio": 85000.0,
   "stock": 5,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB005",
@@ -899,7 +1274,10 @@
   "precio": 135000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB006",
@@ -910,7 +1288,10 @@
   "precio": 125000.0,
   "stock": 21,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB007",
@@ -921,7 +1302,10 @@
   "precio": 145000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB008",
@@ -932,7 +1316,10 @@
   "precio": 139000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB009",
@@ -943,7 +1330,10 @@
   "precio": 155000.0,
   "stock": 12,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "GAB010",
@@ -954,7 +1344,10 @@
   "precio": 129000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "incluye_fuente": "no"
+  }
  },
  {
   "codigo": "COO001",
@@ -965,7 +1358,10 @@
   "precio": 12000.0,
   "stock": 9,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 95
+  }
  },
  {
   "codigo": "COO002",
@@ -976,7 +1372,10 @@
   "precio": 29000.0,
   "stock": 8,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 220
+  }
  },
  {
   "codigo": "COO003",
@@ -987,7 +1386,10 @@
   "precio": 42000.0,
   "stock": 8,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 150
+  }
  },
  {
   "codigo": "COO004",
@@ -998,7 +1400,10 @@
   "precio": 38000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 220
+  }
  },
  {
   "codigo": "COO005",
@@ -1009,7 +1414,10 @@
   "precio": 45000.0,
   "stock": 11,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 245
+  }
  },
  {
   "codigo": "COO006",
@@ -1020,7 +1428,10 @@
   "precio": 165000.0,
   "stock": 14,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 250
+  }
  },
  {
   "codigo": "COO007",
@@ -1031,7 +1442,10 @@
   "precio": 89000.0,
   "stock": 20,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 250
+  }
  },
  {
   "codigo": "COO008",
@@ -1042,7 +1456,10 @@
   "precio": 115000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {
+   "potencia_enfriamiento_w": 300
+  }
  },
  {
   "codigo": "UPS001",
@@ -1053,7 +1470,8 @@
   "precio": 98000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS002",
@@ -1064,7 +1482,8 @@
   "precio": 89000.0,
   "stock": 12,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS003",
@@ -1075,7 +1494,8 @@
   "precio": 112000.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS004",
@@ -1086,7 +1506,8 @@
   "precio": 175000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS005",
@@ -1097,7 +1518,8 @@
   "precio": 139000.0,
   "stock": 16,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS006",
@@ -1108,7 +1530,8 @@
   "precio": 198000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS007",
@@ -1119,7 +1542,8 @@
   "precio": 235000.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "UPS008",
@@ -1130,7 +1554,8 @@
   "precio": 690000.0,
   "stock": 25,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB001",
@@ -1141,7 +1566,8 @@
   "precio": 6500.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB002",
@@ -1152,7 +1578,8 @@
   "precio": 18500.0,
   "stock": 13,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB003",
@@ -1163,7 +1590,8 @@
   "precio": 11000.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB004",
@@ -1174,7 +1602,8 @@
   "precio": 19000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB005",
@@ -1185,7 +1614,8 @@
   "precio": 15500.0,
   "stock": 1,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB006",
@@ -1196,7 +1626,8 @@
   "precio": 14000.0,
   "stock": 12,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB007",
@@ -1207,7 +1638,8 @@
   "precio": 24000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB008",
@@ -1218,7 +1650,8 @@
   "precio": 26000.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB009",
@@ -1229,7 +1662,8 @@
   "precio": 5500.0,
   "stock": 10,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB010",
@@ -1240,7 +1674,8 @@
   "precio": 12500.0,
   "stock": 24,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB011",
@@ -1251,7 +1686,8 @@
   "precio": 4800.0,
   "stock": 2,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB012",
@@ -1262,7 +1698,8 @@
   "precio": 3900.0,
   "stock": 0,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  },
  {
   "codigo": "CAB013",
@@ -1273,6 +1710,7 @@
   "precio": 4500.0,
   "stock": 3,
   "url": null,
-  "imagen": null
+  "imagen": null,
+  "atributos_declarados": {}
  }
 ]

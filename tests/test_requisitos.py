@@ -1,0 +1,206 @@
+"""Problema 8: la gama de los requisitos de un juego la calcula el código, no el modelo.
+
+buscar_especificaciones_web lee los CPU y GPU de los resultados, los ubica con la tabla de gamas y
+agrega la gama sugerida a su respuesta. Así el modelo no tiene que encadenar otra tool (no lo hacía:
+0 de 5 corridas consultaban el RAG después de la búsqueda web).
+"""
+
+import pytest
+
+from mcp_tienda.armado.requisitos import leer_requisitos, texto_de_gama, ubicar_requisitos
+
+# Mismo formato que devuelven los sitios de requisitos (texto armado para el test).
+RESULTADOS = [
+    {"title": "Requisitos del sistema", "url": "https://technical.city/x", "content": (
+        "Los requisitos mínimos\n Tarjeta gráfica:\n"
+        ":   NVIDIA GTX 1060 (6GB) or AMD RX 5500 XT (8GB) or Intel Arc A750\n"
+        " Procesador:\n:   Intel i5-4670K or AMD Ryzen 3 1200\n Memoria:\n:   8 GB RAM\n"
+        "### Los requisitos recomendados\n Tarjeta gráfica:\n"
+        ":   NVIDIA RTX 2060 Super or AMD RX 5700 or Intel Arc A770\n"
+        " Procesador:\n:   Intel i5-8600 or AMD Ryzen 5 3600\n Memoria:\n:   16 GB RAM\n")},
+    {"title": "Tienda", "url": "https://store.epicgames.com/x", "content": (
+        "Mínimos\nCPU\nIntel i5-4670k or AMD Ryzen 3 1200\nGPU\nNVIDIA GTX 1060 (6GB)\n"
+        "Recomendados\nCPU\nIntel i5-8600 or AMD Ryzen 5 3600\nGPU\nNVIDIA RTX 2060 Super or AMD RX 5700\n")},
+]
+
+
+def _tabla(tmp_path, filas: str):
+    ruta = tmp_path / "tabla.md"
+    ruta.write_text("| componente | modelo | gama | puntaje |\n|---|---|---|---|\n" + filas, encoding="utf-8")
+    return ruta
+
+
+def test_lee_los_modelos_y_separa_minimos_de_recomendados():
+    req = leer_requisitos(RESULTADOS)
+    assert req["minimos"]["gpu"] == ["GTX 1060", "RX 5500 XT", "Arc A750"]
+    assert req["minimos"]["cpu"] == ["Core i5-4670K", "Ryzen 3 1200"]
+    assert req["recomendados"]["gpu"] == ["RTX 2060 Super", "RX 5700", "Arc A770"]
+    assert req["recomendados"]["cpu"] == ["Core i5-8600", "Ryzen 5 3600"]
+
+
+@pytest.mark.parametrize("texto, componente, modelo", [
+    ("GeForce GTX 1650 Ti", "gpu", "GTX 1650 Ti"),
+    ("NVIDIA GeForce RTX 3060", "gpu", "RTX 3060"),
+    ("AMD Radeon RX 6600 XT", "gpu", "RX 6600 XT"),
+    ("Intel Core i7-12700K", "cpu", "Core i7-12700K"),
+    ("Core i3 10100", "cpu", "Core i3-10100"),
+    ("AMD Ryzen 7 5800X3D", "cpu", "Ryzen 7 5800X3D"),
+])
+def test_formatos_comunes_de_requisitos(texto, componente, modelo):
+    etiqueta = "Gráficos" if componente == "gpu" else "Procesador"
+    req = leer_requisitos([{"content": f"Recomendados\n{etiqueta}: {texto}"}])
+    assert req["recomendados"][componente] == [modelo]
+
+
+def test_no_entran_etiquetas_de_graficos_ni_recomendados_en_minimos():
+    resultados = [
+        {"content": "Mínimos\nGPU: GTX 1060\n\nLos FPS de cada barra corresponden al ajuste elegido.\n\nRTX 3060\n\n"},
+        {"content": "En cuanto a tu CPU, un Core i5-4670K es lo mínimo, pero apuntá a un Core i5-8600."},
+        {"content": "Recomendados\nProcesador: Intel i5-8600\n"},
+    ]
+    req = leer_requisitos(resultados)
+    assert req["minimos"]["gpu"] == ["GTX 1060"]               # la RTX 3060 es una etiqueta del gráfico
+    assert req["minimos"]["cpu"] == ["Core i5-4670K"]          # el i5-8600 es recomendado en otro sitio
+    assert req["recomendados"]["cpu"] == ["Core i5-8600"]
+
+
+def test_sin_palabra_recomendados_todo_va_a_minimos():
+    req = leer_requisitos([{"content": "Requiere una GTX 1060 y un Ryzen 5 3600."}])
+    assert req["minimos"] == {"cpu": ["Ryzen 5 3600"], "gpu": ["GTX 1060"]}
+    assert req["recomendados"] == {"cpu": [], "gpu": []}
+
+
+def test_ubica_los_requisitos_con_la_tabla(tmp_path):
+    tabla = _tabla(tmp_path, "| gpu | GTX 1060 | baja | |\n| gpu | RTX 2060 Super | media | |\n"
+                             "| gpu | RX 5700 | media | |\n| cpu | Ryzen 5 3600 | media | |\n"
+                             "| cpu | Core i5-8600 | media | |\n")
+    ubicados = ubicar_requisitos(leer_requisitos(RESULTADOS), tabla)
+    rec = ubicados["recomendados"]
+    assert rec["gpu"] == [("RTX 2060 Super", "media"), ("RX 5700", "media"), ("Arc A770", None)]
+    assert rec["gama"] == "media"            # basta una alternativa ubicada por componente
+    assert ubicados["minimos"]["gama"] == "baja"
+    assert ubicados["gama_sugerida"] == "media"   # la de los recomendados
+
+
+def test_la_gama_sugerida_es_la_mas_alta_entre_cpu_y_gpu(tmp_path):
+    tabla = _tabla(tmp_path, "| gpu | RTX 2060 Super | alta | |\n| cpu | Ryzen 5 3600 | media | |\n")
+    assert ubicar_requisitos(leer_requisitos(RESULTADOS), tabla)["gama_sugerida"] == "alta"
+
+
+def test_sin_datos_se_informa_y_no_se_sugiere_gama(tmp_path):
+    ubicados = ubicar_requisitos(leer_requisitos(RESULTADOS), _tabla(tmp_path, ""))
+    assert ubicados["gama_sugerida"] is None
+    texto = texto_de_gama(ubicados)
+    assert "no están en la tabla" in texto and "RTX 2060 Super" in texto
+    assert "no la adivines" in texto
+
+
+def test_el_texto_para_el_modelo_dice_la_gama(tmp_path):
+    tabla = _tabla(tmp_path, "| gpu | RTX 2060 Super | media | |\n| cpu | Ryzen 5 3600 | media | |\n")
+    texto = texto_de_gama(ubicar_requisitos(leer_requisitos(RESULTADOS), tabla))
+    assert "Gama sugerida: media" in texto
+    assert "RTX 2060 Super → media" in texto and "Arc A770 → sin datos" in texto
+
+
+def test_sin_modelos_no_agrega_nada():
+    assert texto_de_gama(ubicar_requisitos(leer_requisitos([{"content": "8 GB de RAM y 50 GB de disco"}]))) == ""
+
+
+def _agente_con_busqueda(tmp_path, monkeypatch, cliente, *despues, filas="| gpu | RTX 2060 Super | media | |\n"):
+    from langchain_core.messages import AIMessage
+
+    from agente import crear_agente
+    from tests.falsos import modelo_con
+    from tools import CacheWeb
+
+    monkeypatch.setenv("AMN_TABLA_GAMAS", str(_tabla(tmp_path, filas)))
+
+    class Buscador:
+        def invoke(self, _):
+            return {"results": RESULTADOS}
+
+    pedido = AIMessage(content="", tool_calls=[{"name": "buscar_especificaciones_web", "id": "w",
+                                                "args": {"consulta": "requisitos god of war"}}])
+    return crear_agente(modelo_con(pedido, *despues), cliente, buscador_web=Buscador(),
+                        cache_web=CacheWeb(tmp_path / "cache.sqlite"))
+
+
+OPCIONES_DE_GAMA = ["Gama baja (cerca de $ 1.000.000)", "Gama media (cerca de $ 2.800.000)",
+                    "Gama alta (cerca de $ 5.300.000)", "Gama premium (cerca de $ 8.800.000)"]
+
+
+def test_la_gama_sugerida_queda_en_el_estado_y_se_marca_al_preguntar(tmp_path, monkeypatch, cliente):
+    from tests.falsos import llamada
+    from tools import Context
+
+    pregunta = llamada("preguntar_al_usuario", {"pregunta": "¿En qué gama querés la PC?",
+                                                "opciones": OPCIONES_DE_GAMA}, "p")
+    agente = _agente_con_busqueda(tmp_path, monkeypatch, cliente, pregunta)
+    estado = agente.invoke({"messages": [("user", "god of war")]}, context=Context(turn=1))
+    assert estado["requisitos"]["gama_sugerida"] == "media"
+    botones = next(m for m in estado["messages"] if m.type == "tool" and m.name == "preguntar_al_usuario").artifact
+    assert botones["opciones"][0] == "Gama media (cerca de $ 2.800.000) — la que piden los requisitos"
+    assert botones["opciones"][1:] == [OPCIONES_DE_GAMA[0], *OPCIONES_DE_GAMA[2:]]
+
+
+def test_sin_datos_la_pregunta_explica_por_que(tmp_path, monkeypatch, cliente):
+    """Si los requisitos no están en la tabla, el código le avisa al usuario antes de preguntar la gama."""
+    from tests.falsos import llamada
+    from tools import Context
+
+    pregunta = llamada("preguntar_al_usuario", {"pregunta": "¿Qué gama querés?", "opciones": OPCIONES_DE_GAMA}, "p")
+    agente = _agente_con_busqueda(tmp_path, monkeypatch, cliente, pregunta, filas="")
+    estado = agente.invoke({"messages": [("user", "god of war")]}, context=Context(turn=1))
+    assert estado["requisitos"]["gama_sugerida"] is None
+    assert estado["requisitos"]["sin_datos"][:2] == ["RTX 2060 Super", "RX 5700"]   # primero los recomendados
+    botones = next(m for m in estado["messages"] if m.type == "tool" and m.name == "preguntar_al_usuario").artifact
+    assert botones["pregunta"].startswith("No pude ubicar estos requisitos en una gama: sus modelos (RTX 2060 Super")
+    assert "no están en la tabla de referencia" in botones["pregunta"]
+    assert botones["pregunta"].endswith("¿Qué gama querés?")
+    assert botones["opciones"] == OPCIONES_DE_GAMA
+
+
+def test_otras_preguntas_no_se_tocan(tmp_path, monkeypatch, cliente):
+    from tests.falsos import llamada
+    from tools import Context
+
+    pregunta = llamada("preguntar_al_usuario", {"pregunta": "¿Intel o AMD?", "opciones": ["Intel", "AMD"]}, "p")
+    agente = _agente_con_busqueda(tmp_path, monkeypatch, cliente, pregunta)
+    estado = agente.invoke({"messages": [("user", "god of war")]}, context=Context(turn=1))
+    botones = next(m for m in estado["messages"] if m.type == "tool" and m.name == "preguntar_al_usuario").artifact
+    assert botones["opciones"] == ["Intel", "AMD"]
+
+
+def test_sin_requisitos_las_opciones_de_gama_no_se_tocan(cliente):
+    from agente import crear_agente
+    from tests.falsos import llamada, modelo_con
+    from tools import Context
+
+    pregunta = llamada("preguntar_al_usuario", {"pregunta": "¿Qué gama?", "opciones": OPCIONES_DE_GAMA}, "p")
+    estado = crear_agente(modelo_con(pregunta), cliente).invoke({"messages": [("user", "una PC")]},
+                                                                context=Context(turn=1))
+    botones = next(m for m in estado["messages"] if m.type == "tool").artifact
+    assert botones["opciones"] == OPCIONES_DE_GAMA
+
+
+def test_la_tool_web_agrega_la_gama(tmp_path, monkeypatch, cliente):
+    from langchain_core.messages import AIMessage
+
+    from agente import crear_agente
+    from tests.falsos import modelo_con, texto
+    from tools import CacheWeb, Context
+
+    monkeypatch.setenv("AMN_TABLA_GAMAS", str(_tabla(tmp_path, "| gpu | RTX 2060 Super | media | |\n")))
+
+    class Buscador:
+        def invoke(self, _):
+            return {"results": RESULTADOS}
+
+    pedido = AIMessage(content="", tool_calls=[{"name": "buscar_especificaciones_web", "id": "w",
+                                                "args": {"consulta": "requisitos god of war"}}])
+    agente = crear_agente(modelo_con(pedido, texto("ok")), cliente, buscador_web=Buscador(),
+                          cache_web=CacheWeb(tmp_path / "cache.sqlite"))
+    estado = agente.invoke({"messages": [("user", "god of war")]}, context=Context(turn=1))
+    resultado = next(m.text for m in estado["messages"] if m.type == "tool")
+    assert "Gama sugerida: media" in resultado
+    assert resultado.index("https://technical.city/x") < resultado.index("Gama sugerida")

@@ -13,7 +13,7 @@ from streamlit.testing.v1 import AppTest
 import agente
 import armado
 from mcp_tienda import cliente as modulo_cliente
-from tests.falsos import llamada, modelo_con, texto
+from tests.falsos import buscar, llamada, modelo_con, texto
 
 ARMADO = {"cpu": "CPU002", "motherboard": "MOT003", "ram": "RAM003", "gpu": "GPU003",
           "almacenamiento": "ALM003", "fuente": "FUE006", "gabinete": "GAB004"}
@@ -23,8 +23,9 @@ APP = Path(__file__).parent.parent / "app.py"
 
 def _guion_de_armado():
     pasos = [llamada("iniciar_configuracion", {"presupuesto": 1_200_000, "perfil_uso": "juegos 1080p"}, "i")]
-    pasos += [llamada("agregar_o_reemplazar_componente", {"lugar": lugar, "codigo": codigo}, f"a{n}")
-              for n, (lugar, codigo) in enumerate(ARMADO.items())]
+    for n, (lugar, codigo) in enumerate(ARMADO.items()):   # busca y después agrega cada pieza
+        pasos += [buscar(lugar),
+                  llamada("agregar_o_reemplazar_componente", {"lugar": lugar, "codigo": codigo}, f"a{n}")]
     return [*pasos, texto("Listo: te armé una PC para jugar en 1080p.")]
 
 
@@ -34,7 +35,7 @@ def app(cliente, tmp_path, monkeypatch):
     agente_falso = agente.crear_agente(modelo_con(*_guion_de_armado()), cliente,
                                        agente.crear_checkpointer(tmp_path / "memoria.db"))
     monkeypatch.setattr(agente, "CONV_FILE", tmp_path / "conversaciones.txt")
-    monkeypatch.setattr(agente, "get_agent", lambda: agente_falso)
+    monkeypatch.setattr(agente, "get_agent", lambda opcion=agente.OPCION_LOCAL: agente_falso)
     monkeypatch.setattr(modulo_cliente, "get_cliente", lambda: cliente)
     monkeypatch.setattr(armado, "DIR_DATOS", tmp_path)   # los pedidos de prueba van a una base temporal
     at = AppTest.from_file(str(APP), default_timeout=60).run()
@@ -63,6 +64,12 @@ def _cambiar_por_la_primera_alternativa(at: AppTest, lugar: str) -> str:
     elegir.click().run()
     assert not at.exception
     return codigo
+
+
+def test_el_selector_de_modelo_muestra_las_opciones_configuradas(app):
+    selector = app.selectbox(key="modelo")
+    assert selector.options == list(agente.opciones_de_modelo().values())
+    assert selector.value == agente.OPCION_LOCAL   # por defecto, el modelo local
 
 
 def test_sin_armado_el_panel_invita_a_pedirlo(app):

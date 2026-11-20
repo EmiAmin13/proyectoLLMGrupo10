@@ -54,6 +54,53 @@ def test_los_todos_y_los_mensajes_sobreviven_a_reabrir_la_memoria(cliente, tmp_p
     assert [e["tipo"] for e in turnos[1][1]] == ["llamada", "resultado", "texto"]
 
 
+def test_cambiar_de_modelo_en_medio_de_la_conversacion_conserva_el_estado(cliente, tmp_path):
+    """Selector de modelo: dos agentes (uno por modelo) sobre la misma memoria."""
+    from langchain_core.messages import AIMessage
+
+    memoria = crear_checkpointer(tmp_path / "memoria.db")
+    config = new_thread()
+
+    respuesta_a = AIMessage(content="Plan armado.", response_metadata={"model_name": "modelo-a"})
+    agente_a = crear_agente(modelo_con(llamada("write_todos", {"todos": TODOS}), respuesta_a), cliente, memoria)
+    evs = list(stream_turn("Armame una PC", config, 1, agente_a))
+    assert evs[-1] == {"tipo": "texto", "texto": "Plan armado.", "modelo": "modelo-a"}
+
+    # Turno 2 con el otro modelo: ve los TODOs y los mensajes que dejó el primero.
+    respuesta_b = AIMessage(content="Sigo con la fuente.", response_metadata={"model": "modelo-b"})
+    agente_b = crear_agente(modelo_con(llamada("read_todos", {}), respuesta_b), cliente, memoria)
+    evs = list(stream_turn("¿Qué falta?", config, 2, agente_b))
+    assert next(e for e in evs if e["tipo"] == "resultado")["texto"].startswith("[in_progress] Elegir CPU")
+    assert evs[-1]["modelo"] == "modelo-b"
+
+    # El historial guarda qué modelo escribió cada respuesta.
+    turnos = saved_turns(config, agente_a)
+    assert [e["modelo"] for _, evs in turnos for e in evs if e["tipo"] == "texto"] == ["modelo-a", "modelo-b"]
+
+
+def test_get_agent_arma_uno_por_modelo_con_la_misma_memoria(monkeypatch, tmp_path):
+    monkeypatch.setattr(modulo_agente, "get_model", lambda opcion: f"modelo {opcion}")
+    monkeypatch.setattr(modulo_agente, "crear_checkpointer", lambda: f"memoria en {tmp_path}")
+    monkeypatch.setattr(modulo_agente, "crear_agente", lambda modelo, checkpointer: (modelo, checkpointer))
+    modulo_agente._agente_de.cache_clear()
+    modulo_agente._checkpointer_app.cache_clear()
+    try:
+        local, gemini = modulo_agente.get_agent("local"), modulo_agente.get_agent("gemini")
+        assert local == ("modelo local", f"memoria en {tmp_path}")
+        assert gemini == ("modelo gemini", f"memoria en {tmp_path}")   # misma memoria
+        assert modulo_agente.get_agent("local") is local               # se arma una sola vez
+        assert modulo_agente.get_agent() is local                      # por defecto, el local
+    finally:
+        modulo_agente._agente_de.cache_clear()
+        modulo_agente._checkpointer_app.cache_clear()
+
+
+def test_mensaje_de_error_de_cuota_es_claro():
+    assert "límite de uso" in modulo_agente.mensaje_de_error(RuntimeError("429 RESOURCE_EXHAUSTED"))
+    assert "saturado" in modulo_agente.mensaje_de_error(RuntimeError("503 UNAVAILABLE. high demand"))
+    assert modulo_agente.mensaje_de_error(RuntimeError("otra cosa")) == "El asistente falló: otra cosa"
+
+
 def test_conversaciones_separadas_no_comparten_estado(cliente, tmp_path):
     saver = crear_checkpointer(tmp_path / "memoria.db")
     agente = crear_agente(modelo_con(llamada("write_todos", {"todos": TODOS}), texto("ok"), texto("hola")),

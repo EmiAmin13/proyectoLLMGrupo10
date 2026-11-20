@@ -83,17 +83,19 @@ def armado_publico(config: dict | None) -> dict | None:
         "version": config.get("version"),
         "presupuesto": presupuesto,
         "perfil_uso": config.get("perfil_uso"),
-        "componentes": [{"lugar": lugar, "cantidad": 1, "producto": producto_publico(p)}
+        "componentes": [{"lugar": lugar, "cantidad": armado.cantidad(config, lugar), "producto": producto_publico(p)}
                         for lugar, p in componentes.items()],
         "total": config.get("total", 0.0),
         "dentro_del_presupuesto": None if presupuesto is None else config.get("total", 0.0) <= presupuesto,
         "compatibilidad": {
             "estado": reporte.get("estado_general", "sin_verificar"),
-            "reglas": [{"regla": r["regla"], "estado": r["estado"], "detalle": r["detalle"]}
+            "reglas": [{"regla": r["regla"], "estado": r["estado"], "detalle": r["detalle"],
+                        "critica": r.get("critica", True)}
                        for r in reporte.get("resultados", [])],
         },
         # Lo que la página carga en el carrito o en «Armá tu PC» cuando el usuario confirma.
-        "pedido": [{"lugar": lugar, "codigo": p["codigo"], "cantidad": 1} for lugar, p in componentes.items()],
+        "pedido": [{"lugar": lugar, "codigo": p["codigo"], "cantidad": armado.cantidad(config, lugar)}
+                   for lugar, p in componentes.items()],
         "se_puede_confirmar": not motivos,
         "motivos_para_no_confirmar": motivos,
     }

@@ -30,6 +30,7 @@ import statistics
 from datetime import date
 from pathlib import Path
 
+from mcp_tienda.armado.tabla_gamas import CRITERIOS_GAMA as GAMA
 from mcp_tienda.config import RAIZ
 
 DB_POR_DEFECTO = RAIZ / "datos" / "catalogo_real.sqlite"
@@ -37,18 +38,20 @@ DOC = RAIZ / "rag" / "docs" / "reparto_presupuesto.md"
 RESULTADOS = RAIZ / "evaluacion" / "resultados" / "reparto_presupuesto.json"
 
 COMPONENTES = ["gpu", "ram", "cpu", "motherboard", "disco", "fuente", "gabinete", "cooler"]
+
 NOMBRES = {"gpu": "Placa de video", "ram": "Memoria RAM", "cpu": "Procesador", "motherboard": "Placa madre",
            "disco": "Disco (SSD M.2 NVMe o SSD 2,5\")", "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
 
-# Qué entra en cada gama. Los procesadores salen de rag/docs/gamas.md; el resto es el criterio del
+# Qué entra en cada gama. Procesadores, sockets y placas de video salen de CRITERIOS_GAMA (los mismos que
+# generan la tabla de gamas, tomados de rag/docs/gamas.md); el resto es el criterio del
 # grupo y se puede cambiar acá. `gabinete` y `cooler` son franjas de precio (0 = el más barato,
 # 1 = el más caro) dentro de los que sirven para ese armado.
 CRITERIOS = {
     "baja": {
         "titulo": "Gama baja",
         "resumen": "procesador con video integrado, 8 GB DDR4, sin placa de video",
-        "cpu": r"CELERON|PENTIUM|CORE I3|RYZEN 3", "sockets": ["AM4", "LGA1200", "LGA1700"],
-        "solo_con_video": True, "ddr": ["DDR4"], "ram_gb": [8], "gpu": None, "disco_gb": (240, 512),
+        "cpu": GAMA["baja"]["cpu"], "sockets": GAMA["baja"]["sockets"],
+        "solo_con_video": True, "ddr": ["DDR4"], "ram_gb": [8], "gpu": GAMA["baja"]["gpu"], "disco_gb": (240, 512),
         "discos": ["NVMe", "SSD SATA"],
         "chipsets": "AH", "fuente_min_w": 500, "fuente_ventana_w": 100, "fuente_certificada": False,
         "gabinete": (0.0, 1 / 3), "cooler": "si_falta", "cooler_franja": (0.0, 1 / 3),
@@ -56,27 +59,27 @@ CRITERIOS = {
     "media": {
         "titulo": "Gama media",
         "resumen": "16 GB de memoria y placa de video de entrada",
-        "cpu": r"CORE I5|RYZEN 5", "sockets": ["AM4", "AM5", "LGA1200", "LGA1700"],
+        "cpu": GAMA["media"]["cpu"], "sockets": GAMA["media"]["sockets"],
         "solo_con_video": False, "ddr": ["DDR4", "DDR5"], "ram_gb": [16],
-        "gpu": r"GTX1650|RTX3050|RX580|RX7600|RTX5050", "disco_gb": (512, 1000), "discos": ["NVMe"],
+        "gpu": GAMA["media"]["gpu"], "disco_gb": (512, 1000), "discos": ["NVMe"],
         "chipsets": "AHB", "fuente_min_w": 500, "fuente_ventana_w": 150, "fuente_certificada": False,
         "gabinete": (0.0, 2 / 3), "cooler": "si_falta", "cooler_franja": (0.0, 1 / 3),
     },
     "alta": {
         "titulo": "Gama alta",
         "resumen": "32 GB DDR4 o DDR5 y placa de video media o alta",
-        "cpu": r"CORE I7|CORE I9|RYZEN 7|RYZEN 9 (?!99[05]0X)", "sockets": ["AM4", "AM5", "LGA1700"],
+        "cpu": GAMA["alta"]["cpu"], "sockets": GAMA["alta"]["sockets"],
         "solo_con_video": False, "ddr": ["DDR4", "DDR5"], "ram_gb": [32],
-        "gpu": r"RTX5060\b|RTX5060TI|RTX5070\b", "disco_gb": (1000, 2000), "discos": ["NVMe"],
+        "gpu": GAMA["alta"]["gpu"], "disco_gb": (1000, 2000), "discos": ["NVMe"],
         "chipsets": "BXZ", "fuente_min_w": 650, "fuente_ventana_w": 200, "fuente_certificada": True,
         "gabinete": (1 / 3, 1.0), "cooler": "siempre", "cooler_franja": (0.0, 2 / 3),
     },
     "premium": {
         "titulo": "Gama premium",
         "resumen": "64 GB DDR5 y placa de video RTX serie 50 de las más potentes",
-        "cpu": r"ULTRA 9|RYZEN 9 99[05]0X", "sockets": ["AM5", "LGA1851"],
+        "cpu": GAMA["premium"]["cpu"], "sockets": GAMA["premium"]["sockets"],
         "solo_con_video": False, "ddr": ["DDR5"], "ram_gb": [64],
-        "gpu": r"RTX5070\b|RTX5070TI", "disco_gb": (2000, 2000), "discos": ["NVMe"],
+        "gpu": GAMA["premium"]["gpu"], "disco_gb": (2000, 2000), "discos": ["NVMe"],
         "chipsets": "XZ", "fuente_min_w": 750, "fuente_ventana_w": 250, "fuente_certificada": True,
         "gabinete": (2 / 3, 1.0), "cooler": "siempre", "cooler_franja": (0.5, 1.0),
     },

@@ -78,8 +78,9 @@ def test_cpu_consumo_en_hdesc():
 
 
 def test_cpu_de_plataforma_vieja_queda_fuera_sin_avisos():
+    # El socket viejo se guarda (valores_fuera_del_armado): así las reglas dicen «no cumple» y no «sin datos».
     lec = lectura("CE6550")
-    assert lec.atributos["socket"] is None and "LGA775" in lec.fuera_del_armado and lec.avisos == []
+    assert lec.atributos["socket"] == "LGA775" and "LGA775" in lec.fuera_del_armado and lec.avisos == []
 
 
 def test_cpu_contradiccion_entre_nombre_y_descripcion():

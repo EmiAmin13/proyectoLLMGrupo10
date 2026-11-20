@@ -12,6 +12,7 @@ La configuración es un diccionario (se guarda en el estado del agente y lo pers
     {"version": 3, "ultimos_cambios": ["gpu"],
      "presupuesto": 1200000, "perfil_uso": "juegos 1080p",
      "componentes": {"cpu": {...producto completo...}, "gpu": {...}},
+     "cantidades": {"ram": 2},                 # unidades por lugar; si falta, 1
      "reporte": {"estado_general": "compatible", "resultados": [...]},   # None = sin verificar
      "total": 1013000.0}
 
@@ -25,9 +26,10 @@ from datetime import datetime
 from pathlib import Path
 
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA
+from mcp_tienda.armado.reglas import lugares_obligatorios
 from mcp_tienda.cliente import ClienteTienda
 from mcp_tienda.config import DIR_DATOS
-from mcp_tienda.modelos import SLOTS, SLOTS_OBLIGATORIOS
+from mcp_tienda.modelos import CANTIDAD_MAXIMA, LUGARES_CON_CANTIDAD, SLOTS, categoria_de_lugar
 
 TOPE_ITERACIONES = 8
 
@@ -35,6 +37,7 @@ TOPE_ITERACIONES = 8
 ATRIBUTOS_A_MANTENER = {
     "ram": {"tipo": "tipo", "capacidad_gb": "capacidad_gb__min"},
     "almacenamiento": {"tipo": "tipo", "capacidad_gb": "capacidad_gb__min"},
+    "almacenamiento_extra": {"tipo": "tipo", "capacidad_gb": "capacidad_gb__min"},
 }
 
 
@@ -46,7 +49,7 @@ class ErrorArmado(ValueError):
 
 def nueva(presupuesto: float | None = None, perfil_uso: str | None = None) -> dict:
     return {"version": 1, "ultimos_cambios": ["presupuesto", "perfil_uso"], "presupuesto": presupuesto,
-            "perfil_uso": perfil_uso, "componentes": {}, "reporte": None, "total": 0.0}
+            "perfil_uso": perfil_uso, "componentes": {}, "cantidades": {}, "reporte": None, "total": 0.0}
 
 
 def _avanzar(anterior: dict | None, nueva_config: dict, cambios: list[str]) -> dict:
@@ -67,18 +70,23 @@ def fusionar(actual: dict | None, propuesta: dict) -> dict:
     if not actual or propuesta.get("version", 0) == actual.get("version", 0) + 1:
         return propuesta
     componentes = dict(actual.get("componentes", {}))
+    unidades = dict(actual.get("cantidades") or {})
     fusionada = dict(actual)
     for cambio in propuesta.get("ultimos_cambios", []):
         if cambio in ("presupuesto", "perfil_uso"):
             fusionada[cambio] = propuesta.get(cambio)
         elif cambio in propuesta.get("componentes", {}):
             componentes[cambio] = propuesta["componentes"][cambio]
+            unidades[cambio] = (propuesta.get("cantidades") or {}).get(cambio, 1)
         else:
             componentes.pop(cambio, None)
+            unidades.pop(cambio, None)
+    unidades = {s: n for s, n in unidades.items() if s in componentes and n != 1}
     fusionada.update(
         componentes=componentes,
+        cantidades=unidades,
         reporte=None,
-        total=round(sum(p["precio"] for p in componentes.values()), 2),
+        total=round(sum(p["precio"] * unidades.get(s, 1) for s, p in componentes.items()), 2),
         version=actual.get("version", 0) + 1,
         ultimos_cambios=sorted({*actual.get("ultimos_cambios", []), *propuesta.get("ultimos_cambios", [])}),
     )
@@ -89,6 +97,26 @@ def codigos(config: dict) -> dict[str, str]:
     return {slot: producto["codigo"] for slot, producto in config.get("componentes", {}).items()}
 
 
+def cantidades(config: dict) -> dict[str, int]:
+    """Unidades de los lugares que llevan más de una (los demás llevan 1)."""
+    componentes = config.get("componentes", {})
+    return {s: n for s, n in (config.get("cantidades") or {}).items() if s in componentes and n != 1}
+
+
+def cantidad(config: dict, lugar: str) -> int:
+    return (config.get("cantidades") or {}).get(lugar, 1)
+
+
+def obligatorios(config: dict) -> list[str]:
+    """Lugares que tiene que tener este armado (dependen de lo elegido: ver reglas.lugares_obligatorios)."""
+    return lugares_obligatorios({s: p.get("atributos", {}) for s, p in config.get("componentes", {}).items()})
+
+
+def faltantes(config: dict) -> list[str]:
+    componentes = config.get("componentes", {})
+    return [s for s in obligatorios(config) if s not in componentes]
+
+
 # --- Operaciones ------------------------------------------------------------------
 
 def verificar(config: dict, cliente: ClienteTienda) -> dict:
@@ -96,13 +124,16 @@ def verificar(config: dict, cliente: ClienteTienda) -> dict:
     elegidos = codigos(config)
     if not elegidos:
         return {**config, "componentes": {}, "reporte": None, "total": 0.0}
-    reporte, datos = cliente.llamar_json("verificar_compatibilidad", **elegidos)
+    reporte, datos = cliente.llamar_json("verificar_compatibilidad", **elegidos,
+                                         cantidades=cantidades(config) or None)
     if "error" in reporte:
         raise ErrorArmado(reporte["error"])
     return {
         **config,
         "componentes": datos["componentes"],   # precio y stock recién leídos del catálogo
-        "reporte": {"estado_general": reporte["estado_general"], "resultados": reporte["resultados"]},
+        "cantidades": cantidades(config),
+        "reporte": {"estado_general": reporte["estado_general"], "resultados": reporte["resultados"],
+                    "avisos": reporte.get("avisos", [])},
         "total": reporte["total"],
     }
 
@@ -114,31 +145,44 @@ def asegurar_verificada(config: dict, cliente: ClienteTienda) -> dict:
     return config
 
 
-def poner_componente(config: dict | None, lugar: str, codigo: str, cliente: ClienteTienda) -> dict:
-    """Agrega o reemplaza la pieza de un lugar. Devuelve la configuración nueva, ya verificada."""
+def poner_componente(config: dict | None, lugar: str, codigo: str, cliente: ClienteTienda,
+                     cantidad: int = 1) -> dict:
+    """Agrega o reemplaza la pieza de un lugar. Devuelve la configuración nueva, ya verificada.
+
+    `cantidad` son las unidades (por ejemplo, dos módulos de RAM iguales). Solo la RAM y los discos
+    llevan más de una.
+    """
     config = config or nueva()
     if lugar not in SLOTS:
         raise ErrorArmado(f"'{lugar}' no es un lugar del armado. Lugares: {', '.join(SLOTS)}")
+    if cantidad != 1 and lugar not in LUGARES_CON_CANTIDAD:
+        raise ErrorArmado(f"El lugar '{lugar}' lleva una sola unidad; solo ram y discos admiten cantidad")
+    if not 1 <= cantidad <= CANTIDAD_MAXIMA:
+        raise ErrorArmado(f"La cantidad tiene que ser de 1 a {CANTIDAD_MAXIMA}")
     respuesta, datos = cliente.llamar_json("obtener_producto", codigo=codigo)
     if "error" in respuesta:
         raise ErrorArmado(respuesta["error"])
     producto = datos["producto"]
-    if producto["categoria"] != lugar:
+    if producto["categoria"] != categoria_de_lugar(lugar):
         raise ErrorArmado(f"El producto {codigo} es de categoría '{producto['categoria']}' "
                           f"y no puede ir en el lugar '{lugar}'")
-    borrador = {**config, "componentes": {**config.get("componentes", {}), lugar: producto}}
+    borrador = {**config, "componentes": {**config.get("componentes", {}), lugar: producto},
+                "cantidades": {**(config.get("cantidades") or {}), lugar: cantidad}}
     return _avanzar(config, verificar(borrador, cliente), [lugar])
 
 
 def quitar_componente(config: dict, lugar: str, cliente: ClienteTienda) -> dict:
     componentes = {s: p for s, p in config.get("componentes", {}).items() if s != lugar}
-    return _avanzar(config, verificar({**config, "componentes": componentes}, cliente), [lugar])
+    resto = {s: n for s, n in (config.get("cantidades") or {}).items() if s != lugar}
+    return _avanzar(config, verificar({**config, "componentes": componentes, "cantidades": resto}, cliente),
+                    [lugar])
 
 
 def alternativas(config: dict, lugar: str, cliente: ClienteTienda, limite: int = 6) -> list[dict]:
     """Productos que pueden ir en `lugar` y son compatibles con el resto (lo usa el botón «Cambiar»)."""
-    _, datos = cliente.llamar_json("buscar_productos", categoria=lugar, compatible_con=codigos(config) or None,
-                                   limite=limite + 1)
+    _, datos = cliente.llamar_json("buscar_productos", categoria=categoria_de_lugar(lugar),
+                                   compatible_con=codigos(config) or None, para_lugar=lugar,
+                                   cantidades=cantidades(config) or None, limite=limite + 1)
     actual = config.get("componentes", {}).get(lugar, {}).get("codigo")
     return [p for p in (datos or {}).get("productos", []) if p["codigo"] != actual][:limite]
 
@@ -189,11 +233,13 @@ def ajustar_presupuesto(config: dict, cliente: ClienteTienda, tope: int = TOPE_I
                         for atributo, filtro in ATRIBUTOS_A_MANTENER.get(lugar, {}).items()
                         if producto["atributos"].get(atributo) is not None}
             respuesta, datos = cliente.llamar_json(
-                "buscar_productos", categoria=lugar, compatible_con=codigos(actual), gama=gama,
+                "buscar_productos", categoria=categoria_de_lugar(lugar), compatible_con=codigos(actual),
+                para_lugar=lugar, cantidades=cantidades(actual) or None, gama=gama,
                 atributos=mantener or None, precio_max=producto["precio"] - 0.01, limite=20)
             if "error" in respuesta:
                 continue
-            opciones += [(producto["precio"] - candidato["precio"], lugar, candidato)
+            unidades = cantidad(actual, lugar)
+            opciones += [((producto["precio"] - candidato["precio"]) * unidades, lugar, candidato)
                          for candidato in datos["productos"] if (lugar, candidato["codigo"]) not in descartados]
         if not opciones:
             motivo = "no quedan reemplazos más baratos de la misma gama y compatibles"
@@ -257,15 +303,21 @@ class PedidosLocales:
 
 
 def motivos_para_no_confirmar(config: dict) -> list[str]:
-    """Por qué todavía no se puede confirmar (lista vacía = se puede)."""
+    """Por qué todavía no se puede confirmar (lista vacía = se puede).
+
+    Bloquea: piezas obligatorias que faltan, cualquier «no cumple» y los «sin datos» de reglas
+    críticas (sin el dato no se sabe si la PC funciona). Los «sin datos» no críticos no bloquean.
+    """
     motivos = []
     componentes = config.get("componentes", {})
-    faltan = [s for s in SLOTS_OBLIGATORIOS if s not in componentes]
-    if faltan:
+    if faltan := faltantes(config):
         motivos.append(f"Faltan piezas: {', '.join(faltan)}")
     for regla in (config.get("reporte") or {}).get("resultados", []):
         if regla["estado"] == "no_cumple":
             motivos.append(f"Incompatible: {regla['detalle']}")
+        elif regla["estado"] == "sin_datos" and regla.get("critica", True) \
+                and not regla["detalle"].startswith("Falta elegir"):   # eso ya está en «Faltan piezas»
+            motivos.append(f"Sin verificar: {regla['detalle']}")
     sin_stock = [f"{p['codigo']} ({lugar})" for lugar, p in componentes.items() if p["stock"] <= 0]
     if sin_stock:
         motivos.append(f"Sin stock: {', '.join(sin_stock)}")
@@ -297,6 +349,8 @@ def resumen(config: dict) -> dict:
     componentes = {}
     for lugar, producto in config.get("componentes", {}).items():
         componentes[lugar] = {**_resumen_producto(producto), "stock": producto["stock"]}
+        if (n := cantidad(config, lugar)) != 1:
+            componentes[lugar]["cantidad"] = n
         if lugar in COMPONENTES_CON_GAMA:
             componentes[lugar]["gama"] = producto.get("gama") or "sin datos"
     reporte = config.get("reporte")
@@ -304,7 +358,7 @@ def resumen(config: dict) -> dict:
         "presupuesto": config.get("presupuesto"),
         "perfil_uso": config.get("perfil_uso"),
         "componentes": componentes,
-        "faltan": [s for s in SLOTS_OBLIGATORIOS if s not in componentes],
+        "faltan": faltantes(config),
         "sin_stock": [s for s, c in componentes.items() if c["stock"] <= 0],
         "total": config.get("total", 0.0),
         "compatibilidad": reporte["estado_general"] if reporte else "sin_verificar",

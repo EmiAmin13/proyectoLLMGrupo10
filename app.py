@@ -26,7 +26,7 @@ PASOS_EXPANDIDOS = False   # True: razonamiento y tools quedan desplegados
 ICONOS = {"pending": "⬜", "in_progress": "🔄", "done": "✅"}
 ICONOS_REGLA = {"cumple": "✅", "no_cumple": "❌", "sin_datos": "❔"}
 NOMBRES_LUGAR = {"cpu": "Procesador", "motherboard": "Motherboard", "ram": "Memoria RAM", "gpu": "Placa de video",
-                 "almacenamiento": "Almacenamiento", "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
+                 "almacenamiento": "Almacenamiento", "almacenamiento_extra": "Segundo disco", "fuente": "Fuente", "gabinete": "Gabinete", "cooler": "Cooler"}
 ESTADOS = {"compatible": "✅ Compatible", "incompatible": "❌ Incompatible",
            "sin_confirmar": "❔ Sin confirmar", "sin_verificar": "❔ Sin verificar"}
 
@@ -153,6 +153,8 @@ def render_eventos(eventos) -> list[dict]:
                 st.markdown("  \n".join(linea.strip() for linea in e["texto"].splitlines()))
         elif tipo == "texto":
             st.markdown(e["texto"])   # st.markdown renderiza el markdown del modelo
+            if e.get("modelo"):
+                st.caption(f"🤖 {e['modelo']}")   # qué modelo escribió esta respuesta
         elif tipo == "llamada":
             status = st.status(titulo_llamada(e), expanded=PASOS_EXPANDIDOS)   # "running" hasta el resultado
             with status:
@@ -177,9 +179,14 @@ def render_eventos(eventos) -> list[dict]:
 
 
 def render_sidebar() -> None:
-    """Manejo de conversaciones: crear una nueva o volver a una anterior."""
+    """Selector de modelo y manejo de conversaciones: crear una nueva o volver a una anterior."""
     actual = st.session_state.config["configurable"]["thread_id"]
     with st.sidebar:
+        # Se elige por mensaje: todos los modelos comparten la memoria de la conversación.
+        opciones = agente.opciones_de_modelo()
+        st.selectbox("Modelo", list(opciones), format_func=opciones.get, key="modelo",
+                     help="Se usa para el próximo mensaje. Gemini aparece si está configurado en el .env.")
+
         st.header("Conversaciones")
 
         # Deshabilitado si la actual todavía está vacía: no tiene sentido crear otra.
@@ -202,15 +209,17 @@ def guardar_configuracion(config: dict) -> None:
 
 def reglas(resultados: list[dict]) -> None:
     for regla in resultados:
-        st.markdown(f"{ICONOS_REGLA[regla['estado']]} {regla['detalle']}")
+        aviso = " _(aviso: no impide confirmar)_" if regla["estado"] == "sin_datos" and not regla.get("critica", True) else ""
+        st.markdown(f"{ICONOS_REGLA[regla['estado']]} {regla['detalle']}{aviso}")
 
 
-def tarjeta(lugar: str, producto: dict) -> None:
+def tarjeta(lugar: str, producto: dict, cantidad: int = 1) -> None:
     with st.container(border=True):
         st.caption(f"{NOMBRES_LUGAR[lugar]} · {producto['codigo']}")
-        st.markdown(f"**{producto['nombre']}**")
+        st.markdown(f"**{f'{cantidad} × ' if cantidad > 1 else ''}{producto['nombre']}**")
         stock = f"stock {producto['stock']}" if producto["stock"] > 0 else "⚠️ sin stock"
-        st.markdown(f"{pesos(producto['precio'])} · {stock}")
+        precio = pesos(producto["precio"]) + (f" c/u · {pesos(producto['precio'] * cantidad)}" if cantidad > 1 else "")
+        st.markdown(f"{precio} · {stock}")
         atributos = [f"{k.replace('_', ' ')}: {', '.join(v) if isinstance(v, list) else v}"
                      for k, v in producto["atributos"].items() if v is not None]
         if producto.get("gama"):
@@ -236,7 +245,8 @@ def selector_de_alternativas(config: dict, lugar: str) -> None:
             st.markdown(f"**{p['codigo']}** {p['nombre']}  \n{pesos(p['precio'])} · stock {p['stock']}")
             if st.button(f"Elegir {p['codigo']}", key=f"elegir_{p['codigo']}", use_container_width=True):
                 try:
-                    nueva = armado.poner_componente(config, lugar, p["codigo"], modulo_cliente.get_cliente())
+                    nueva = armado.poner_componente(config, lugar, p["codigo"], modulo_cliente.get_cliente(),
+                                                    armado.cantidad(config, lugar))
                     guardar_configuracion(nueva)
                     st.session_state.aviso = ("ok", f"{NOMBRES_LUGAR[lugar]} cambiada por {p['codigo']}.")
                 except armado.ErrorArmado as e:
@@ -263,15 +273,33 @@ def confirmar(config: dict) -> None:
         st.session_state.aviso = ("error", "No se confirmó el pedido. " + " · ".join(resultado["motivos"]))
 
 
+def progreso(config: dict) -> None:
+    """Qué piezas ya están en el armado y cuáles faltan (lo que realmente guardó el agente)."""
+    elegidas = config.get("componentes") or {}
+    # Las obligatorias dependen de lo elegido (fuente del gabinete, video y cooler de la CPU).
+    lugares = [l for l in NOMBRES_LUGAR if l in armado.obligatorios(config) or l in elegidas]
+    hechas = sum(1 for lugar in lugares if lugar in elegidas)
+    st.progress(hechas / len(lugares), text=f"Armado: {hechas} de {len(lugares)} piezas")
+    st.caption("  ·  ".join(f"{'✅' if l in elegidas else '⬜'} {NOMBRES_LUGAR[l]}" for l in lugares))
+
+
 def render_panel() -> None:
     st.subheader("🖥️ Armá tu PC")
     config = agente.saved_state(st.session_state.config).get("configuracion")
     if st.session_state.aviso:
         tipo, mensaje = st.session_state.aviso
         (st.success if tipo == "ok" else st.error)(mensaje)
-    if not config or not config.get("componentes"):
+    if not config:
         st.info("Todavía no hay un armado. Pedile al asistente, por ejemplo: "
                 "«Armame una PC para jugar con $1.200.000».")
+        return
+    if not config.get("componentes"):
+        # Hay una configuración iniciada pero el agente todavía no puso ninguna pieza.
+        st.markdown(f"**Presupuesto:** {pesos(config.get('presupuesto'))}"
+                    + (f" · **Uso:** {config['perfil_uso']}" if config.get("perfil_uso") else ""))
+        progreso(config)
+        st.info("El armado está iniciado pero todavía no tiene piezas. Acá aparecen a medida que el asistente "
+                "las agrega: si dice que agregó una y no se ve acá, no la agregó.")
         return
     if config.get("reporte") is None:   # quedó sin verificar (ver armado.fusionar): se verifica al mostrar
         config = armado.asegurar_verificada(config, modulo_cliente.get_cliente())
@@ -284,11 +312,12 @@ def render_panel() -> None:
     columna_presupuesto.metric("Presupuesto", pesos(presupuesto))
     st.markdown(f"**Compatibilidad:** {ESTADOS[config['reporte']['estado_general']]}"
                 + (f" · **Uso:** {config['perfil_uso']}" if config.get("perfil_uso") else ""))
+    progreso(config)
 
     columnas = st.columns(2)
     for i, (lugar, producto) in enumerate(config["componentes"].items()):
         with columnas[i % 2]:
-            tarjeta(lugar, producto)
+            tarjeta(lugar, producto, armado.cantidad(config, lugar))
             if st.session_state.cambiando == lugar:
                 selector_de_alternativas(config, lugar)
 
@@ -327,9 +356,10 @@ if prompt := st.chat_input("Escribí tu consulta..."):
         with st.chat_message("assistant"):
             try:
                 with st.spinner("El asistente está trabajando..."):
-                    eventos = render_eventos(agente.stream_turn(prompt, st.session_state.config, turno))
+                    el_agente = agente.get_agent(st.session_state.get("modelo", agente.OPCION_LOCAL))
+                    eventos = render_eventos(agente.stream_turn(prompt, st.session_state.config, turno, el_agente))
             except Exception as e:  # noqa: BLE001
-                st.error(f"El asistente falló: {e}")
+                st.error(agente.mensaje_de_error(e))
                 st.stop()
 
     st.session_state.historial.append((prompt, eventos))

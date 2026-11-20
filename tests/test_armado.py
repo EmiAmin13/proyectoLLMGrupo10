@@ -14,7 +14,7 @@ import armado
 from agente import crear_agente, crear_checkpointer, new_thread, saved_state, stream_turn
 from mcp_tienda.armado.gamas import buscar_fila, clasificar_gama
 from tests.conftest import TABLA_GAMAS
-from tests.falsos import llamada, modelo_con, texto
+from tests.falsos import buscar, llamada, modelo_con, texto
 from tools import Context
 
 ARMADO = {"cpu": "CPU002", "motherboard": "MOT003", "ram": "RAM003", "gpu": "GPU003",
@@ -47,7 +47,9 @@ def test_segundo_turno_cambia_solo_la_placa_de_video(cliente, catalogo, tmp_path
 
     # Turno 1: el modelo inicia el armado y agrega las 7 piezas, de a una.
     pasos = [llamada("iniciar_configuracion", {"presupuesto": 1_200_000, "perfil_uso": "juegos 1080p"}, "i")]
-    pasos += [_agregar(lugar, codigo, n) for n, (lugar, codigo) in enumerate(ARMADO.items())]
+    # Por cada pieza, busca y después agrega (solo se aceptan códigos que salieron de una búsqueda).
+    for n, (lugar, codigo) in enumerate(ARMADO.items()):
+        pasos += [buscar(lugar), _agregar(lugar, codigo, n)]
     agente_1 = crear_agente(modelo_con(*pasos, texto("Listo, te armé la PC.")), cliente, crear_checkpointer(ruta))
     eventos_1 = list(stream_turn("Armame una PC para jugar con $1.200.000", config, 1, agente_1))
 
@@ -95,7 +97,9 @@ def test_varias_piezas_en_un_mismo_mensaje_no_se_pierden(cliente):
         {"name": "agregar_o_reemplazar_componente", "args": {"lugar": lugar, "codigo": codigo}, "id": lugar}
         for lugar, codigo in list(ARMADO.items())[:3]
     ])
-    agente = crear_agente(modelo_con(de_una, llamada("obtener_configuracion", {}, "o"), texto("ok")), cliente)
+    busquedas = [buscar(lugar) for lugar in list(ARMADO)[:3]]
+    agente = crear_agente(modelo_con(*busquedas, de_una, llamada("obtener_configuracion", {}, "o"), texto("ok")),
+                          cliente)
     config = agente.invoke({"messages": [("user", "armá")]}, context=Context(turn=1))["configuracion"]
     assert set(config["componentes"]) == {"cpu", "motherboard", "ram"}
     assert config["reporte"] is not None   # obtener_configuracion la dejó verificada
@@ -116,12 +120,13 @@ def test_fusionar_marca_sin_verificar_cuando_llegan_cambios_a_la_vez(armada):
 
 
 def test_las_tools_devuelven_error_y_no_tocan_el_estado(cliente):
-    agente = crear_agente(modelo_con(_agregar("cpu", "GPU003", 1), _agregar("cpu", "NOEXISTE", 2),
+    agente = crear_agente(modelo_con(buscar("gpu"), _agregar("cpu", "GPU003", 1), _agregar("cpu", "NOEXISTE", 2),
                                      llamada("ajustar_presupuesto", {}, "j"), texto("no pude")), cliente)
     resultado = agente.invoke({"messages": [("user", "x")]}, context=Context(turn=1))
-    errores = [json.loads(m.content)["error"] for m in resultado["messages"] if m.type == "tool"]
+    errores = [json.loads(m.content)["error"] for m in resultado["messages"]
+               if m.type == "tool" and m.name != "buscar_productos"]
     assert "no puede ir en el lugar 'cpu'" in errores[0]
-    assert "No existe" in errores[1]
+    assert "no salió de ninguna búsqueda" in errores[1]   # un código inventado se frena antes de consultar
     assert "No hay ningún armado" in errores[2]
     assert not resultado["configuracion"]   # sigue vacía
 
@@ -223,7 +228,8 @@ def test_alternativas_para_el_boton_cambiar(armada, cliente):
 
 def test_gama_por_tabla():
     assert clasificar_gama("MSI GeForce RTX 4060 Ti Ventus 2X 8G", "gpu", TABLA_GAMAS) == "media"
-    assert buscar_fila("MSI GeForce RTX 4060 Ti Ventus 2X", "gpu", TABLA_GAMAS)["modelo"] == "rtx 4060 ti"
+    # forma normalizada: el sufijo va pegado al número («Ti» es parte del modelo)
+    assert buscar_fila("MSI GeForce RTX 4060 Ti Ventus 2X", "gpu", TABLA_GAMAS)["modelo"] == "rtx 4060ti"
     assert buscar_fila("ASUS Dual GeForce RTX 4060 OC", "gpu", TABLA_GAMAS)["modelo"] == "rtx 4060"
     # 5600 y 5600G son modelos distintos: cada uno coincide solo con su fila.
     assert buscar_fila("PROCESADOR AMD Ryzen 5 5600G", "cpu", TABLA_GAMAS)["puntaje"] == 55
@@ -254,3 +260,40 @@ def test_la_skill_de_armado_se_carga():
     for tool in ("iniciar_configuracion", "agregar_o_reemplazar_componente", "ajustar_presupuesto",
                  "obtener_configuracion", "compatible_con", "write_todos"):
         assert tool in contenido
+
+
+# --- Cantidades y segundo disco ---------------------------------------------------------
+
+def test_ram_con_cantidad_y_segundo_disco(armada, cliente, catalogo):
+    precio_ram = catalogo.obtener("RAM003").precio
+    doble = armado.poner_componente(armada, "ram", "RAM003", cliente, cantidad=2)
+    assert doble["cantidades"] == {"ram": 2}
+    assert doble["total"] == armada["total"] + precio_ram
+    assert armado.resumen(doble)["componentes"]["ram"]["cantidad"] == 2
+    reglas = {r["regla"]: r["estado"] for r in doble["reporte"]["resultados"]}
+    assert reglas["ranuras_ram"] == "cumple"
+
+    hdd = next(p for p in catalogo.buscar(categoria="almacenamiento", limite=50) if p.atributos["tipo"] == "HDD")
+    con_hdd = armado.poner_componente(doble, "almacenamiento_extra", hdd.codigo, cliente)
+    assert con_hdd["total"] == doble["total"] + hdd.precio
+    assert con_hdd["componentes"]["almacenamiento_extra"]["codigo"] == hdd.codigo
+
+    # Reemplazar la RAM con cantidad 1 vuelve a una unidad; quitar el disco lo saca del total.
+    simple = armado.poner_componente(con_hdd, "ram", "RAM003", cliente)
+    assert simple["cantidades"] == {}
+    assert armado.quitar_componente(simple, "almacenamiento_extra", cliente)["total"] == armada["total"]
+
+
+def test_cantidad_invalida_se_rechaza(armada, cliente):
+    with pytest.raises(armado.ErrorArmado):
+        armado.poner_componente(armada, "cpu", "CPU002", cliente, cantidad=2)
+    with pytest.raises(armado.ErrorArmado):
+        armado.poner_componente(armada, "ram", "RAM003", cliente, cantidad=9)
+
+
+def test_fusionar_conserva_cantidades():
+    actual = {**armado.nueva(), "version": 3, "componentes": {"ram": {"precio": 10.0}}, "cantidades": {"ram": 2}}
+    propuesta = {**armado.nueva(), "version": 3, "ultimos_cambios": ["almacenamiento"],
+                 "componentes": {"almacenamiento": {"precio": 5.0}}, "cantidades": {"almacenamiento": 3}}
+    fusionada = armado.fusionar(actual, propuesta)
+    assert fusionada["cantidades"] == {"ram": 2, "almacenamiento": 3} and fusionada["total"] == 35.0

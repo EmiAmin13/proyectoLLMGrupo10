@@ -414,6 +414,28 @@ CONSTRUCTORES = {
 }
 
 
+def _declarados(categoria: str, s: dict) -> dict:
+    """Atributos que la fuente entrega como dato estructurado, no como texto.
+
+    Son los que escribe `semillas.yaml` en `declarados` más los que se deducen de la semilla.
+    Es el mismo camino por el que entrarían los datos técnicos si la API de la tienda los expone.
+    """
+    a, e = s["atributos"], s.get("extra", {})
+    declarados = dict(s.get("declarados", {}))
+    if categoria == "ram":
+        declarados.setdefault("modulos", e["kit"][0] if "kit" in e else 1)
+        declarados.setdefault("formato_modulo", "DIMM")
+    elif categoria == "gpu" and "fuente_recomendada" in e:
+        declarados.setdefault("fuente_recomendada_w", e["fuente_recomendada"])
+    elif categoria == "almacenamiento":
+        declarados.setdefault("conexion", "M.2" if a["tipo"] in ("NVMe", "M.2 SATA") else "SATA")
+    elif categoria == "gabinete":
+        declarados.setdefault("incluye_fuente", "si" if "fuente_incluida" in e else "no")
+        if "fuente_incluida" in e:
+            declarados.setdefault("potencia_fuente_w", e["fuente_incluida"])
+    return declarados
+
+
 def _envolver_html(frases: list[str], r: random.Random) -> str:
     estilo = r.choice(["br", "p", "lista", "plano", "plano"])
     if estilo == "br":
@@ -451,6 +473,7 @@ def generar(semillas: dict, semilla: int = SEMILLA) -> tuple[list[ProductoCrudo]
             productos.append(ProductoCrudo(
                 codigo=codigo, nombre=nombre, descripcion=_envolver_html(textos, r),
                 categoria=categoria_origen, marca=marca, precio=float(s["precio"]), stock=stock,
+                atributos_declarados=_declarados(categoria, s),
             ))
             etiquetas[codigo] = {"categoria": categoria, "atributos": s["atributos"], "omitidos": omitidos}
     return productos, etiquetas

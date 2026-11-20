@@ -10,6 +10,7 @@ from langchain_core.messages import ToolMessage
 
 from agente import crear_agente, eventos
 from mcp_tienda.armado.candidatos import filtros_compatibles
+from mcp_tienda.modelos import Producto
 from tests.falsos import llamada, modelo_con, texto
 from tools import Context, crear_tools
 
@@ -85,29 +86,59 @@ def test_compatible_con_devuelve_solo_candidatos_que_encajan(cliente, catalogo):
     elegido = {"cpu": "CPU002", "ram": "RAM003", "gabinete": "GAB005"}   # AM4, DDR4, gabinete Mini-ITX
     respuesta, datos = cliente.llamar_json("buscar_productos", categoria="motherboard", compatible_con=elegido,
                                            solo_con_stock=False, limite=20)
-    assert datos["filtros_aplicados"] == {"socket": "AM4", "tipo_ram": "DDR4", "formato__en": ["Mini-ITX"]}
+    assert datos["filtros_aplicados"] == {"socket": "AM4", "generaciones": "3", "tipo_ram": "DDR4",
+                                          "formato__en": ["Mini-ITX"], "ranuras_ram__min": 1}
     assert respuesta["productos"], "hay una placa AM4 DDR4 Mini-ITX en el catálogo de prueba"
     for p in respuesta["productos"]:
         # Cada candidato, puesto en el armado, pasa las reglas que se pueden evaluar.
         reporte, _ = cliente.llamar_json("verificar_compatibilidad", motherboard=p["codigo"], **elegido)
         estados = {r["regla"]: r["estado"] for r in reporte["resultados"]}
-        assert estados["socket_cpu_placa"] == estados["tipo_ram"] == estados["formato_placa_gabinete"] == "cumple"
+        assert estados["socket_cpu_placa"] == estados["generacion_cpu_placa"] == estados["tipo_ram"] \
+            == estados["formato_placa_gabinete"] == "cumple"
 
 
 def test_filtros_compatibles_fuente_y_gpu(catalogo):
     piezas = {s: catalogo.obtener(c) for s, c in ARMADO.items()}
-    # Fuente: consumo 65 + 115 + 75 = 255 W; con 30 % de margen hacen falta 332 W.
-    assert filtros_compatibles("fuente", piezas)[0] == {"potencia_w__min": 332}
-    # GPU: lo que deja libre la fuente de 650 W y lo que entra en el gabinete.
+    # Fuente: la cuenta da (65 + 115 + 75) × 1,3 = 332 W, pero la GPU003 pide 550 W: manda lo más exigente.
+    assert filtros_compatibles("fuente", piezas)[0] == {"potencia_w__min": 550}
+    # GPU: que la fuente de 650 W alcance para lo que pide el fabricante y que entre en el gabinete.
+    # Nunca por consumo_w: el catálogo real no lo trae y el filtro dejaría afuera todas las placas.
     filtros, notas = filtros_compatibles("gpu", piezas)
-    assert filtros == {"largo_mm__max": 360, "consumo_w__max": 360} and notas == []
+    assert filtros == {"largo_mm__max": 360, "fuente_recomendada_w__max": 650} and notas == []
 
 
-def test_filtros_compatibles_avisa_si_falta_el_dato(catalogo):
-    cpu_sin_tdp = next(p for p in catalogo.buscar(categoria="cpu", solo_con_stock=False, limite=50)
-                       if p.atributos["tdp_w"] is None)
-    filtros, notas = filtros_compatibles("fuente", {"cpu": cpu_sin_tdp})
-    assert filtros == {} and "tdp_w" in notas[0]
+def test_filtros_compatibles_avisa_si_falta_el_dato():
+    cpu_sin_consumo = Producto(codigo="CPU-X", nombre="cpu", categoria="cpu", categoria_origen="cpu", precio=1,
+                               stock=1, atributos={"socket": "AM4"})
+    filtros, notas = filtros_compatibles("fuente", {"cpu": cpu_sin_consumo})
+    assert filtros == {} and "consumo_max_w" in notas[0]
+
+
+def test_candidatos_de_ram_son_siempre_dimm(catalogo):
+    filtros, _ = filtros_compatibles("ram", {"cpu": catalogo.obtener("CPU002")})
+    assert filtros == {"formato_modulo": "DIMM"}
+
+
+def test_candidatos_con_cantidades_y_segundo_disco(catalogo):
+    placa = catalogo.obtener("MOT001")   # 2 ranuras de RAM, 1 ranura M.2
+    # Dos unidades de RAM en 2 ranuras: cada producto tiene que ser de 1 módulo.
+    filtros, _ = filtros_compatibles("ram", {"motherboard": placa}, cantidades={"ram": 2})
+    assert filtros["modulos__max"] == 1
+    # La ranura M.2 ya la usa el disco principal: el segundo disco tiene que ser SATA.
+    nvme = next(p for p in catalogo.buscar(categoria="almacenamiento", solo_con_stock=False, limite=50)
+                if p.atributos["conexion"] == "M.2")
+    filtros, _ = filtros_compatibles("almacenamiento", {"motherboard": placa, "almacenamiento": nvme},
+                                     lugar="almacenamiento_extra")
+    assert filtros == {"conexion": "SATA"}
+
+
+def test_verificar_compatibilidad_con_cantidades(cliente):
+    reporte, _ = cliente.llamar_json("verificar_compatibilidad", **ARMADO, cantidades={"ram": 2})
+    precio_ram = next(p for p in reporte["resultados"] if p["regla"] == "ranuras_ram")
+    assert precio_ram["estado"] == "cumple" and reporte["cantidades"]["ram"] == 2
+    uno, _ = cliente.llamar_json("verificar_compatibilidad", **ARMADO)
+    _, ram = cliente.llamar_json("obtener_producto", codigo=ARMADO["ram"])
+    assert reporte["total"] == uno["total"] + ram["producto"]["precio"]
 
 
 def test_busqueda_de_texto_primero_todas_las_palabras(catalogo):

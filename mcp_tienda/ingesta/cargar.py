@@ -43,6 +43,8 @@ def procesar(crudo: ProductoCrudo) -> Producto:
         categoria = normalizar_categoria(crudo.categoria)
         descripcion = crudo.descripcion
         atributos = extraer_atributos(categoria, crudo.nombre, crudo.descripcion)
+    # Lo que la fuente entrega como dato estructurado manda sobre lo leído del texto.
+    atributos = atributos | {k: v for k, v in crudo.atributos_declarados.items() if v is not None}
     return Producto(
         codigo=crudo.codigo, nombre=crudo.nombre, descripcion=descripcion,
         categoria=categoria, categoria_origen=crudo.categoria, marca=crudo.marca,
