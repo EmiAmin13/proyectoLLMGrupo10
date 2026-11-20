@@ -1,0 +1,1955 @@
+{
+ "modelo": "ollama qwen3:4b",
+ "fecha": "2026-11-20",
+ "catalogo": "datos/catalogo_real.sqlite",
+ "casos": {
+  "rag_gama_media": [
+   {
+    "usuario": "¿Qué es una PC de gama media?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "qué es una gama media"
+      }
+     }
+    ],
+    "respuesta": "Una PC de gama media es para juegos en 1080p con calidad media o alta, programación, diseño gráfico 2D, edición de fotos y video en 1080p. No alcanza para jugar en 1440p o 4K fluido. En la tienda, cuesta entre $2.488.000 y $3.035.000. Suele tener un procesador como Intel i5 (slots 1200/1700) o AMD Ryzen 5 (AM4/AM5), 16 GB de RAM y una GPU como GTX 1650, RTX 3050 o RX 6600.",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: gamas.md",
+      "url": "rag/docs/gamas.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: reparto_presupuesto.md",
+      "url": "rag/docs/reparto_presupuesto.md"
+     }
+    ],
+    "error": null,
+    "segundos": 34.0
+   }
+  ],
+  "rag_ups": [
+   {
+    "usuario": "¿Cómo elijo una UPS para mi PC?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "UPS cómo dimensionarla"
+      }
+     }
+    ],
+    "respuesta": "Para elegir una UPS, necesitas saber cuánto consume tu PC y monitor. Por ejemplo, una PC de oficina usa 100-150 W y el monitor 20-40 W. Suma esos valores, agrega un 20-30% y elige una UPS con más watts. ¡No conectes impresoras láser ni estufas! ¿Qué equipos vas a conectar y cuántos minutos necesitas?",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     }
+    ],
+    "error": null,
+    "segundos": 34.5
+   }
+  ],
+  "rag_cable": [
+   {
+    "usuario": "¿Qué cable necesito para conectar la notebook al monitor?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "cables cuál sirve para conectar notebook al monitor"
+      }
+     }
+    ],
+    "respuesta": "Para conectar tu notebook al monitor, necesitas un cable que coincida con los puertos de ambos dispositivos. Los más comunes son:\n\n- **HDMI**: Lleva imagen y sonido. Ideal para monitores modernos.\n- **DisplayPort**: Para juegos (refrescos >144 Hz).\n- **USB-C**: Si tu notebook tiene puerto USB-C con soporte DisplayPort (suele tener el dibujo de DisplayPort o Thunderbolt).\n- **VGA**: Viejo, sin sonido; requiere adaptador activo.\n\n¿Qué puertos tiene tu notebook y el monitor? Así te digo cuál usar. 🖥️",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 27.6
+   }
+  ],
+  "rag_camara": [
+   {
+    "usuario": "¿Qué cámara me conviene para la entrada del local?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "qué características importan para cámaras de entrada en locales"
+      }
+     }
+    ],
+    "respuesta": "Para la entrada de un local (exterior), necesitas protección IP66 o IP67. ¿Quieres 1080p (suficiente) o 2K/4K? ¿Y conexión (WiFi, PoE o analógica)?",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 35.0
+   }
+  ],
+  "rag_discos": [
+   {
+    "usuario": "¿Cuál es la diferencia entre un SSD NVMe y un HDD?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "diferencia entre SSD NVMe y HDD"
+      }
+     }
+    ],
+    "respuesta": "¡Hola! La diferencia entre SSD NVMe y HDD es:\n\n- **SSD NVMe**: Más rápido, recomendado como disco principal (sistema operativo). Necesita una ranura M.2 en la placa madre que admita NVMe. Ideal para arrancar rápido.\n- **HDD**: Más lento pero barato por GB. Se usa para guardar fotos, videos o juegos. No es recomendado como disco principal porque el sistema se ralentiza.\n\n¡Importante! Si tu placa madre tiene ranuras M.2, revisa si admiten NVMe o SATA (algunas solo soportan uno). 😊",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: guia_compatibilidad.md",
+      "url": "rag/docs/guia_compatibilidad.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 17.5
+   }
+  ],
+  "rag_monitor": [
+   {
+    "usuario": "¿Qué monitor elijo para diseño gráfico?",
+    "tools": [
+     "consultar_caracteristicas",
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "monitores para diseño gráfico"
+      }
+     },
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "attributes": {
+        "panel": "IPS",
+        "resolucion": [
+         "1440p",
+         "4K"
+        ]
+       },
+       "category": "monitores"
+      }
+     }
+    ],
+    "respuesta": "No hay monitores en el catálogo con panel IPS y resolución 1440p/4K para diseño gráfico. ¿Quieres probar con otro tipo de panel (VA) o resolución (1080p)?",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 55.6
+   }
+  ],
+  "rag_compat": [
+   {
+    "usuario": "¿Cómo sé si un procesador es compatible con una motherboard?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "guía de compatibilidad procesador y motherboard"
+      }
+     }
+    ],
+    "respuesta": "Para saber si un procesador es compatible con una motherboard, verificá que tengan el **mismo socket** (ej: AM4 para AMD o LGA1700 para Intel) y que la **generación del procesador** esté en la lista de soportadas por la placa. La tienda verifica esto automáticamente con sus reglas de compatibilidad. 😊",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guia_compatibilidad.md",
+      "url": "rag/docs/guia_compatibilidad.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: gamas.md",
+      "url": "rag/docs/gamas.md"
+     }
+    ],
+    "error": null,
+    "segundos": 12.3
+   }
+  ],
+  "rag_actividad": [
+   {
+    "usuario": "¿Qué componente importa más para editar video?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "qué componente importa más para edición de video"
+      }
+     }
+    ],
+    "respuesta": "La memoria RAM (32 GB) es el componente más importante para editar video, ya que los archivos son pesados y necesitan mucha memoria para no ralentizarse. 🖥️",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 18.4
+   }
+  ],
+  "rag_ups_vs_estab": [
+   {
+    "usuario": "¿Cuál es la diferencia entre una UPS y un estabilizador?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "diferencia entre UPS y estabilizador"
+      }
+     }
+    ],
+    "respuesta": "Una UPS (SAI) mantiene tu PC encendida unos minutos cuando hay cortada de luz para guardar el trabajo y apagar bien. Un estabilizador, por otro lado, corrige la tensión eléctrica pero **no** protege si se corta la luz: la PC se apaga igual. \n\nPara elegir una UPS, calcula los watts que usa tu PC y monitor, sumale un 20-30% y elige una cuyo **watts** superen ese número (no los VA). 😊",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     }
+    ],
+    "error": null,
+    "segundos": 14.6
+   }
+  ],
+  "web_fortnite": [
+   {
+    "usuario": "¿Qué requisitos tiene Fortnite y en qué gama de PC entra?",
+    "tools": [
+     "buscar_especificaciones_web"
+    ],
+    "args": [
+     {
+      "tool": "buscar_especificaciones_web",
+      "args": {
+       "consulta": "requisitos mínimos y recomendados Fortnite PC"
+      }
+     }
+    ],
+    "respuesta": "Fortnite requiere al menos **8 GB de RAM** y **30 GB de espacio en disco**. Para una experiencia fluida, se recomienda una GPU como la **GTX 960** (gama media) y un procesador como el **Core i5-7300U** (gama baja). \n\nSegún la tabla de referencias de la tienda, Fortnite entra en la **gama media** debido a los requisitos recomendados (GTX 960). Los requisitos mínimos (Core i3-3225) no tienen una gama definida en la tabla, pero los requisitos recomendados determinan que el juego pertenece a la gama media.\n\nURLs consultados:  \n[1] https://technical.city/es/system-requirements/fortnite  \n[2] https://learn.microsoft.com/es-es/answers/questions/3730597/jugar-fortnite-windows-10  \n[3] https://learn.microsoft.com/es-mx/answers/questions/3730597/jugar-fortnite-windows-10  \n[4] https://learn.microsoft.com/es-es/answers/questions/4254981/amd-radeon-no-satisface-los-requisitos-m-nimos-*-w",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Requisitos del sistema Fortnite: ¿Puede ejecutarlo?",
+      "url": "https://technical.city/es/system-requirements/fortnite"
+     },
+     {
+      "turn": 1,
+      "title": "Jugar Fortnite ≈ Windows 10 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-es/answers/questions/3730597/jugar-fortnite-windows-10"
+     },
+     {
+      "turn": 1,
+      "title": "Jugar Fortnite ≈ Windows 10 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-mx/answers/questions/3730597/jugar-fortnite-windows-10"
+     },
+     {
+      "turn": 1,
+      "title": "AMD Radeon no satisface los requisitos mínimos * Windows 11 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-es/answers/questions/4254981/amd-radeon-no-satisface-los-requisitos-m-nimos-*-w"
+     }
+    ],
+    "error": null,
+    "segundos": 23.8
+   }
+  ],
+  "web_autocad": [
+   {
+    "usuario": "¿Qué PC necesito para usar AutoCAD? Decime los requisitos.",
+    "tools": [
+     "buscar_especificaciones_web"
+    ],
+    "args": [
+     {
+      "tool": "buscar_especificaciones_web",
+      "args": {
+       "consulta": "requisitos mínimos y recomendados AutoCAD"
+      }
+     }
+    ],
+    "respuesta": "Para AutoCAD necesitas:\n- **Procesador**: 2,5-2,9 GHz con 8 núcleos lógicos (base), recomendado 3+ GHz (base) y 4+ GHz (turbo)\n- **RAM**: 8 GB mínimo, 32 GB recomendado\n- **Tarjeta gráfica**: 2 GB mínimo (ancho de banda 29 GB/s y DirectX 11), recomendado 8 GB (ancho de banda 106 GB/s y DirectX 12)\n- **Sistema operativo**: Windows 10 o 11 (64 bits)\n\nLos requisitos más detallados están en [1](https://www.autodesk.com/es/support/technical/article/caas/sfdcarticles/sfdcarticles/ESP/System-requirements-for-AutoCAD-2026-including-Specialized-Toolsets.html) y [2](https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/System-requirements-for-AutoCAD-2027-including-Specialized-Toolsets.html). \n\n¿Querés armar una PC con estos requisitos? 😊",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Requisitos del sistema de AutoCAD 2026 including Specialized Toolsets",
+      "url": "https://www.autodesk.com/es/support/technical/article/caas/sfdcarticles/sfdcarticles/ESP/System-requirements-for-AutoCAD-2026-including-Specialized-Toolsets.html"
+     },
+     {
+      "turn": 1,
+      "title": "System requirements for AutoCAD 2027 including Specialized Toolsets",
+      "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/System-requirements-for-AutoCAD-2027-including-Specialized-Toolsets.html"
+     },
+     {
+      "turn": 1,
+      "title": "System requirements for AutoCAD 2026 including Specialized Toolsets",
+      "url": "https://www.autodesk.com/support/technical/article/caas/sfdcarticles/sfdcarticles/System-requirements-for-AutoCAD-2026-including-Specialized-Toolsets.html"
+     },
+     {
+      "turn": 1,
+      "title": "Autodesk AutoCAD 2026 | Obtener precios y comprar el software AutoCAD oficial",
+      "url": "https://www.autodesk.com/es/products/autocad/overview"
+     }
+    ],
+    "error": null,
+    "segundos": 20.4
+   }
+  ],
+  "web_cyberpunk": [
+   {
+    "usuario": "¿Qué placa de video necesito para jugar Cyberpunk 2077?",
+    "tools": [
+     "buscar_especificaciones_web"
+    ],
+    "args": [
+     {
+      "tool": "buscar_especificaciones_web",
+      "args": {
+       "consulta": "requisitos mínimos y recomendados Cyberpunk 2077 PC"
+      }
+     }
+    ],
+    "respuesta": "Para jugar Cyberpunk 2077 con una experiencia recomendada necesitas una tarjeta gráfica de gama alta, como la NVIDIA GeForce RTX 2060 Super, la AMD Radeon RX 5700 XT o la Arc A770. Sin embargo, en la tienda actualmente no hay stock de estos modelos. Te sugerimos buscar alternativas en la gama alta, como la NVIDIA GeForce RTX 3060 o la AMD Radeon RX 6800 XT, que cumplen con los requisitos mínimos y recomendados para el juego.",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Requisitos del sistema Cyberpunk 2077: ¿Puede ejecutarlo?",
+      "url": "https://technical.city/es/system-requirements/cyberpunk-2077"
+     },
+     {
+      "turn": 1,
+      "title": "«Cyberpunk 2077» en Steam",
+      "url": "https://store.steampowered.com/app/1091500/Cyberpunk_2077?l=spanish"
+     },
+     {
+      "turn": 1,
+      "title": "Cyberpunk 2077",
+      "url": "https://store.epicgames.com/p/cyberpunk-2077?lang=es-ES"
+     },
+     {
+      "turn": 1,
+      "title": "Dispatch system requirements | Can I Run Dispatch",
+      "url": "https://www.systemrequirementslab.com/cyri/requirements/dispatch/28398"
+     }
+    ],
+    "error": null,
+    "segundos": 41.1
+   }
+  ],
+  "cat_ups": [
+   {
+    "usuario": "Busco una UPS para una PC de 500 W",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "cómo dimensionar una UPS para una PC de 500 W"
+      }
+     }
+    ],
+    "respuesta": "Para una PC de 500 W, necesitas una UPS con al menos **650 W (real)** o **1080 VA**. Busca modelos con autonomía de **5-10 minutos** para guardar trabajo y apagar correctamente.",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: guia_compatibilidad.md",
+      "url": "rag/docs/guia_compatibilidad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 68.5
+   }
+  ],
+  "cat_hdmi": [
+   {
+    "usuario": "Necesito un cable HDMI de 2 metros",
+    "tools": [
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "HDMI",
+       "categoria": "cables",
+       "atributos": {
+        "conector_a": "HDMI",
+        "largo_m": 2
+       }
+      }
+     }
+    ],
+    "respuesta": "¡Hola! Aquí tienes los cables HDMI de 2 metros disponibles:\n\n1. CEXHD2 - $15.950 - 7 unidades  \n2. CHD02M - $6.950 - 126 unidades  \n3. MHDAHD - $19.450 - 5 unidades  \n4. GIR2.0 - $28.950 - 3 unidades  \n5. NI202M - $14.950 - 8 unidades",
+    "fuentes": [],
+    "error": null,
+    "segundos": 46.0
+   }
+  ],
+  "cat_ssd": [
+   {
+    "usuario": "Quiero un SSD de 1 TB",
+    "tools": [
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "SSD",
+       "categoria": "almacenamiento",
+       "atributos": {
+        "capacidad_gb": 1024
+       }
+      }
+     }
+    ],
+    "respuesta": "No hay SSDs de 1 TB en stock. ¿Querés probar con otro tamaño o tipo?",
+    "fuentes": [],
+    "error": null,
+    "segundos": 18.2
+   }
+  ],
+  "cat_camara": [
+   {
+    "usuario": "Mostrame cámaras de seguridad para exterior",
+    "tools": [
+     "consultar_caracteristicas",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "qué características son importantes para cámaras de seguridad exteriores"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "opciones": [
+        "1080p",
+        "2K",
+        "4K"
+       ],
+       "pregunta": "¿Qué resolución necesitas para la cámara?"
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Qué resolución necesitas para la cámara? ['1080p', '2K', '4K']",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 41.6
+   }
+  ],
+  "cat_vago": [
+   {
+    "usuario": "Quiero un cable",
+    "tools": [
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Qué tipo de cable necesitas?",
+       "opciones": [
+        "HDMI",
+        "USB-C",
+        "VGA",
+        "RJ45"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Qué tipo de cable necesitas? ['HDMI', 'USB-C', 'VGA', 'RJ45']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 4.7
+   },
+   {
+    "usuario": "HDMI",
+    "tools": [
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "HDMI",
+       "categoria": "cables",
+       "atributos": {
+        "conector_a": "HDMI"
+       },
+       "limite": 3
+      }
+     }
+    ],
+    "respuesta": "¡Claro! Aquí tienes los cables HDMI disponibles:\n\n1. **HDMIX2**: SPLITTER HDMI COMPACTO 1M x2H (8450 $, 1 unidad)  \n2. **MLC294**: CABLE miniHDMI a HDMI MEGALITE 1,5m (11450 $, 9 unidades)  \n3. **NM-C97**: EXTENSOR HDMI WLESS 30mts RxTx NETMAK (134950 $, 4 unidades)  \n\n⚠️ Hay 121 productos que no informan el dato filtrado (no se sabe si cumplen).",
+    "fuentes": [],
+    "error": null,
+    "segundos": 28.6
+   }
+  ],
+  "cat_combo": [
+   {
+    "usuario": "¿Cómo elijo una UPS para mi PC?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "UPS cómo dimensionarla"
+      }
+     }
+    ],
+    "respuesta": "Para elegir una UPS, primero calcula cuántos watts consume tu PC y monitor (ej: una PC de oficina usa 100-150 W, monitor 20-40 W). Suma esos valores, agrega un margen del 20-30% y elige una UPS cuyos watts superen ese número. No conectes impresoras láser ni estufas, ya que pueden sobrecargarla. La autonomía (minutos) depende de la batería: para guardar trabajo, 5-10 minutos son suficientes. (Fuente: guias_de_compra.md)",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     }
+    ],
+    "error": null,
+    "segundos": 14.7
+   },
+   {
+    "usuario": "Mostrame las que tengan en stock",
+    "tools": [
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "ups",
+       "categoria": "ups",
+       "solo_con_stock": true,
+       "limite": 5
+      }
+     }
+    ],
+    "respuesta": "¡Claro! Aquí tienes las UPS en stock:\n\n1. **Código**: MINUPS - *UPS FORZA MINI P/ROUTER + POWERBANK* - **$64.950** - Stock: 3  \n2. **Código**: NE650A - *UPS TRV NEO 650A 650VA OFF-LINE* - **$119.950** - Stock: 2  \n3. **Código**: NE850A - *UPS TRV NEO 850A 850VA OFF-LINE* - **$154.950** - Stock: 2  \n4. **Código**: APC550 - *UPS APC BACK 550VA INTERACT* - **$254.950** - Stock: 1  \n5. **Código**: LY12LE - *UPS LYONN 1200VA INTERACT LCD* - **$314.950** - Stock: 2  \n\n¿Necesitas ayuda para elegir una según tu consumo? 😊",
+    "fuentes": [],
+    "error": null,
+    "segundos": 33.5
+   }
+  ],
+  "armado_juegos": [
+   {
+    "usuario": "Quiero armar una PC para jugar",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {}
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿En qué pantalla vas a jugar?",
+       "opciones": [
+        "Un monitor común (1080p)",
+        "Un monitor 2K (1440p)",
+        "Un televisor o monitor 4K",
+        "No sé"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿En qué pantalla vas a jugar? ['Un monitor común (1080p)', 'Un monitor 2K (1440p)', 'Un televisor o monitor 4K', 'No sé']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Un monitor común (1080p)",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Un monitor común (1080p)"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Además vas a transmitir mientras jugás (Twitch, YouTube)?",
+       "opciones": [
+        "Sí",
+        "No"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Además vas a transmitir mientras jugás (Twitch, YouTube)? ['Sí', 'No']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)?",
+       "opciones": [
+        "Sí, muchos",
+        "Lo normal"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)? ['Sí, muchos', 'Lo normal']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí, muchos",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí, muchos"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Guardás muchas fotos, videos o juegos pesados?",
+       "opciones": [
+        "Sí, muchos",
+        "No tanto"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Guardás muchas fotos, videos o juegos pesados? ['Sí, muchos', 'No tanto']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí, muchos",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí, muchos"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Pensás mejorarla más adelante (sumar memoria u otro disco)?",
+       "opciones": [
+        "Sí",
+        "No"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Pensás mejorarla más adelante (sumar memoria u otro disco)? ['Sí', 'No']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "opciones": [
+        "Gama alta ($5.274.000 - $6.349.000)",
+        "Otro monto"
+       ],
+       "pregunta": "¿Cuánto quiere gastar en la PC?"
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Cuánto quiere gastar en la PC? ['Gama alta ($5.274.000 - $6.349.000)', 'Otro monto']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 16.5
+   },
+   {
+    "usuario": "Gama alta ($5.274.000 - $6.349.000)",
+    "tools": [
+     "iniciar_configuracion",
+     "iniciar_configuracion",
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "iniciar_configuracion",
+      "args": {
+       "perfil_uso": "streaming",
+       "presupuesto": "5274000"
+      }
+     },
+     {
+      "tool": "iniciar_configuracion",
+      "args": {
+       "perfil_uso": "streaming",
+       "presupuesto": "5274000"
+      }
+     },
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {}
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu procesador (presupuesto restante: $ 5.274.000):",
+       "opciones": [
+        "CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]",
+        "CPU AMD RYZEN 7 9700X S/COOL AM5 — $ 789.950 · AM5 8 núcl. [R7970X]",
+        "CPU INTEL CORE I7 14700 RAPTORLAKE 1700 — $ 899.950 · LGA1700 20 núcl. [I14700]",
+        "CPU INTEL CORE I7 14700K RAPTORLAKE 1700 — $ 999.950 · LGA1700 20 núcl. [14700K]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu procesador (presupuesto restante: $ 5.274.000): ['CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]', 'CPU AMD RYZEN 7 9700X S/COOL AM5 — $ 789.950 · AM5 8 núcl. [R7970X]', 'CPU INTEL CORE I7 14700 RAPTORLAKE 1700 — $ 899.950 · LGA1700 20 núcl. [I14700]', 'CPU INTEL CORE I7 14700K RAPTORLAKE 1700 — $ 999.950 · LGA1700 20 núcl. [14700K]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 40.8
+   },
+   {
+    "usuario": "CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu placa madre (presupuesto restante: $ 4.904.050):",
+       "opciones": [
+        "MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]",
+        "MB.GIGABYTE B650M D3HP D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65D3H]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu placa madre (presupuesto restante: $ 4.904.050): ['MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]', 'MB.GIGABYTE B650M D3HP D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65D3H]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu memoria RAM (presupuesto restante: $ 4.624.100):",
+       "opciones": [
+        "32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]",
+        "16GB DDR5,5600 HIKER HIKSEMI — 2× $ 639.950 = $ 1.279.900 · 32 GB DDR5 [1656HI]",
+        "16GB DDR5,5600 VENGEANCE BLACK CORSAIR — 2× $ 699.950 = $ 1.399.900 · 32 GB DDR5 [1656CO]",
+        "16GB DDR5,6000 FURY BEAST BLACK — 2× $ 819.950 = $ 1.639.900 · 32 GB DDR5 [K16DD5]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu memoria RAM (presupuesto restante: $ 4.624.100): ['32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]', '16GB DDR5,5600 HIKER HIKSEMI — 2× $ 639.950 = $ 1.279.900 · 32 GB DDR5 [1656HI]', '16GB DDR5,5600 VENGEANCE BLACK CORSAIR — 2× $ 699.950 = $ 1.399.900 · 32 GB DDR5 [1656CO]', '16GB DDR5,6000 FURY BEAST BLACK — 2× $ 819.950 = $ 1.639.900 · 32 GB DDR5 [K16DD5]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu disco principal (presupuesto restante: $ 3.554.150):",
+       "opciones": [
+        "D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]",
+        "D.SSD M.2 PCIe. 1TB RENEGADE G5 KINGS — $ 999.950 · NVMe 1000 GB [FY1TG5]",
+        "D.SSD M.2 PCIe. 2TB BLACK SN7100 W.D — $ 1.079.950 · NVMe 2000 GB [71002T]",
+        "D.SSD M.2 PCIe. 2TB RENEGADE C/DISIP — $ 1.299.950 · NVMe 2000 GB [FRE2TD]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu disco principal (presupuesto restante: $ 3.554.150): ['D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]', 'D.SSD M.2 PCIe. 1TB RENEGADE G5 KINGS — $ 999.950 · NVMe 1000 GB [FY1TG5]', 'D.SSD M.2 PCIe. 2TB BLACK SN7100 W.D — $ 1.079.950 · NVMe 2000 GB [71002T]', 'D.SSD M.2 PCIe. 2TB RENEGADE C/DISIP — $ 1.299.950 · NVMe 2000 GB [FRE2TD]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu segundo disco (presupuesto restante: $ 3.114.200):",
+       "opciones": [
+        "D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]",
+        "D.DURO SATA3. 4TB 256MB SKYHAWK SEAGATE — $ 444.950 · HDD 4000 GB [SG4T25]",
+        "D.DURO SATA3. 4TB 256MB IRONWOLF SEAGAT — $ 494.950 · HDD 4000 GB [4TW256]",
+        "D.DURO SATA3. 6TB 64MB PURPLE W.D — $ 649.950 · HDD 6000 GB [WDPU6T]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu segundo disco (presupuesto restante: $ 3.114.200): ['D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]', 'D.DURO SATA3. 4TB 256MB SKYHAWK SEAGATE — $ 444.950 · HDD 4000 GB [SG4T25]', 'D.DURO SATA3. 4TB 256MB IRONWOLF SEAGAT — $ 494.950 · HDD 4000 GB [4TW256]', 'D.DURO SATA3. 6TB 64MB PURPLE W.D — $ 649.950 · HDD 6000 GB [WDPU6T]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu placa de video (presupuesto restante: $ 2.864.250): Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»).",
+       "opciones": [
+        "PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]",
+        "PL.VIDEO GF RTX5060TI 8G/D7/3F/OC — $ 1.379.950 · 8 GB VRAM · sin datos [56TI3F]",
+        "PL.VIDEO GF RTX3080TI 12G/D6/3F — $ 1.579.950 · 12 GB VRAM · sin datos [38TI3F]",
+        "PL.VIDEO GF RTX5070 12G/D7/2F/OC — $ 1.899.950 · 12 GB VRAM · sin datos [50702F]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu placa de video (presupuesto restante: $ 2.864.250): Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»). ['PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]', 'PL.VIDEO GF RTX5060TI 8G/D7/3F/OC — $ 1.379.950 · 8 GB VRAM · sin datos [56TI3F]', 'PL.VIDEO GF RTX3080TI 12G/D6/3F — $ 1.579.950 · 12 GB VRAM · sin datos [38TI3F]', 'PL.VIDEO GF RTX5070 12G/D7/2F/OC — $ 1.899.950 · 12 GB VRAM · sin datos [50702F]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Propuesta para gabinete (presupuesto restante: $ 1.684.300): ¿aceptás esta opción o querés ver otras? Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»).",
+       "opciones": [
+        "Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]",
+        "Ver otras opciones"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Propuesta para gabinete (presupuesto restante: $ 1.684.300): ¿aceptás esta opción o querés ver otras? Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»). ['Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]', 'Ver otras opciones']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Propuesta para fuente (presupuesto restante: $ 1.289.350): ¿aceptás esta opción o querés ver otras?",
+       "opciones": [
+        "Aceptar: FTE PC GAMEMAX 700W — $ 109.950 · 700 W [GVP700]",
+        "Ver otras opciones"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Propuesta para fuente (presupuesto restante: $ 1.289.350): ¿aceptás esta opción o querés ver otras? ['Aceptar: FTE PC GAMEMAX 700W — $ 109.950 · 700 W [GVP700]', 'Ver otras opciones']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Aceptar: FTE PC GAMEMAX 700W — $ 109.950 · 700 W [GVP700]",
+    "tools": [
+     "siguiente_paso_armado"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "Aceptar: FTE PC GAMEMAX 700W — $ 109.950 · 700 W [GVP700]"
+      }
+     }
+    ],
+    "respuesta": "¡Tu PC está listo! El armado completo tiene un total de **$4.094.600** (dentro del presupuesto de **$5.274.000**). Los componentes son:  \n- CPU AMD RYZEN 5 8400F  \n- Motherboard ASUS PRIME B650M-A II  \n- 32GB DDR5 RAM  \n- GPU RTX 5060 8GB  \n- SSD 1TB M.2 PCIe  \n- HDD 1TB SATA3  \n\n**Nota:** La GPU y el gabinete no informan atributos clave (*largo_mm* y *largo_max_gpu_mm*). Puedes ajustar cualquier pieza con **Cambiar** o confirmar el pedido con **Confirmar pedido**.",
+    "fuentes": [],
+    "error": null,
+    "segundos": 18.7
+   }
+  ],
+  "x_web_rag": [
+   {
+    "usuario": "Quiero jugar Fortnite. ¿Qué gama de PC necesito y qué significa esa gama?",
+    "tools": [
+     "buscar_especificaciones_web"
+    ],
+    "args": [
+     {
+      "tool": "buscar_especificaciones_web",
+      "args": {
+       "consulta": "requisitos mínimos y recomendados Fortnite PC"
+      }
+     }
+    ],
+    "respuesta": "La gama recomendada para jugar Fortnite de manera fluida es **media** (precio aproximado: **$2.488M - $3.035M**). \n\n**¿Qué significa esta gama?**  \nEs la categoría de PC que equilibra rendimiento y costo para juegos como Fortnite. En esta gama:  \n- La CPU y GPU son suficientes para ejecutar el juego a altas resoluciones (ej.: 1920×1080 a 60 FPS) sin problemas.  \n- No es la más potente (como la gama alta o premium), pero evita costos excesivos.  \n- Es ideal para usuarios que buscan un equilibrio entre rendimiento y presupuesto, sin necesidad de componentes de gama superior.  \n\nLos requisitos recomendados de Fortnite (procesador Core i5-7300U y GPU GTX 960) caen exactamente en esta gama, por lo que es la opción más adecuada para disfrutar del juego sin sacrificar demasiado en el presupuesto. \n\n⚠️ *Nota:* Los modelos específicos mencionados (Core i5-7300U, GTX 960) no están en stock en la tienda, pero existen alternativas de gama media que cumplen con los requisitos.",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Requisitos del sistema Fortnite: ¿Puede ejecutarlo?",
+      "url": "https://technical.city/es/system-requirements/fortnite"
+     },
+     {
+      "turn": 1,
+      "title": "Jugar Fortnite ≈ Windows 10 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-es/answers/questions/3730597/jugar-fortnite-windows-10"
+     },
+     {
+      "turn": 1,
+      "title": "Jugar Fortnite ≈ Windows 10 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-mx/answers/questions/3730597/jugar-fortnite-windows-10"
+     },
+     {
+      "turn": 1,
+      "title": "AMD Radeon no satisface los requisitos mínimos * Windows 11 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-es/answers/questions/4254981/amd-radeon-no-satisface-los-requisitos-m-nimos-*-w"
+     }
+    ],
+    "error": null,
+    "segundos": 32.6
+   }
+  ],
+  "x_armado_fortnite": [
+   {
+    "usuario": "Quiero armar una PC para jugar Fortnite",
+    "tools": [
+     "buscar_especificaciones_web",
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "buscar_especificaciones_web",
+      "args": {
+       "consulta": "requisitos mínimos y recomendados Fortnite PC"
+      }
+     },
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {}
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Busqué los requisitos de requisitos mínimos y recomendados Fortnite PC: piden una PC de gama media. ¿En qué pantalla vas a jugar?",
+       "opciones": [
+        "Un monitor común (1080p)",
+        "Un monitor 2K (1440p)",
+        "Un televisor o monitor 4K",
+        "No sé"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Busqué los requisitos de requisitos mínimos y recomendados Fortnite PC: piden una PC de gama media. ¿En qué pantalla vas a jugar? ['Un monitor común (1080p)', 'Un monitor 2K (1440p)', 'Un televisor o monitor 4K', 'No sé']",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Requisitos del sistema Fortnite: ¿Puede ejecutarlo?",
+      "url": "https://technical.city/es/system-requirements/fortnite"
+     },
+     {
+      "turn": 1,
+      "title": "Jugar Fortnite ≈ Windows 10 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-es/answers/questions/3730597/jugar-fortnite-windows-10"
+     },
+     {
+      "turn": 1,
+      "title": "Jugar Fortnite ≈ Windows 10 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-mx/answers/questions/3730597/jugar-fortnite-windows-10"
+     },
+     {
+      "turn": 1,
+      "title": "AMD Radeon no satisface los requisitos mínimos * Windows 11 - Microsoft Q&A",
+      "url": "https://learn.microsoft.com/es-es/answers/questions/4254981/amd-radeon-no-satisface-los-requisitos-m-nimos-*-w"
+     }
+    ],
+    "error": null,
+    "segundos": 4.3
+   },
+   {
+    "usuario": "Un monitor común (1080p)",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Un monitor común (1080p)"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Además vas a transmitir mientras jugás (Twitch, YouTube)?",
+       "opciones": [
+        "Sí",
+        "No"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Además vas a transmitir mientras jugás (Twitch, YouTube)? ['Sí', 'No']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)?",
+       "opciones": [
+        "Sí, muchos",
+        "Lo normal"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)? ['Sí, muchos', 'Lo normal']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   }
+  ],
+  "x_armado_pregunta": [
+   {
+    "usuario": "Quiero armar una PC para jugar",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {}
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿En qué pantalla vas a jugar?",
+       "opciones": [
+        "Un monitor común (1080p)",
+        "Un monitor 2K (1440p)",
+        "Un televisor o monitor 4K",
+        "No sé"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿En qué pantalla vas a jugar? ['Un monitor común (1080p)', 'Un monitor 2K (1440p)', 'Un televisor o monitor 4K', 'No sé']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Un monitor común (1080p)",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Un monitor común (1080p)"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Además vas a transmitir mientras jugás (Twitch, YouTube)?",
+       "opciones": [
+        "Sí",
+        "No"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Además vas a transmitir mientras jugás (Twitch, YouTube)? ['Sí', 'No']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "¿Cuál es la diferencia entre DDR4 y DDR5?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "diferencia entre DDR4 y DDR5"
+      }
+     }
+    ],
+    "respuesta": "DDR4 y DDR5 no se pueden intercambiar. La memoria tiene que ser del tipo que la placa madre admita (DIMM para escritorios). En la gama media para juegos, usamos 16 GB (DDR4 o DDR5). Si quieres más velocidad, el DDR5 es mejor, pero necesitas una placa madre compatible. ¿Quieres ayudar a elegir la placa madre?",
+    "fuentes": [
+     {
+      "turn": 3,
+      "title": "Documentación: guia_compatibilidad.md",
+      "url": "rag/docs/guia_compatibilidad.md"
+     },
+     {
+      "turn": 3,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     },
+     {
+      "turn": 3,
+      "title": "Documentación: gamas.md",
+      "url": "rag/docs/gamas.md"
+     },
+     {
+      "turn": 3,
+      "title": "Documentación: reparto_presupuesto.md",
+      "url": "rag/docs/reparto_presupuesto.md"
+     }
+    ],
+    "error": null,
+    "segundos": 14.5
+   }
+  ],
+  "x_armado_explica": [
+   {
+    "usuario": "Quiero armar una PC para jugar",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {}
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿En qué pantalla vas a jugar?",
+       "opciones": [
+        "Un monitor común (1080p)",
+        "Un monitor 2K (1440p)",
+        "Un televisor o monitor 4K",
+        "No sé"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿En qué pantalla vas a jugar? ['Un monitor común (1080p)', 'Un monitor 2K (1440p)', 'Un televisor o monitor 4K', 'No sé']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Un monitor común (1080p)",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Un monitor común (1080p)"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Además vas a transmitir mientras jugás (Twitch, YouTube)?",
+       "opciones": [
+        "Sí",
+        "No"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Además vas a transmitir mientras jugás (Twitch, YouTube)? ['Sí', 'No']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)?",
+       "opciones": [
+        "Sí, muchos",
+        "Lo normal"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Solés tener muchos programas abiertos a la vez (navegador con muchas pestañas, Discord y un juego)? ['Sí, muchos', 'Lo normal']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí, muchos",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí, muchos"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Guardás muchas fotos, videos o juegos pesados?",
+       "opciones": [
+        "Sí, muchos",
+        "No tanto"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Guardás muchas fotos, videos o juegos pesados? ['Sí, muchos', 'No tanto']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí, muchos",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí, muchos"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Pensás mejorarla más adelante (sumar memoria u otro disco)?",
+       "opciones": [
+        "Sí",
+        "No"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Pensás mejorarla más adelante (sumar memoria u otro disco)? ['Sí', 'No']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.0
+   },
+   {
+    "usuario": "Sí",
+    "tools": [
+     "siguiente_pregunta_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_pregunta_armado",
+      "args": {
+       "respuesta": "Sí"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "opciones": [
+        "Gama alta ($5.274.000 - $6.349.000)",
+        "Otro monto"
+       ],
+       "pregunta": "¿Cuánto te gustaría gastar en la PC?"
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Cuánto te gustaría gastar en la PC? ['Gama alta ($5.274.000 - $6.349.000)', 'Otro monto']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 13.1
+   },
+   {
+    "usuario": "Gama alta ($5.274.000 - $6.349.000)",
+    "tools": [
+     "iniciar_configuracion",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "iniciar_configuracion",
+      "args": {
+       "perfil_uso": "streaming",
+       "presupuesto": "Gama alta ($5.274.000 - $6.349.000)"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "opciones": [
+        "$ 5.274.000",
+        "$ 6.349.000"
+       ],
+       "pregunta": "¿Cuánto te gustaría gastar exactamente?"
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Cuánto te gustaría gastar exactamente? ['$ 5.274.000', '$ 6.349.000']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 41.9
+   },
+   {
+    "usuario": "$ 5.274.000",
+    "tools": [
+     "iniciar_configuracion",
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "iniciar_configuracion",
+      "args": {
+       "presupuesto": 5274000,
+       "perfil_uso": "Jugar y transmitir (streaming)"
+      }
+     },
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "preferencia_marca": null
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu procesador (presupuesto restante: $ 5.274.000):",
+       "opciones": [
+        "CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]",
+        "CPU AMD RYZEN 7 9700X S/COOL AM5 — $ 789.950 · AM5 8 núcl. [R7970X]",
+        "CPU INTEL CORE I7 14700 RAPTORLAKE 1700 — $ 899.950 · LGA1700 20 núcl. [I14700]",
+        "CPU INTEL CORE I7 14700K RAPTORLAKE 1700 — $ 999.950 · LGA1700 20 núcl. [14700K]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu procesador (presupuesto restante: $ 5.274.000): ['CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]', 'CPU AMD RYZEN 7 9700X S/COOL AM5 — $ 789.950 · AM5 8 núcl. [R7970X]', 'CPU INTEL CORE I7 14700 RAPTORLAKE 1700 — $ 899.950 · LGA1700 20 núcl. [I14700]', 'CPU INTEL CORE I7 14700K RAPTORLAKE 1700 — $ 999.950 · LGA1700 20 núcl. [14700K]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.2
+   },
+   {
+    "usuario": "CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "CPU AMD RYZEN 5 8400F S/VID AM5 — $ 369.950 · AM5 6 núcl. [R8400F]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu placa madre (presupuesto restante: $ 4.904.050):",
+       "opciones": [
+        "MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]",
+        "MB.GIGABYTE B650M D3HP D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65D3H]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu placa madre (presupuesto restante: $ 4.904.050): ['MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]', 'MB.GIGABYTE B650M D3HP D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65D3H]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "MB.ASUS PRIME B650M-A II D5 mATX AM5 — $ 279.950 · AM5 DDR5 [B65MA2]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu memoria RAM (presupuesto restante: $ 4.624.100):",
+       "opciones": [
+        "32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]",
+        "16GB DDR5,5600 HIKER HIKSEMI — 2× $ 639.950 = $ 1.279.900 · 32 GB DDR5 [1656HI]",
+        "16GB DDR5,5600 VENGEANCE BLACK CORSAIR — 2× $ 699.950 = $ 1.399.900 · 32 GB DDR5 [1656CO]",
+        "16GB DDR5,6000 FURY BEAST BLACK — 2× $ 819.950 = $ 1.639.900 · 32 GB DDR5 [K16DD5]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu memoria RAM (presupuesto restante: $ 4.624.100): ['32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]', '16GB DDR5,5600 HIKER HIKSEMI — 2× $ 639.950 = $ 1.279.900 · 32 GB DDR5 [1656HI]', '16GB DDR5,5600 VENGEANCE BLACK CORSAIR — 2× $ 699.950 = $ 1.399.900 · 32 GB DDR5 [1656CO]', '16GB DDR5,6000 FURY BEAST BLACK — 2× $ 819.950 = $ 1.639.900 · 32 GB DDR5 [K16DD5]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "32GB DDR5,5600 MEMOX — $ 1.069.950 · 32 GB DDR5 [MD532G]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu disco principal (presupuesto restante: $ 3.554.150):",
+       "opciones": [
+        "D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]",
+        "D.SSD M.2 PCIe. 1TB RENEGADE G5 KINGS — $ 999.950 · NVMe 1000 GB [FY1TG5]",
+        "D.SSD M.2 PCIe. 2TB BLACK SN7100 W.D — $ 1.079.950 · NVMe 2000 GB [71002T]",
+        "D.SSD M.2 PCIe. 2TB RENEGADE C/DISIP — $ 1.299.950 · NVMe 2000 GB [FRE2TD]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu disco principal (presupuesto restante: $ 3.554.150): ['D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]', 'D.SSD M.2 PCIe. 1TB RENEGADE G5 KINGS — $ 999.950 · NVMe 1000 GB [FY1TG5]', 'D.SSD M.2 PCIe. 2TB BLACK SN7100 W.D — $ 1.079.950 · NVMe 2000 GB [71002T]', 'D.SSD M.2 PCIe. 2TB RENEGADE C/DISIP — $ 1.299.950 · NVMe 2000 GB [FRE2TD]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "D.SSD M.2 PCIe. 1TB GREEN SN3000 W.D — $ 439.950 · NVMe 1000 GB [SN301T]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu segundo disco (presupuesto restante: $ 3.114.200):",
+       "opciones": [
+        "D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]",
+        "D.DURO SATA3. 4TB 256MB SKYHAWK SEAGATE — $ 444.950 · HDD 4000 GB [SG4T25]",
+        "D.DURO SATA3. 4TB 256MB IRONWOLF SEAGAT — $ 494.950 · HDD 4000 GB [4TW256]",
+        "D.DURO SATA3. 6TB 64MB PURPLE W.D — $ 649.950 · HDD 6000 GB [WDPU6T]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu segundo disco (presupuesto restante: $ 3.114.200): ['D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]', 'D.DURO SATA3. 4TB 256MB SKYHAWK SEAGATE — $ 444.950 · HDD 4000 GB [SG4T25]', 'D.DURO SATA3. 4TB 256MB IRONWOLF SEAGAT — $ 494.950 · HDD 4000 GB [4TW256]', 'D.DURO SATA3. 6TB 64MB PURPLE W.D — $ 649.950 · HDD 6000 GB [WDPU6T]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "D.DURO 2,5\" SATA3. 1TB BLACK TRAY W.D — $ 249.950 · HDD 1000 GB [WDB1TB]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Elegí tu placa de video (presupuesto restante: $ 2.864.250): Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»).",
+       "opciones": [
+        "PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]",
+        "PL.VIDEO GF RTX5060TI 8G/D7/3F/OC — $ 1.379.950 · 8 GB VRAM · sin datos [56TI3F]",
+        "PL.VIDEO GF RTX3080TI 12G/D6/3F — $ 1.579.950 · 12 GB VRAM · sin datos [38TI3F]",
+        "PL.VIDEO GF RTX5070 12G/D7/2F/OC — $ 1.899.950 · 12 GB VRAM · sin datos [50702F]"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Elegí tu placa de video (presupuesto restante: $ 2.864.250): Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»). ['PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]', 'PL.VIDEO GF RTX5060TI 8G/D7/3F/OC — $ 1.379.950 · 8 GB VRAM · sin datos [56TI3F]', 'PL.VIDEO GF RTX3080TI 12G/D6/3F — $ 1.579.950 · 12 GB VRAM · sin datos [38TI3F]', 'PL.VIDEO GF RTX5070 12G/D7/2F/OC — $ 1.899.950 · 12 GB VRAM · sin datos [50702F]']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "PL.VIDEO GF RTX5060 8G/D7/2F/OC — $ 1.179.950 · 8 GB VRAM · sin datos [50602F]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Propuesta para gabinete (presupuesto restante: $ 1.684.300): ¿aceptás esta opción o querés ver otras? Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»).",
+       "opciones": [
+        "Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]",
+        "Ver otras opciones"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Propuesta para gabinete (presupuesto restante: $ 1.684.300): ¿aceptás esta opción o querés ver otras? Algunas opciones tienen atributos sin datos en el catálogo (marcadas como «sin datos»). ['Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]', 'Ver otras opciones']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]",
+    "tools": [
+     "siguiente_paso_armado",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "siguiente_paso_armado",
+      "args": {
+       "eleccion": "Aceptar: GAB.TT CTE E600 MX BLACK S/FT — $ 394.950 · E-ATX/ATX · sin datos [E60MXB]"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "Propuesta para fuente (presupuesto restante: $ 1.289.350): ¿aceptás esta opción o querés ver otras?",
+       "opciones": [
+        "Aceptar: FTE PC GAMEMAX 700W — $ 109.950 · 700 W [GVP700]",
+        "Ver otras opciones"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] Propuesta para fuente (presupuesto restante: $ 1.289.350): ¿aceptás esta opción o querés ver otras? ['Aceptar: FTE PC GAMEMAX 700W — $ 109.950 · 700 W [GVP700]', 'Ver otras opciones']",
+    "fuentes": [],
+    "error": null,
+    "segundos": 0.1
+   },
+   {
+    "usuario": "¿Por qué elegiste esa placa de video? ¿Alcanza para 1080p?",
+    "tools": [
+     "consultar_caracteristicas"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "¿Alcanza la placa RTX5060 para 1080p en juegos?"
+      }
+     }
+    ],
+    "respuesta": "La placa RTX 5060 pertenece a la **gama alta**, lo que significa que **sí alcanza perfectamente para jugar en 1080p** con calidad media o alta. Según la guía de compatibilidad (fuentes: tabla_cpu_gpu_por_gama.md y caracteristicas_por_actividad.md), esta gama es suficiente para la mayoría de los juegos actuales en 1080p, incluyendo competitivos como *Valorant* y *Fortnite*. A diferencia de la gama media (que requiere plazas como la RTX 5050), la gama alta permite mejores rendimientos y configuraciones avanzadas sin comprometer la resolución. \n\n✅ **Conclusión**: Sí, alcanza 1080p con fluidez y calidad media/alta.",
+    "fuentes": [
+     {
+      "turn": 16,
+      "title": "Documentación: tabla_cpu_gpu_por_gama.md",
+      "url": "rag/docs/tabla_cpu_gpu_por_gama.md"
+     },
+     {
+      "turn": 16,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     },
+     {
+      "turn": 16,
+      "title": "Documentación: gamas.md",
+      "url": "rag/docs/gamas.md"
+     }
+    ],
+    "error": null,
+    "segundos": 68.6
+   }
+  ],
+  "x_ssd": [
+   {
+    "usuario": "Mostrame discos SSD NVMe",
+    "tools": [
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "NVMe",
+       "categoria": "almacenamiento",
+       "atributos": {
+        "tipo": "NVMe"
+       }
+      }
+     }
+    ],
+    "respuesta": "¡Claro! Aquí los SSD NVMe disponibles:\n\n1. **NV3500**: 500GB, $249.950, stock 9  \n2. **NV31TB**: 1TB, $439.950, stock 11  \n3. **KC3050**: 512GB, $469.950, stock 1  \n4. **KC302T**: 2TB, $1.189.950, stock 2  \n5. **M256HI**: 256GB, $149.950, stock 53",
+    "fuentes": [],
+    "error": null,
+    "segundos": 55.6
+   }
+  ],
+  "x_monitor": [
+   {
+    "usuario": "Mostrame monitores para diseño gráfico",
+    "tools": [
+     "consultar_caracteristicas",
+     "buscar_productos",
+     "buscar_productos",
+     "preguntar_al_usuario"
+    ],
+    "args": [
+     {
+      "tool": "consultar_caracteristicas",
+      "args": {
+       "query": "monitores para diseño gráfico"
+      }
+     },
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "monitores para diseño gráfico",
+       "categoria": "monitores",
+       "atributos": {
+        "resolucion": [
+         "1440p",
+         "4K"
+        ],
+        "tipo_panel": "IPS"
+       }
+      }
+     },
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "categoria": "otros",
+       "atributos": {
+        "resolucion": [
+         "1440p",
+         "4K"
+        ],
+        "tipo_panel": "IPS"
+       },
+       "texto": "monitores para diseño gráfico"
+      }
+     },
+     {
+      "tool": "preguntar_al_usuario",
+      "args": {
+       "pregunta": "¿Quieres que te muestre los monitores que cumplen con los requisitos para diseño gráfico (IPS, 1440p o 4K) en la tienda AMN? Si es así, ¿prefieres verlos por precio o por características específicas?",
+       "opciones": [
+        "Sí, por precio",
+        "Sí, por características",
+        "No, necesito más información"
+       ]
+      }
+     }
+    ],
+    "respuesta": "[PREGUNTA] ¿Quieres que te muestre los monitores que cumplen con los requisitos para diseño gráfico (IPS, 1440p o 4K) en la tienda AMN? Si es así, ¿prefieres verlos por precio o por características específicas? ['Sí, por precio', 'Sí, por características', 'No, necesito más información']",
+    "fuentes": [
+     {
+      "turn": 1,
+      "title": "Documentación: guias_de_compra.md",
+      "url": "rag/docs/guias_de_compra.md"
+     },
+     {
+      "turn": 1,
+      "title": "Documentación: caracteristicas_por_actividad.md",
+      "url": "rag/docs/caracteristicas_por_actividad.md"
+     }
+    ],
+    "error": null,
+    "segundos": 87.1
+   }
+  ],
+  "x_ups": [
+   {
+    "usuario": "Mostrame UPS que sirvan para una PC de 500 W",
+    "tools": [
+     "buscar_productos"
+    ],
+    "args": [
+     {
+      "tool": "buscar_productos",
+      "args": {
+       "texto": "ups",
+       "categoria": "ups",
+       "atributos": {
+        "w__min": 500
+       }
+      }
+     }
+    ],
+    "respuesta": "¡Claro! Aquí los UPS que sirven para una PC de 500 W (mínimo):\n\n1. **ES6002** - ESTABILIZADOR 6000 VA FVR-6002 FORZA - $209.950 - Stock: 1  \n2. **E1202A** - ESTABILIZADOR 1200 VA FVR-1202A FORZA - $57.950 - Stock: 14  \n3. **PWGAME** - ESTABILIZADOR 2000 VA POWERSAFE GAMER - $94.950 - Stock: 1  \n4. **E1602A** - ESTABILIZADOR 1600 VA FVR-1602A FORZA - $75.950 - Stock: 7  \n5. **E2202A** - ESTABILIZADOR 2200 VA FVR-2202A FORZA - $89.950 - Stock: 6  \n\n*Nota: 24 productos no informan el dato de potencia, así que no se sabe si cumplen.*",
+    "fuentes": [],
+    "error": null,
+    "segundos": 47.0
+   }
+  ]
+ }
+}

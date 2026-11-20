@@ -1,6 +1,8 @@
 # Asistente de compra AMN — Grupo 10
 
 Agente conversacional para tienda.amn.com.ar (Modelos de Lenguaje, UTN FRM 2026).
+
+> **Para probarlo:** en [`docs/GUIA_DE_USO.md`](docs/GUIA_DE_USO.md) están los pedidos que conviene escribir para ver cada tool en acción (RAG, búsqueda web, catálogo MCP y armado de PC), probados con el modelo local y con sus resultados.
 Qué hace y cómo trabajamos: [`CLAUDE.md`](CLAUDE.md). Plan por fases y estado: [`PLAN.md`](PLAN.md).
 
 Sigue la estructura del agente investigador que mostró la cátedra ([fmaya02/AgenteInvestigadorVerFinal](https://github.com/fmaya02/AgenteInvestigadorVerFinal)): `create_agent` de LangChain, tools con estado, memoria con `SqliteSaver`, RAG sobre Chroma, skills y UI en Streamlit (demo/banco de pruebas). `chat_lmstudio.py` está copiado de ese repositorio. Lo nuestro se suma: servidor MCP de la tienda, armado de PC, servicio HTTP + componente de chat web para la tienda y fine-tuning.
@@ -111,12 +113,15 @@ Se configura en el `.env`, sin tocar código (`model.py`):
 | Reparto del presupuesto por gama (y escribir `rag/docs/reparto_presupuesto.md`) | `uv run python -m evaluacion.reparto_presupuesto --escribir-doc` |
 | Guía de compatibilidad: regenerar el bloque de números desde las reglas | `uv run python -m mcp_tienda.armado.guia_compatibilidad --escribir-doc` |
 | Evaluación del RAG (`--solo-vectores` o experimento `--hyde`) | `uv run python -m evaluacion.rag [--solo-vectores | --hyde]` |
+| Casos de uso de la guía, de punta a punta (qué tools usa en cada turno) | `uv run python -m evaluacion.casos_de_uso [--modelo gemini]` |
 
 Para medir con un catálogo distinto del `.env`, anteponé `AMN_CATALOGO_DB=ruta/a/la/base.sqlite` al comando. Las mediciones con el modelo local tardan varios minutos por corrida.
 
 Los resultados de las evaluaciones quedan en `evaluacion/resultados/`.
 
 ### Primera prueba en la interfaz
+
+Recorrido completo, con todos los casos probados y sus limitaciones: [`docs/GUIA_DE_USO.md`](docs/GUIA_DE_USO.md).
 
 1. *«Armame una PC para jugar con $1.200.000»* → carga la skill, planifica con TODOs, entrevista por uso con botones (`preguntar_al_usuario`), valida montos (`validar_presupuesto`) y arma la configuración: aparecen las tarjetas a la derecha.
 2. *«Cambiá la placa de video por una más potente»* → cambia solo esa pieza (la configuración quedó guardada del turno anterior). También se puede con el botón **Cambiar** de la tarjeta.
