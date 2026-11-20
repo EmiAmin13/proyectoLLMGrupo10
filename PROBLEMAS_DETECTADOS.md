@@ -8,7 +8,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 **Cómo agregar uno nuevo:** copiá una entrada, poné el próximo número y completá: *Qué se vio* (lo que viste en pantalla), *Causa* (si la sabés o la sospechás), *Dónde* (archivo) e *Idea de arreglo*. Gravedad: **alta** (el agente falla o miente), **media** (funciona peor de lo esperado), **baja** (detalle).
 
-Última actualización: 2026-11-20 (paso 10 mergeado en main — falta medición con el modelo local; cerrados 10, 12, 13, 16, 17, 19, 24, 32 y 33; en curso 26, 29 y 31; nuevo problema 34).
+Última actualización: 2026-11-20 (paso 13; cerrados 4, 9, 14, 15, 25, 29, 30 y 31; decidido el 34).
 
 ---
 
@@ -19,18 +19,18 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 | 1 | El filtro `gama` no encuentra nada («21 productos no están en la tabla de gamas») | alta | `[x]` |
 | 2 | El agente inventa precios de ejemplo muy bajos al pedir el presupuesto | alta | `[x]` |
 | 3 | Las reglas de compatibilidad dan «sin datos» con el catálogo real | alta | `[x]` |
-| 4 | Faltan datos en el catálogo real (GPU, gabinete, cooler, UPS, cables) | media | `[~]` |
+| 4 | Faltan datos en el catálogo real (GPU, gabinete, cooler, UPS, cables) | media | `[x]` |
 | 5 | El RAG devuelve fragmentos de la gama equivocada | media | `[x]` |
 | 6 | Cinco documentos del RAG están vacíos | media | `[x]` |
 | 7 | El agente usa el catálogo de prueba por defecto | media | `[x]` |
 | 8 | Tras buscar requisitos en la web no ubica el juego en una gama | media | `[x]` |
-| 9 | El razonamiento del modelo local sale en inglés | baja | `[ ]` |
+| 9 | El razonamiento del modelo local sale en inglés | baja | `[x]` |
 | 10 | El detalle de «Skill armado_pc» se ve vacío en la interfaz | baja | `[x]` |
 | 11 | Gemini devuelve 503 («alta demanda») y se mostraba el error crudo | media | `[x]` |
 | 12 | Falta el selector de modelo en el servicio y en el chat web | media | `[x]` |
 | 13 | El disco secundario (SSD 2,5" o HDD) solo está en la documentación | media | `[x]` |
-| 14 | Los precios máximos de `gamas.md` están en pesos y sin cotización | baja | `[ ]` |
-| 15 | `gamas.md` tiene secciones y datos sin completar | baja | `[ ]` |
+| 14 | Los precios máximos de `gamas.md` están en pesos y sin cotización | baja | `[x]` |
+| 15 | `gamas.md` tiene secciones y datos sin completar | baja | `[x]` |
 | 16 | Reglas del system prompt mal numeradas | baja | `[x]` |
 | 17 | `CLAUDE.md` describe un alcance viejo (Streamlit como interfaz principal) | baja | `[x]` |
 | 18 | La carpeta `finetuning/` está vacía (queda para después de la presentación) | baja | `[ ]` |
@@ -40,16 +40,16 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 | 22 | La conversación no entra en el contexto del modelo: se «olvida» de la conversación vieja | alta | `[~]` |
 | 23 | El razonamiento del modelo se guarda en el historial y se reenvía en cada turno | alta | `[x]` |
 | 24 | El modelo escribe la llamada a una tool como texto JSON en vez de ejecutarla | media | `[x]` |
-| 25 | 29 modelos de CPU y GPU sin gama: decisiones pendientes del grupo | media | `[ ]` |
+| 25 | 29 modelos de CPU y GPU sin gama: decisiones pendientes del grupo | media | `[x]` |
 | 26 | El asistente pregunta la gama en vez de deducirla del uso | alta | `[~]` |
 | 27 | Ajustes de Ollama / llama.cpp para que el modelo ande más liviano | media | `[ ]` |
 | 28 | El razonamiento de `qwen3:4b` no se puede acotar | media | `[ ]` |
-| 29 | Las consultas que escribe el modelo para el RAG no se parecen a los documentos | media | `[~]` |
-| 30 | Experimento: RAG solo contra RAG con documento hipotético (HyDE) | media | `[ ]` |
-| 31 | El presupuesto que escribe el usuario no se valida | media | `[~]` |
+| 29 | Las consultas que escribe el modelo para el RAG no se parecen a los documentos | media | `[x]` |
+| 30 | Experimento: RAG solo contra RAG con documento hipotético (HyDE) | media | `[x]` |
+| 31 | El presupuesto que escribe el usuario no se valida | media | `[x]` |
 | 32 | Ante preguntas de explicación el agente no consulta la documentación y repregunta | alta | `[x]` |
 | 33 | El armado puede ofrecer piezas de plataformas viejas (socket 775, DDR3) | media | `[x]` |
-| 34 | El chat web no tiene Cambiar ni Confirmar pedido (decisión del grupo) | media | `[ ]` |
+| 34 | El chat web no tiene Cambiar ni Confirmar pedido (decisión del grupo) | media | `[~]` |
 
 ---
 
@@ -141,6 +141,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Estado:** `[~]` (2026-11-19, paso 9).
 - **Hecho:** los sockets y memorias viejas (LGA775 a 1156, AM1, AM3, FM2, DDR2, DDR3) se guardan con `valores_fuera_del_armado` en el esquema (no se listan en el prompt). Antes quedaban en nulo y las reglas daban «sin datos» en vez de «no cumple». Catálogo recargado: atributos con dato en CPU 92 → 94 %, motherboard 96 → 99 %, RAM 98 → 100 %; precios y stock iguales.
 - **Lo que sigue faltando** (productos con stock): `gpu.consumo_w` y `largo_mm` 0 %, `gabinete.largo_max_gpu_mm` 0 %, `gpu.fuente_recomendada_w` 83 % (faltan GT 210, Quadro P620 y dos RX 550), `gpu.conectores_energia` 52 %, `cooler.potencia_enfriamiento_w` 80 %, `cooler.sockets` 89 %. Son los «sin datos» que quedan en las reglas. Se pueden pedir a la tienda como campos estructurados.
+- **Cerrado como aceptado (2026-11-20):** el grupo acepta el problema. Los datos que faltan no están en el texto de la tienda y no se pueden leer por código; los tiene que cargar TodoComputación como campos estructurados (`docs/MEJORAS_API_ARMADO_PC.md`). Mientras tanto, las reglas devuelven «sin datos» y el asistente lo avisa.
 
 ## 5. El RAG devuelve fragmentos de la gama equivocada
 
@@ -221,6 +222,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Causa:** Qwen3 piensa en inglés por defecto. El prompt le pide hablar en español rioplatense, pero eso solo afecta la respuesta.
 - **Idea de arreglo:** agregar al prompt «Pensá y respondé siempre en español», o aceptar que el razonamiento es interno (el servicio para la tienda no lo expone). Con `MODEL_RAZONAMIENTO=0` no se muestra.
 - **Agregado sin medir (2026-11-20, #9):** se sumó «Pensá y razoná siempre en español, nunca en inglés.» al encabezado de `PROMPT_SISTEMA` en `agente.py`. Falta probarlo a mano con el modelo local (`qwen3:4b`).
+- **Cerrado por decisión (2026-11-20):** el razonamiento queda en inglés, que es como Qwen3 razona mejor. Se quitó la línea «Pensá y razoná siempre en español» del prompt. La respuesta al usuario sigue en español y el chat web de la tienda no muestra el razonamiento.
 
 ## 10. El detalle de «Skill armado_pc» se ve vacío
 
@@ -260,6 +262,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Qué se vio:** los precios máximos quedaron en pesos (baja $ 1.120.000, media $ 3.040.000, alta $ 5.780.000, premium más de $ 5.780.000). Originalmente estaban en dólares y no eran consistentes entre gamas.
 - **Causa:** el catálogo no trae cotización del dólar.
 - **Idea de arreglo:** definir la cotización de referencia (o el dato del precio en dólares que usa la tienda: `inbdprice`, `margenadie`, `dolar`, ver `docs/MEJORAS_API_ARMADO_PC.md`) y mostrar las dos monedas. Los valores son el techo del rango habitual del reparto del 2026-11-13: hay que recalcularlos cada vez que se regenera.
+- **Cerrado (2026-11-20):** los valores de `gamas.md` pasaron a dólares con la cotización de referencia de $ 1.576 por dólar (2026-11-20), con el equivalente en pesos al lado: baja USD 710, media USD 1.930, alta USD 3.670, premium más de USD 3.670 (típico USD 5.580). La escala que usa el asistente para comparar presupuestos sigue en pesos (reparto). Si cambia el dólar, hay que actualizar la cotización del documento y reindexar.
 
 ## 15. `gamas.md` tiene secciones y datos sin completar
 
@@ -271,6 +274,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - Los largos de placa de video (330, 360, 400 mm) y los chipsets los puse de criterio general, no salen del catálogo.
   - El precio máximo de gama baja (originalmente USD 500) fue una estimación mía.
 - **Idea de arreglo:** completar la sección, la fecha y cotejar largos y chipsets con piezas reales de la tienda.
+- **Cerrado (2026-11-20):** completados la fecha, la placa madre, la placa de video, la fuente, el gabinete y el cooler de cada gama, el «para qué alcanza» de cada una y la sección «Cómo se decide la gama de un equipo». Las piezas de ejemplo salen del catálogo con stock (chipsets B760, H610, A620, B650, B850, B860, Z890, X870; placas de video GT 1030 a RTX 5070). Reindexar con `uv run python -m rag.ingest`.
 
 ## 16. Reglas del system prompt mal numeradas
 
@@ -386,6 +390,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - RX 6600 y RTX 3080 Ti: no están en ningún criterio.
   - Procesadores viejos (socket 775, 1155, 1156, 1151) y el Xeon 5416S.
 - **Cómo se resuelve:** decidirlo con la tienda y escribir las filas en la sección «Agregados y correcciones a mano» del documento (o ampliar `CRITERIOS_GAMA` y `gamas.md`), regenerar y reindexar. Sumar también modelos viejos de requisitos de juegos (GTX 1060, Core i5-4460, Ryzen 5 1600) para el problema 8.
+- **Cerrado (2026-11-20):** filas agregadas en la sección manual de `tabla_cpu_gpu_por_gama.md`: Ultra 5 media, Ultra 7 alta, RTX 5070 alta, RTX 3080 Ti alta, RX 6600 media, GT 210 / GT 710 / GT 1030 / RX 550 / Quadro P620 baja. Quedan sin gama a propósito los procesadores de plataformas viejas (775, 1155, 1156, 1151), que no entran al armado (problema 33), y el Xeon 5416S (servidor). También se sumaron unos 80 modelos de requisitos de juegos (GTX 1060, RTX 2060, Core i5-4460, Ryzen 5 1600…) con la gama más baja de la tienda que los iguala o supera, para que menos juegos den «sin datos» (problema 8). `tabla_gamas.py` ya no lista como pendiente lo que se decidió a mano.
 
 ## 26. El asistente pregunta la gama en vez de deducirla del uso
 
@@ -496,6 +501,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Actualizado `rag_consultas.yaml` (2026-11-20, `uv run python -m evaluacion.rag`, #29):** `acierto@1` `69 % → 73 %` (`0.692 → 0.731`, 36/52 → 38/52), `acierto@4` `94 % → 98 %` (`0.942 → 0.981`, 49/52 → 51/52), fragmentos con otra gama `11 % → 11 %` (`0.106 → 0.106`). Se corrigieron solo las 2 consultas con porcentajes viejos (`16 % → 15 %` para procesador en premium y `25 % → 23 %` para RAM en alta). Las otras 2 consultas que bajaron de `acierto@1` respecto al 77 % previo siguen 2.ª (`acierto@4 = True`): en «qué disco lleva una PC de gama media», al agregarse `- Gama media, disco secundario (ssd 2,5" o hdd): 0 %` en `reparto_presupuesto.md`, ese fragmento pasó a repetir «disco»/«ssd» y superó por densidad semántica a `gamas.md` (que tiene campos vacíos); en «cuánto cuesta una PC de gama premium», al alargarse la lista de porcentajes de `reparto_presupuesto.md`, perdió peso la frase inicial de precio frente al fragmento más corto de `gamas.md` (`Valor: más de $ 5.780.000…`). Arreglo propuesto por código (en `rag/consulta.py`, sin tocar documentación a mano): desempate leve por intención (priorizar `reparto_presupuesto.md` cuando la consulta pregunta costo/porcentaje/presupuesto/reparto, y `gamas.md` ante consultas de componentes de una gama sin pedido de precio/porcentaje) o fusión híbrida vector + BM25 (RRF).
 - **Desempate por intención implementado (2026-11-20, #29):** agregado `_ordenar_por_intencion` en `rag/consulta.py` (prioriza `reparto_presupuesto.md` ante preguntas de costo/porcentaje/presupuesto y `gamas.md` ante consultas de componentes de una gama entre los fragmentos recuperados), cubierto con `tests/test_rag_secciones.py`. Falta volver a correr `uv run python -m evaluacion.rag` con Ollama (`bge-m3`) para medir el impacto real sobre las 52 consultas.
 - **Principio que ya seguimos y hay que mantener:** pocos documentos en el RAG, solo prosa. Los datos (gamas, reparto, perfiles, modelos de CPU y GPU) se resuelven por código (problemas 1, 5 y 8), para que la similitud semántica no tenga que distinguir entre muchos textos parecidos.
+- **Cerrado (2026-11-20):** con el reordenamiento por intención (`rag/consulta.py`) el acierto@1 pasó de 73 % a 92 % y el acierto@4 a 98 %. Lo que queda es opcional.
 
 ## 30. Experimento: RAG solo contra RAG con documento hipotético (HyDE)
 
@@ -512,6 +518,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   | Búsqueda actual + HyDE (`--hyde`) | 67 % (35/52) | 100 % (52/52) | 13 % | 13,22 s | `evaluacion/resultados/rag_hyde.json` |
 
 - **Conclusión:** No conviene activarlo en el asistente: aunque HyDE llevó `acierto@4` a `100 %` (52/52), bajó `acierto@1` (`73 % → 67 %`) porque su prosa genérica desplazó a `reparto_presupuesto.md` en preguntas de precios/porcentajes y sumó **+13,16 s por consulta** (`687,4 s` totales). La búsqueda actual con filtro por gama y tabla exacta ya alcanza `98 %` en `0,06 s` con menor mezcla de gamas (`11 %`).
+- **Cerrado (2026-11-20):** el experimento se hizo y HyDE no conviene: acierto@1 67 % (contra 92 % sin HyDE) y 13 s más por consulta. Se queda el RAG solo.
 
 ## 31. El presupuesto que escribe el usuario no se valida
 
@@ -524,6 +531,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Qué pasa:** el problema 2 cubre los montos que **inventa el agente**. Si el **usuario** escribe un monto que no alcanza para una PC («tengo $ 20.000») o uno ambiguo («20 lucas», «2 palos»), nadie lo verifica.
 - **Idea de arreglo (por código):** una tool, o un paso de la entrevista del problema 26, lee el monto que escribió el usuario, lo interpreta («2 palos» → $ 2.000.000) y lo compara con la escala del reparto. Si no alcanza para la gama más baja, responde «con ese monto no alcanza para una PC completa; lo mínimo es cerca de $ 919.000», con alternativas (subir el presupuesto o buscar solo una pieza). Si alcanza, devuelve la gama que entra en ese monto.
 - **Prueba:** tests con montos reales, cortos, con «mil», «lucas», «palos» y en dólares; medir con la métrica `montos_sin_respaldo` que el agente no responda con montos inventados.
+- **Cerrado (2026-11-20):** `validar_presupuesto` e `interpretar_monto` entienden jerga, números en palabras, «2,8M», «y medio» y dos montos ambiguos; el monto del primer mensaje lo toma el código (paso 12). Los dólares no se convierten.
 
 ## 32. Ante preguntas de explicación el agente no consulta la documentación y repregunta
 
@@ -555,6 +563,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Idea de arreglo:** agregar endpoints en `servicio.py` que usen las mismas funciones de `armado.py`, o dejarlo a la integración de la tienda cuando el usuario carga el armado en «Armá tu PC» o el carrito (`onConfirmarArmado`).
 
 ---
+- **Decisión del grupo (2026-11-20):** **Confirmar** genera un PDF con el presupuesto de la PC confirmada. **Cambiar** reemplaza un producto por otro compatible en el carrito que se está armando. Falta implementarlo en el chat web.
 
 ## Cosas que **no** son problemas (para no volver a investigarlas)
 
