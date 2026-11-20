@@ -187,7 +187,9 @@ def piezas_faltantes(perfil: dict | None, configuracion: dict | None) -> list[di
     if "almacenamiento" not in componentes:
         faltan.append({"lugar": "almacenamiento", "motivo": "falta el disco principal (almacenamiento)"})
 
-    if perfil and perfil.get("segundo_disco") and "almacenamiento_extra" not in componentes:
+    omitidos = (configuracion or {}).get("omitidos") or []
+    if (perfil and perfil.get("segundo_disco") and "almacenamiento_extra" not in componentes
+            and "almacenamiento_extra" not in omitidos):
         min_disco = f" de al menos {perfil['disco_gb']} GB" if perfil.get("disco_gb") else ""
         faltan.append({
             "lugar": "almacenamiento_extra",

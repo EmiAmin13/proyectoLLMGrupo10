@@ -135,13 +135,20 @@ def _gama_por_presupuesto(presupuesto_total: float | None) -> str:
     return "premium"
 
 
+# Piezas que el usuario puede decir que no quiere sin que el armado quede incompleto.
+LUGARES_OPCIONALES = {"almacenamiento_extra"}
+
+
 def lugares_del_armado(config: dict | None, perfil: dict | None) -> list[str]:
     """Lugares que corresponde completar en el armado guiado, en orden fijo."""
     componentes = (config or {}).get("componentes") or {}
     cpu_attr = (componentes.get("cpu") or {}).get("atributos") or {}
     gab_attr = (componentes.get("gabinete") or {}).get("atributos") or {}
+    omitidos = set((config or {}).get("omitidos") or [])
     lugares: list[str] = []
     for lugar in ORDEN_PASOS:
+        if lugar in omitidos:   # el usuario dijo que no la quiere (por ejemplo, «sin segundo disco»)
+            continue
         if lugar == "almacenamiento_extra" and not (perfil and perfil.get("segundo_disco")):
             continue
         if lugar == "gpu" and not ((perfil and perfil.get("gpu")) or cpu_attr.get("video_integrado") == "no"):
@@ -401,6 +408,38 @@ def _tiene_dato_critico_faltante(producto: dict, lugar: str) -> bool:
     return False
 
 
+TIPOS_DE_DISCO = {
+    "m2": {"NVMe", "M.2 SATA"},
+    "nvme": {"NVMe"},
+    "ssd": {"NVMe", "SSD SATA", "M.2 SATA"},
+    "hdd": {"HDD"},
+}
+NOMBRES_TIPO_DISCO = {"m2": "M.2", "nvme": "M.2 NVMe", "ssd": "SSD", "hdd": "disco rígido (HDD)"}
+
+
+def _filtrar_tipo_disco(pool: list[dict], lugar: str, preferencia: str | None, cliente: ClienteTienda,
+                        config: dict, atributos: dict) -> tuple[list[dict], str | None]:
+    """Deja los discos del tipo pedido. Sin pedido, el disco principal descarta los HDD (si queda algo)."""
+    def tipo(p: dict) -> str | None:
+        return (p.get("atributos") or {}).get("tipo")
+
+    if preferencia in TIPOS_DE_DISCO:
+        validos = TIPOS_DE_DISCO[preferencia]
+        elegidos = [p for p in pool if tipo(p) in validos]
+        if not elegidos:
+            # Los del tipo pedido pueden haber quedado fuera de la ventana de precio: se busca sin tope.
+            _, todos = _llamar_busqueda(cliente, lugar, config, atributos=atributos or None)
+            elegidos = [p for p in todos if tipo(p) in validos]
+        if elegidos:
+            return elegidos, None
+        return pool, f"No hay discos {NOMBRES_TIPO_DISCO[preferencia]} compatibles con stock: te muestro otros."
+    if lugar == "almacenamiento":
+        sin_hdd = [p for p in pool if tipo(p) != "HDD"]
+        if sin_hdd:
+            return sin_hdd, None
+    return pool, None
+
+
 def candidatos_para_paso(
     lugar: str,
     config: dict,
@@ -412,8 +451,13 @@ def candidatos_para_paso(
     preferencia_marca: str | None = None,
     ajuste_precio: str = "normal",
     excluir_codigos: set[str] | None = None,
+    preferencia_tipo: str | None = None,
 ) -> dict:
-    """Devuelve 3–4 candidatos compatibles y variados según presupuesto, requisitos y perfil (sin gama dura)."""
+    """Devuelve 3–4 candidatos compatibles y variados según presupuesto, requisitos y perfil (sin gama dura).
+
+    En discos, `preferencia_tipo` («m2», «nvme», «ssd» o «hdd») filtra por tipo; el disco principal
+    nunca es un disco rígido (HDD) salvo que el usuario lo pida o no haya otra cosa (gamas.md).
+    """
     config = config or armado.nueva()
     presupuesto_total = config.get("presupuesto")
     gama_objetivo = (perfil or {}).get("gama")
@@ -509,6 +553,11 @@ def candidatos_para_paso(
         pool = _combinar_sin_duplicados(pool_reqs, prods_sm)
         if pool:
             avisos.append(f"No había procesadores {marca_busqueda} compatibles con stock en este paso: muestro alternativas.")
+
+    if lugar in ("almacenamiento", "almacenamiento_extra"):
+        pool, aviso_tipo = _filtrar_tipo_disco(pool, lugar, preferencia_tipo, cliente, config, atributos_perfil)
+        if aviso_tipo:
+            avisos.append(aviso_tipo)
 
     if not pool:
         motivo = ultima_resp.get("motivo") or f"No hay opciones de {NOMBRES_PASO[lugar]} con stock compatibles."
