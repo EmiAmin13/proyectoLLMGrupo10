@@ -78,3 +78,16 @@ Medido antes del cambio de plan sobre las 52 consultas de `evaluacion/conjuntos/
    - Probar en el chat un monto en jerga («tengo 2 palos») y un rango ambiguo («entre 2.800.000 y 3.200.000 pesos») y confirmar que `iniciar_configuracion` acepta «2 palos» como `$ 2.000.000` y pide aclaración sin adivinar ante el rango.
 4. **Entrevista (`#26`) y razonamiento en español (`#9`):**
    - Probar el flujo de armado por entrevista y mirar el desplegable de «Razonamiento» en Streamlit (con `MODEL_RAZONAMIENTO=1` o el razonamiento interno) para ver si con la línea agregada en `PROMPT_SISTEMA` ya piensa en español o sigue en inglés.
+
+---
+
+## Revisión propia (`git diff main..paso-11-otros-problemas`)
+
+Al revisar todo el diff contra `main` se encontraron y corrigieron cuatro detalles menores:
+
+1. **Respaldo de fuentes cuando `artifact == []` (`agente.py`, `_resumir_web` y `_resumir_rag`):** si `mensaje.artifact` llegaba como lista vacía o sin URLs/archivos, no caía al regex sobre `mensaje.text`. Se corrigió para hacer respaldo por texto cuando de `artifact` no sale ninguna fuente, y se agregó un test específico para ambos casos en `tests/test_recorte_historial.py`.
+2. **Nombres en inglés en el código nuevo (`agente.py` y `tests/test_recorte_historial.py`):** renombrados `match_gama` → `coincidencia_gama`, `match` → `coincidencia`, `items` → `elementos`, `slot`/`prod` → `lugar`/`producto`, `payload` → `datos`, y `"por request"` → `"por pedido"` en `docs/AJUSTES_OLLAMA.md`.
+3. **Comentario desactualizado en `crear_agente` (`agente.py`):** el comentario sobre el orden de middlewares mencionaba solo `sin_acciones_inventadas` y `sin_razonamiento_viejo`; se actualizó para incluir `historial_en_contexto`. También se pulió el comentario de `_BaseLarga` en `tests/test_recorte_historial.py`.
+4. **`import math` dentro de función (`tools.py`):** movido desde `resolver_presupuesto` al encabezado de imports del módulo.
+
+Tests verificados tras las correcciones: `tests/test_recorte_historial.py` (`3 passed`) y `tests/test_montos_usuario.py` (`38 passed`).

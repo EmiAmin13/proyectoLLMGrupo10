@@ -70,7 +70,7 @@ def _rag_largo():
 
 
 def _busqueda_larga():
-    payload = {
+    datos = {
         "cantidad": 2,
         "productos": [
             {"codigo": "CPU002", "nombre": "Intel Core i5-12400F", "precio": 145000, "stock": 5,
@@ -79,11 +79,11 @@ def _busqueda_larga():
              "atributos": {"socket": "AM4", "tdp_w": 65, "nucleos": 6, "detalle_extra": "x" * 600}},
         ],
     }
-    return ToolMessage(json.dumps(payload, ensure_ascii=False), tool_call_id="b1", name="buscar_productos")
+    return ToolMessage(json.dumps(datos, ensure_ascii=False), tool_call_id="b1", name="buscar_productos")
 
 
 def _armado_largo():
-    payload = {
+    datos = {
         "configuracion": {
             "presupuesto": 2_800_000,
             "perfil_uso": "juegos 1080p",
@@ -97,7 +97,7 @@ def _armado_largo():
             "reglas_a_revisar": [{"regla": "detalle_" + str(i), "estado": "sin_datos"} for i in range(15)],
         }
     }
-    return ToolMessage(json.dumps(payload, ensure_ascii=False), tool_call_id="a1", name="agregar_o_reemplazar_componente")
+    return ToolMessage(json.dumps(datos, ensure_ascii=False), tool_call_id="a1", name="agregar_o_reemplazar_componente")
 
 
 def test_resumenes_conservan_fuentes_codigos_y_nunca_usan_cleared():
@@ -106,9 +106,16 @@ def test_resumenes_conservan_fuentes_codigos_y_nunca_usan_cleared():
     assert "God of War" in web and "media" in web
     assert "technical.city" in web and "store.steampowered.com" in web
 
+    # Si artifact viene vacío, debe rescatar igual las fuentes del texto.
+    web_sin_artifact = _web_largo().model_copy(update={"artifact": []})
+    assert "technical.city" in resumir_resultado_tool(web_sin_artifact, {"consulta": "God of War"})
+
     rag = resumir_resultado_tool(_rag_largo(), {"query": "gama media"})
     assert "[cleared]" not in rag
     assert "gamas.md" in rag and "reparto_presupuesto.md" in rag
+
+    rag_sin_artifact = _rag_largo().model_copy(update={"artifact": []})
+    assert "gamas.md" in resumir_resultado_tool(rag_sin_artifact, {"query": "gama media"})
 
     busqueda = resumir_resultado_tool(_busqueda_larga())
     assert "CPU002 Intel Core i5-12400F" in busqueda and "CPU003 AMD Ryzen 5 5600" in busqueda
@@ -167,7 +174,7 @@ def test_middleware_recorta_al_modelo_pero_deja_memoria_db_intacta(cliente, tmp_
         texto("Según gamas.md, tenés gamas baja, media, alta y premium."),
         texto("La fuente que consulté antes fue gamas.md."),
     ]))
-    # Base mínima falsa inyectada vía consulta: usamos el RAG existente o un resultado real de search.
+    # Base mínima falsa con documentos largos para probar el recorte del turno anterior.
     from langchain_core.documents import Document
 
     class _BaseLarga:

@@ -216,11 +216,11 @@ def _resumir_web(mensaje: ToolMessage, args_llamada: dict) -> str:
     if texto.startswith(("No se pudo", "Sin resultados")):
         return f"[{encabezado}: {texto[:140]}]"
     partes = []
-    if match_gama := re.search(r"Gama sugerida:\s*([^\n.]+)", texto):
-        partes.append(f"gama sugerida {match_gama.group(1).strip()}")
-    if isinstance(mensaje.artifact, list):
-        urls = [s.get("url", "") for s in mensaje.artifact if isinstance(s, dict)]
-    else:
+    if coincidencia_gama := re.search(r"Gama sugerida:\s*([^\n.]+)", texto):
+        partes.append(f"gama sugerida {coincidencia_gama.group(1).strip()}")
+    urls = ([s.get("url", "") for s in mensaje.artifact if isinstance(s, dict)]
+            if isinstance(mensaje.artifact, list) else [])
+    if not any(urls):
         urls = re.findall(r"URL:\s*(\S+)", texto)
     if urls_unicas := _deduplicar(urls):
         partes.append(f"fuentes: {', '.join(urls_unicas)}")
@@ -231,9 +231,9 @@ def _resumir_web(mensaje: ToolMessage, args_llamada: dict) -> str:
 
 def _resumir_rag(mensaje: ToolMessage) -> str:
     texto = mensaje.text
-    if isinstance(mensaje.artifact, list):
-        fuentes = [f.get("archivo", "") for f in mensaje.artifact if isinstance(f, dict)]
-    else:
+    fuentes = ([f.get("archivo", "") for f in mensaje.artifact if isinstance(f, dict)]
+               if isinstance(mensaje.artifact, list) else [])
+    if not any(fuentes):
         fuentes = re.findall(r"^\[\d+\]\s*Fuente:\s*(\S+)", texto, flags=re.MULTILINE)
     fuentes_unicas = _deduplicar(fuentes)
     if not fuentes_unicas:
@@ -247,7 +247,7 @@ def _resumir_rag(mensaje: ToolMessage) -> str:
 
 def _resumir_busqueda_productos(nombre: str, datos: dict) -> str:
     productos = datos.get("productos") or datos.get("productos_sin_gama") or []
-    items = []
+    elementos = []
     for p in productos:
         if not isinstance(p, dict):
             continue
@@ -255,8 +255,8 @@ def _resumir_busqueda_productos(nombre: str, datos: dict) -> str:
         if p.get("cantidad_sugerida", 1) > 1:
             etiqueta += f" (x{p['cantidad_sugerida']})"
         if etiqueta:
-            items.append(etiqueta)
-    cuerpo = "; ".join(items) if items else "sin resultados"
+            elementos.append(etiqueta)
+    cuerpo = "; ".join(elementos) if elementos else "sin resultados"
     if datos.get("sin_dato"):
         cuerpo += f"; sin_dato={datos['sin_dato']}"
     return f"[{nombre}: {cuerpo}]"
@@ -265,9 +265,9 @@ def _resumir_busqueda_productos(nombre: str, datos: dict) -> str:
 def _resumir_armado_json(nombre: str, datos: dict) -> str:
     cfg = datos["configuracion"]
     piezas = [
-        f"{slot}={prod.get('codigo', '')} {prod.get('nombre', '')}".strip()
-        for slot, prod in (cfg.get("componentes") or {}).items()
-        if isinstance(prod, dict)
+        f"{lugar}={producto.get('codigo', '')} {producto.get('nombre', '')}".strip()
+        for lugar, producto in (cfg.get("componentes") or {}).items()
+        if isinstance(producto, dict)
     ]
     partes = [
         "; ".join(piezas) or "sin piezas",
@@ -290,8 +290,8 @@ def resumir_resultado_tool(mensaje: ToolMessage, args_llamada: dict | None = Non
         return _resumir_rag(mensaje)
     if nombre == "load_skill":
         skill = args_llamada.get("nombre")
-        if not skill and (match := re.search(r"^#\s*Skill:\s*(.+)$", texto, flags=re.MULTILINE)):
-            skill = match.group(1).strip()
+        if not skill and (coincidencia := re.search(r"^#\s*Skill:\s*(.+)$", texto, flags=re.MULTILINE)):
+            skill = coincidencia.group(1).strip()
         return f"[skill {skill or 'cargada'} cargada en un turno anterior]"
     if nombre in {"buscar_productos", "buscar_pieza_armado", "obtener_producto",
                   "iniciar_configuracion", "agregar_o_reemplazar_componente",
@@ -675,8 +675,8 @@ def crear_agente(modelo: BaseChatModel | None = None, cliente: ClienteTienda | N
         state_schema=EstadoTienda,      # estado extendido: messages + todos + sources + configuracion
         context_schema=Context,         # datos de solo lectura por invocación (turno)
         checkpointer=checkpointer,
-        # El primero envuelve al segundo: el reintento de sin_acciones_inventadas también pasa por la
-        # limpieza del razonamiento.
+        # Los primeros envuelven a los últimos: los reintentos también pasan por la limpieza del
+        # razonamiento y el recorte de contexto.
         middleware=[
             consultar_documentacion_antes,  # ante preguntas de explicación, consultar RAG primero (problema 32)
             sin_llamadas_como_texto,        # si escribió la llamada a una tool como texto JSON (problema 24)

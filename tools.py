@@ -10,6 +10,7 @@ tienda (mcp_tienda/servidor.py) y el agente los usa a través de mcp_tienda/clie
 
 import json
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -360,8 +361,6 @@ def resolver_presupuesto(presupuesto: int | float | str | None) -> tuple[float |
     if isinstance(presupuesto, bool):
         return None, "El presupuesto tiene que ser un monto en pesos. Preguntale al usuario cuánto quiere gastar."
     if isinstance(presupuesto, (int, float)):
-        import math
-
         if not math.isfinite(presupuesto) or presupuesto <= 0:
             return None, "El presupuesto tiene que ser un monto positivo en pesos. Preguntale al usuario cuánto quiere gastar."
         return presupuesto, None
