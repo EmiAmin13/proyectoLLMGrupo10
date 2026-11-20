@@ -565,6 +565,26 @@ def sin_llamadas_como_texto(request: ModelRequest, handler: Callable[[ModelReque
     return reintento
 
 
+# --- Respuestas vacías tras razonar sin cerrar </think> -------------------------
+
+AVISO_RESPUESTA_VACIA = (
+    "[Aviso del sistema] Tu última respuesta no tuvo texto visible para el usuario (quedó vacía "
+    "o solo con razonamiento interno). Respondé de forma breve y clara en español o invocá la "
+    "herramienta que corresponda."
+)
+
+
+@wrap_model_call
+def sin_respuesta_vacia(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]):
+    """Middleware: si el modelo devolvió solo razonamiento o vacío sin tools, pide una vez texto visible."""
+    respuesta = handler(request)
+    mensaje = respuesta.result[-1] if isinstance(respuesta, ModelResponse) else respuesta
+    if not isinstance(mensaje, AIMessage) or mensaje.tool_calls or separar_razonamiento(mensaje.text)[1].strip():
+        return respuesta
+    log.warning("El modelo respondió sin texto visible (posible <think> sin cerrar); se pide respuesta breve.")
+    return handler(request.override(messages=[*request.messages, HumanMessage(AVISO_RESPUESTA_VACIA)]))
+
+
 # --- Consultar documentación antes de responder o repreguntar (problema 32) -------
 
 _EXCLUSIONES_EXPLICACION = re.compile(
@@ -681,6 +701,7 @@ def crear_agente(modelo: BaseChatModel | None = None, cliente: ClienteTienda | N
         middleware=[
             consultar_documentacion_antes,  # ante preguntas de explicación, consultar RAG primero (problema 32)
             sin_llamadas_como_texto,        # si escribió la llamada a una tool como texto JSON (problema 24)
+            sin_respuesta_vacia,            # si devolvió vacío o solo <think> sin texto visible
             sin_acciones_inventadas,        # no afirmar acciones sin llamar a la tool (problema 20)
             sin_razonamiento_viejo,         # no reenviar el razonamiento viejo (problema 23)
             historial_en_contexto,          # resumir tools viejos si excede MODEL_NUM_CTX (problema 22)
