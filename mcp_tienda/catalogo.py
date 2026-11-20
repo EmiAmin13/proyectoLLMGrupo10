@@ -38,6 +38,7 @@ CREATE VIRTUAL TABLE productos_fts USING fts5(
 
 # Peso de cada columna en BM25 (codigo, nombre, descripcion, marca, categoria): el nombre pesa más.
 PESOS_BM25 = "0.0, 10.0, 2.0, 3.0, 3.0"
+LIMITE_MAXIMO = 2000   # más que cualquier categoría del catálogo real (4 a 9 mil productos en total)
 
 PALABRAS_VACIAS = set(
     "a al algo con de del el en es la las lo los mi mis para por que quiero un una unos unas y o "
@@ -140,7 +141,9 @@ class Catalogo:
             condiciones.append(sql)
             parametros += params
         donde = (" AND " + " AND ".join(condiciones)) if condiciones else ""
-        limite = max(1, min(int(limite), 50))
+        # Tope de seguridad. El servidor MCP le muestra al modelo como mucho 20; pide más solo cuando
+        # filtra después de buscar (gama, compatibilidad) y necesita todos los candidatos.
+        limite = max(1, min(int(limite), LIMITE_MAXIMO))
 
         with self._conectar() as conn:
             if not (texto and _consulta_fts(texto)):

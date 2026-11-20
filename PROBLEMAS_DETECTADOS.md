@@ -73,6 +73,8 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 - **Prueba:** `tests/test_tabla_gamas.py` (19 tests). RAG reindexado.
 - **Pendiente:** las 29 decisiones de gama (problema 25).
 - **Nota:** el `precio_max=400000` que eligió el modelo es razonable (el procesador de gama media pesa cerca del 13 % de unos $ 2.762.000), pero salió de su criterio. Conviene que el límite salga del reparto del presupuesto.
+- **Segunda causa, encontrada el 2026-11-20:** la gama no está en la base y el servidor la filtra después de buscar, pero traía solo los 50 productos más baratos de la categoría. Si había más de 50, las piezas caras nunca entraban: en el catálogo real, `buscar_productos(cpu, gama=premium)` daba 0 aunque la tienda tiene un Core Ultra 9 285K con stock. Ahora, cuando filtra después de buscar (gama o compatibilidad), trae todos los candidatos (`LIMITE_MAXIMO` en `mcp_tienda/catalogo.py`); el modelo sigue viendo como mucho 20. Con el catálogo real: CPU premium 1, alta 11; GPU alta 4, media 7. Test: `test_el_filtro_de_gama_encuentra_piezas_caras_aunque_haya_muchas_baratas` en `tests/test_servidor_mcp.py`.
+- **Vacíos que siguen siendo datos, no errores:** no hay GPU de gama baja (esa gama no lleva placa de video) ni GPU premium con stock, y 12 de las 23 GPU con stock no tienen gama en la tabla (problema 25).
 
 ## 2. El agente inventa precios de ejemplo
 

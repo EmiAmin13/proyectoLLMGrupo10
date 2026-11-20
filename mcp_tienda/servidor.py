@@ -24,7 +24,7 @@ from pydantic import ValidationError
 from mcp_tienda.armado.candidatos import descarta_por_reglas, filtros_compatibles
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA, clasificar_gama
 from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
-from mcp_tienda.catalogo import Catalogo, FiltroInvalido
+from mcp_tienda.catalogo import LIMITE_MAXIMO, Catalogo, FiltroInvalido
 from mcp_tienda.ingesta.extraccion import SOCKETS as SOCKETS_ARMADO
 from mcp_tienda.ingesta.extraccion import limpiar_texto
 from mcp_tienda.modelos import SLOTS, Configuracion, Producto, categoria_de_lugar
@@ -145,9 +145,11 @@ def buscar_productos(
                    solo_con_stock=solo_con_stock)
     try:
         # La gama no está en la base y la verificación por reglas tampoco: se filtra después de
-        # buscar, así que en esos casos se traen más productos.
+        # buscar, así que en esos casos se traen TODOS los candidatos. Con un tope de 50 (ordenados por
+        # precio) las piezas caras nunca entraban y la búsqueda por gama alta o premium volvía vacía.
         despues = bool(gama or compatible_con)
-        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=50 if despues else limite, **comunes)
+        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=LIMITE_MAXIMO if despues else limite,
+                                    **comunes)
         sin_dato = catalogo.contar_sin_dato(filtros, **comunes)
     except (FiltroInvalido, ValueError) as e:
         return _error(str(e))
