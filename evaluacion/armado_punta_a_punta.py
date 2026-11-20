@@ -1,4 +1,4 @@
-"""Prueba de punta a punta del armado con el modelo local (paso 9 de PROBLEMAS_DETECTADOS.md).
+"""Prueba de punta a punta del armado con el modelo local.
 
 Le pide al agente que arme una PC completa y mide cómo quedó, con las mismas funciones que usa la
 interfaz (armado.motivos_para_no_confirmar). Por cada pedido y semilla:
