@@ -32,9 +32,16 @@ def _guion_de_armado():
 @pytest.fixture
 def app(cliente, tmp_path, monkeypatch):
     """La app con un agente de modelo falso, memoria temporal y el servidor MCP de los tests."""
+    from mcp_tienda.armado.entrevista import siguiente
+
+    monkeypatch.setattr(agente, "CONV_FILE", tmp_path / "conversaciones.txt")
     agente_falso = agente.crear_agente(modelo_con(*_guion_de_armado()), cliente,
                                        agente.crear_checkpointer(tmp_path / "memoria.db"))
-    monkeypatch.setattr(agente, "CONV_FILE", tmp_path / "conversaciones.txt")
+    perfil = siguiente({"uso": "Jugar", "monitor": "Un monitor común (1080p)", "transmitir": "No",
+                        "multitarea": "Lo normal", "archivos": "No tanto", "mejora": "No"})["perfil"]
+    agente_falso.update_state(agente.new_thread(), {"entrevista": {
+        "respuestas": {}, "pendiente": None, "perfil": perfil, "presupuesto": 1_200_000,
+    }})
     monkeypatch.setattr(agente, "get_agent", lambda opcion=agente.OPCION_LOCAL: agente_falso)
     monkeypatch.setattr(modulo_cliente, "get_cliente", lambda: cliente)
     monkeypatch.setattr(armado, "DIR_DATOS", tmp_path)   # los pedidos de prueba van a una base temporal
