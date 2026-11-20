@@ -24,6 +24,7 @@ MULTITAREA = ["Sí, muchos", "Lo normal"]
 def app_entrevista(cliente, tmp_path, monkeypatch):
     """La app con un modelo falso que hace la entrevista: pregunta el uso y, al contestar, la multitarea."""
     falso = agente.crear_agente(modelo_con(
+        llamada(SIGUIENTE, {}, "e1"),                                        # abre la entrevista por código
         llamada("preguntar_al_usuario", {"pregunta": "¿Para qué la vas a usar principalmente?", "opciones": USO},
                 "p1"),                                                       # primer mensaje
         llamada(SIGUIENTE, {"respuesta": "Oficina o estudio"}, "e2"),        # botón «Oficina o estudio»
@@ -48,6 +49,9 @@ def test_la_pregunta_de_la_entrevista_muestra_sus_opciones_como_botones(app_entr
     at.chat_input[0].set_value("Quiero una PC").run()
     assert not at.exception
     assert _botones(at) == USO
+    titulos = [s.label for s in at.status]
+    assert "🔧 siguiente_pregunta_armado" in titulos
+    assert titulos.count("❓ Le hizo una pregunta al usuario") == 1
 
 
 def test_tocar_un_boton_lo_envia_como_mensaje_y_sigue_la_entrevista(app_entrevista):
