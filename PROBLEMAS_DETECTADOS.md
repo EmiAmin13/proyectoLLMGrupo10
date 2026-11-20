@@ -480,6 +480,28 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
     - **Fortnite 1080p (`0 → 1` completo):** `7` turnos (`6` entrevista + `1` armado), **`7` piezas compatibles** (`10400F`, `H47MDS`, `832BLK` ×2, `6G3050`, `M2P128`, `VORTNE`, `TR-600`), **`cumple_perfil=True`**, `ram_total_gb=16`, `tiene_gpu=True`, `tiene_segundo_disco=False`, `confirmar=True`, **`$ 1.678.300 <= $ 2.800.000`**, `28` llamadas (`0` error, `242,8 s`).
     - **Oficina (`1` completo en menos turnos):** `5` turnos (`4` entrevista + `1` armado), **`6` piezas compatibles** (`IG5900`, `H47MDS`, `832BLK`, `240GMX`, `VORTNE`, `ATX500`), **`cumple_perfil=True`**, `ram_total_gb=8`, `tiene_gpu=False`, `tiene_segundo_disco=False`, `confirmar=True`, **`$ 695.700 <= $ 1.000.000`**, `22` llamadas (`0` error, `172,5 s`).
     - **Edición de video 4K (`1` completo con cooler):** `8` turnos (`5` entrevista + `3` armado), **`9` piezas compatibles** (`R570TY`, `G550MK`, `HKD432` ×2, `38TI3F`, `M256HI`, `WDB1TB`, `AMDPER`, `VORTNE`, `CM850G`), **`cumple_perfil=True`**, **`ram_total_gb=32`**, **`tiene_gpu=True`**, **`tiene_segundo_disco=True`**, `confirmar=True`, **`$ 3.555.500 <= $ 5.500.000`**, `30` llamadas (`0` error, `341,5 s`).
+- **Medido (2026-11-20, paso 16 — armado guiado pieza por pieza sobre `paso-15` + `siguiente_paso_armado`):** `uv run python -m evaluacion.armado_con_entrevista --semillas 1 --estrategia {primera|barata}` (`qwen3:4b`, `MODEL_NUM_CTX=8192`, `TURNOS_MAXIMOS=20`, Ollama `0.40.16`, `datos/catalogo_real.sqlite`; guardados en `evaluacion/resultados/armado_con_entrevista_paso16_primera.json` y `armado_con_entrevista_paso16_barata.json`, sumando un 4.º pedido de juegos en 1440p con `$ 4.500.000`):
+
+  | Métrica (semilla 1, 4 pedidos) | Paso 14 *(3 pedidos, armado único)* | Paso 16 · estrategia `primera` | Paso 16 · estrategia `barata` |
+  |---|---|---|---|
+  | Entrevista completa | `3/3` | **`4/4`** | **`4/4`** |
+  | Perfil correcto | `3/3` | **`4/4`** | **`4/4`** |
+  | Preguntas de gama fuera de entrevista | `0` | `1` *(ver nota)* | `1` *(ver nota)* |
+  | Armados completos | `3/3` | **`4/4`** | **`4/4`** |
+  | Cumplen el perfil completo | `3/3` | **`4/4`** | **`4/4`** |
+  | Compatibles (`se_pueden_confirmar`) | `3/3` | **`4/4`** | **`4/4`** |
+  | Dentro del presupuesto | `3/3` | **`4/4`** | **`4/4`** |
+  | Con críticas sin datos | `0/3` | **`0/4`** | **`0/4`** |
+  | Afirmaciones sin tool | `0` | **`0`** | **`0`** |
+  | Llamadas promedio | `26,7` | `23,2` | `27,8` |
+  | Llamadas con error | `0` | **`0`** | **`0`** |
+  | Tiempo promedio | `4,2 min` | **`0,5 min`** (`~27 s`) | **`0,6 min`** (`~34 s`) |
+
+  - **Detalle (`primera` / `barata`, todas `confirmar=True` y `0` errores):**
+    - **Fortnite 1080p (`$ 2.800.000`):** `12` / `14` turnos (`4` entrevista + `8` / `10` armado), **`7` piezas compatibles**, **`$ 2.409.600`** (`29,7 s`) / **`$ 2.439.600`** (`35,8 s`). *(Nota sobre `preguntas_de_gama=1`: el evaluador contó la palabra «gama» dentro del prefijo informativo «Busqué los requisitos de …: piden una PC de gama media.» de la entrevista, no una pregunta sobre qué gama quiere.)*
+    - **Oficina (`$ 1.000.000`):** `9` / `12` turnos (`3` entrevista + `6` / `9` armado), **`5` / `6` piezas compatibles**, **`$ 703.750`** (`29,2 s`) / **`$ 853.700`** (`31,8 s`).
+    - **Edición de video 4K (`$ 5.500.000`):** `11` / `13` turnos (`2` entrevista + `9` / `11` armado), **`8` piezas compatibles**, **`$ 4.184.600`** (`20,9 s`) / **`$ 3.801.600`** (`38,2 s`).
+    - **Juegos en 1440p (`$ 4.500.000`, caso nuevo):** `12` / `14` turnos (`4` entrevista + `8` / `10` armado), **`7` piezas compatibles**, **`$ 3.249.650`** (`28,6 s`) / **`$ 3.294.650`** (`28,9 s`).
   - Queda en `[~]` hasta tu prueba manual de punta a punta en la app.
 
 ## 27. Ajustes de Ollama / llama.cpp para que el modelo ande más liviano
@@ -590,6 +612,17 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - **Chat web (`web/`):** agregadas rutas proxy `/api/agente/conversaciones/[id]/armado/{alternativas,cambiar,confirmar}/route.ts`, cliente `armadoApi.ts`, selector inline de alternativas compatibles en **Cambiar** dentro de `VistaArmado` y botón **Confirmar pedido** con descarga directa del PDF e indicador de pedido confirmado (se limpia con aviso si se modifica alguna pieza luego de confirmar), conectado en `ChatAgente`, `useChatAgente` y `web/app/page.tsx`.
   - **Streamlit (`app.py`) y documentación (`docs/GUIA_INTEGRACION.md`, `CLAUDE.md`):** `confirmar()` en Streamlit genera el mismo PDF y muestra `st.download_button("📄 Descargar presupuesto (PDF)")`; actualizadas guía de integración (endpoints y puente NestJS) y documentación del proyecto.
   - **Verificación:** `npm --prefix web run typecheck` y `npm --prefix web run build` OK (`0` errores); 35 suites Python sin Ollama (`uv run pytest -q -m "not ollama and not embeddings and not tavily" tests/<archivo>.py` de a una): `503 passed, 0 failed` (`3 deselected`, `1 skipped`), incluyendo `test_presupuesto_pdf.py` (`1 passed`), `test_servicio.py` (`21 passed`), `test_app.py` (`10 passed`), `test_app_botones.py` (`4 passed`) y `test_web.py` (`8 passed, 1 deselected`).
+
+## 35. Cero candidatos por falta de datos (1440p con `CPU004`) y razonamiento volcado en texto final
+
+- **Estado:** `[x]` (solucionado 2026-11-20, paso 16) · **Gravedad:** alta
+- **Qué se vio:** al probar «juegos a 1440p» en Streamlit con `CPU004` (sin `generacion` en el catálogo) y filtros de placa escalable (`ranuras_ram`/`ranuras_m2` faltantes en varias placas), `buscar_pieza_armado("motherboard")` devolvía cero placas (`sin_dato=13`) y el modelo local volcaba su razonamiento en inglés como respuesta final.
+- **Solución aplicada (2026-11-20, paso 16 — armado guiado pieza por pieza):**
+  - **Relajación sin datos (`mcp_tienda/catalogo.py`, `mcp_tienda/armado/candidatos.py`, `mcp_tienda/servidor.py`):** cuando una búsqueda de armado devuelve 0 candidatos con `sin_dato > 0`, relaja los filtros con dato faltante (`aceptar_sin_dato`), conserva la exclusión estricta para `no_cumple`, marca cada producto con `notas_compatibilidad` («compatibilidad con X sin datos») y devuelve `sin_candidatos=True` con `motivo` y `sugerencia` si no existe ninguna opción.
+  - **Selección por presupuesto sin gama dura (`mcp_tienda/armado/guiado.py`):** reparte el presupuesto restante usando `rag/docs/reparto_presupuesto.md` y propone 3–4 candidatos compatibles y variados (priorizando requisitos del juego, variedad Intel/AMD en CPU y opciones con datos críticos completos), con propuesta única + «Ver otras opciones» en piezas secundarias (`gabinete`, `fuente`, `cooler`). La gama pasa a criterio de orden, no de filtro duro.
+  - **Tool `siguiente_paso_armado` y conducción por código (`tools.py`, `agente.py`, `skills/armado_pc.md`, `servicio.py`, `app.py`):** reemplaza `armado_completo` por el middleware `armado_guiado`, interpreta respuestas simples («más barata», «más potente», «ver otras», marca) y persiste `paso_armado` en `SqliteSaver`; expone estado y tarjetas en Streamlit y eventos públicos (`ESTADOS["siguiente_paso_armado"]`) en `servicio.py`.
+  - **Saneamiento de razonamiento (`agente.py`):** `separar_razonamiento` detecta monólogos en inglés sin etiquetas `<think>` y `sin_respuesta_vacia` entrega `MENSAJE_FALLBACK_RAZONAMIENTO` tras un reintento fallido, guardando el razonamiento solo en `reasoning_content`.
+- **Verificación:** `tests/test_candidatos_sin_datos.py`, `tests/test_guiado.py`, `tests/test_siguiente_paso_armado.py`, `tests/test_armado_guiado.py`, `tests/test_razonamiento_saneado.py` y las suites de `servicio.py` / `app.py` / `agente.py`, más medición con `qwen3:4b` en `#26` (`4/4` completos, compatibles, confirmables y en presupuesto).
 
 ## Cosas que **no** son problemas (para no volver a investigarlas)
 

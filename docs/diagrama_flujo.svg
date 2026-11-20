@@ -96,8 +96,8 @@
   <text class="tipo" x="329" y="379">MIDDLEWARES · CÓDIGO ANTES DEL MODELO</text>
   <text class="fila-texto" x="329" y="401">entrevista_por_codigo</text>
   <text class="texto" x="329" y="417">  pregunta y avanza sin llamar al LLM</text>
-  <text class="fila-texto" x="329" y="439">armado_completo</text>
-  <text class="texto" x="329" y="455">  exige las piezas que pide el perfil</text>
+  <text class="fila-texto" x="329" y="439">armado_guiado</text>
+  <text class="texto" x="329" y="455">  arma pieza por pieza: 3–4 opciones</text>
   <text class="fila-texto" x="329" y="477">consultar_documentacion_antes</text>
   <text class="fila-texto" x="329" y="495">sin_acciones_inventadas</text>
   <text class="fila-texto" x="329" y="513">historial_en_contexto (8192)</text>
@@ -130,9 +130,9 @@
   <rect class="fila" x="694" y="332" width="262" height="24" rx="6"/>
   <text class="fila-texto" x="704" y="348">agregar_o_reemplazar_componente</text>
   <rect class="fila" x="694" y="360" width="262" height="24" rx="6"/>
-  <text class="fila-texto" x="704" y="376">ajustar_presupuesto</text>
-  <rect class="fila" x="694" y="388" width="262" height="24" rx="6"/>
-  <text class="fila-texto" x="704" y="404">obtener_configuracion</text>
+  <text class="fila-texto" x="704" y="376">ajustar · obtener_configuracion</text>
+  <rect class="codigo" x="694" y="388" width="262" height="24" rx="6"/>
+  <text class="fila-texto" x="704" y="404">siguiente_paso_armado</text>
   <rect class="fila" x="694" y="416" width="262" height="24" rx="6"/>
   <text class="fila-texto" x="704" y="432">write_todos · read_todos</text>
   <rect class="fila" x="694" y="444" width="262" height="24" rx="6"/>

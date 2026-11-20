@@ -71,6 +71,10 @@ def titulo_llamada(e: dict) -> str:
     if nombre == "buscar_pieza_armado":
         lugar = NOMBRES_LUGAR.get(args.get("lugar"), args.get("lugar") or "el armado")
         return f"🔎 Buscó piezas para {lugar}"
+    if nombre == "siguiente_paso_armado":
+        if args.get("eleccion"):
+            return f"🧩 Eligió {args['eleccion']} y buscó el siguiente paso"
+        return "🧩 Buscó opciones del armado guiado"
     if nombre == "validar_presupuesto":
         return "💰 Validó el presupuesto"
     if nombre == "obtener_producto":
@@ -161,6 +165,16 @@ def detalle_resultado(llamada: dict, r: dict) -> str | None:
     elif nombre == "verificar_compatibilidad":
         reglas(datos["resultados"])
         st.markdown(f"**Total:** {pesos(datos['total'])}")
+    elif nombre == "siguiente_paso_armado":
+        productos = (datos or {}).get("productos", [])
+        if productos:
+            st.markdown("\n".join(_linea_producto(p) for p in productos))
+        for aviso in (datos or {}).get("avisos", []):
+            st.caption(f"ℹ️ {aviso}")
+        config = (datos or {}).get("configuracion") or {}
+        if config.get("componentes"):
+            estado = (config.get("reporte") or {}).get("estado_general", "sin_verificar")
+            st.markdown(f"{len(config['componentes'])} piezas · **{pesos(config['total'])}** · {ESTADOS[estado]}")
     elif datos and "configuracion" in datos:   # tools de armado
         config = datos["configuracion"]
         estado = (config.get("reporte") or {}).get("estado_general", "sin_verificar")
@@ -182,6 +196,26 @@ def opciones_del_ultimo_turno(eventos) -> list[str]:
             return (e.get("datos") or {}).get("opciones") or []
         return []
     return []
+
+
+def _tarjetas_paso_guiado(productos: list[dict], avisos: list[str] | None = None) -> None:
+    """Tarjetas compactas en el chat para que el cliente compare opciones antes de tocar un botón."""
+    columnas = st.columns(min(2, len(productos)))
+    for i, p in enumerate(productos):
+        with columnas[i % len(columnas)]:
+            with st.container(border=True):
+                st.markdown(f"**{p['nombre']}**")
+                cant = p.get("cantidad_sugerida") or 1
+                total_txt = f" × {cant} = {pesos(p['precio'] * cant)}" if cant > 1 else ""
+                stock_txt = f"stock {p['stock']}" if p.get("stock", 0) > 0 else "⚠️ sin stock"
+                st.markdown(f"{pesos(p['precio'])}{total_txt} · {stock_txt}")
+                attrs = [f"{k.replace('_', ' ')}: {', '.join(v) if isinstance(v, list) else v}"
+                         for k, v in (p.get("atributos") or {}).items() if v is not None][:3]
+                st.caption(f"{p['codigo']}" + (f" · {' · '.join(attrs)}" if attrs else ""))
+                if p.get("notas_compatibilidad"):
+                    st.caption("⚠️ " + " · ".join(p["notas_compatibilidad"]))
+    for aviso in avisos or []:
+        st.caption(f"ℹ️ {aviso}")
 
 
 def render_eventos(eventos) -> list[dict]:
@@ -212,6 +246,8 @@ def render_eventos(eventos) -> list[dict]:
             with status:
                 estado = detalle_resultado(llamada, e)
             status.update(state=estado or "complete")
+            if llamada["nombre"] == "siguiente_paso_armado" and (e.get("datos") or {}).get("productos"):
+                _tarjetas_paso_guiado(e["datos"]["productos"], e["datos"].get("avisos"))
             if llamada["nombre"] == "preguntar_al_usuario" and e["datos"] \
                     and e["datos"].get("opciones"):
                 # La pregunta va a la vista; sus opciones son botones debajo del turno (ver opciones_del_ultimo_turno).

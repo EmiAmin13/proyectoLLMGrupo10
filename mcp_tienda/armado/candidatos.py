@@ -17,6 +17,7 @@ y la verificación final dirá «sin datos».
 """
 
 import math
+from collections.abc import Iterable
 
 from mcp_tienda.armado.reglas import (CONSUMO_BASE_W, FORMATO_MODULO_PC, MARGEN_FUENTE, consumo_cpu,
                                       fuente_del_armado, potencia_requerida, verificar_compatibilidad)
@@ -148,11 +149,109 @@ def _discos_por_conexion(piezas: dict[str, Producto], cantidades: dict[str, int]
     return cuenta
 
 
-def descarta_por_reglas(categoria: str, componentes: dict[str, Producto], candidato: Producto,
-                        lugar: str | None = None, cantidades: dict[str, int] | None = None) -> bool:
-    """True si poner `candidato` en `lugar` hace que alguna regla dé «no cumple»."""
+REGLAS_POR_LUGAR: dict[str, tuple[str, ...]] = {
+    "socket_cpu_placa": ("cpu", "motherboard"),
+    "generacion_cpu_placa": ("cpu", "motherboard"),
+    "video": ("cpu", "gpu"),
+    "tipo_ram": ("ram", "motherboard"),
+    "modulo_ram": ("ram",),
+    "ranuras_ram": ("ram", "motherboard"),
+    "puertos_almacenamiento": ("almacenamiento", "almacenamiento_extra", "motherboard"),
+    "cooler": ("cpu", "cooler"),
+    "socket_cooler": ("cpu", "cooler"),
+    "potencia_cooler": ("cpu", "cooler"),
+    "potencia_fuente": ("cpu", "gpu", "fuente", "gabinete"),
+    "conectores_gpu": ("gpu", "fuente"),
+    "formato_placa_gabinete": ("motherboard", "gabinete"),
+    "largo_gpu_gabinete": ("gpu", "gabinete"),
+}
+
+_ETIQUETA_REGLA: dict[str, str] = {
+    "socket_cpu_placa": "socket",
+    "generacion_cpu_placa": "generación",
+    "video": "video",
+    "tipo_ram": "tipo de RAM",
+    "modulo_ram": "formato de módulo",
+    "ranuras_ram": "ranuras de RAM",
+    "puertos_almacenamiento": "puertos de almacenamiento",
+    "cooler": "cooler",
+    "socket_cooler": "socket del cooler",
+    "potencia_cooler": "potencia del cooler",
+    "potencia_fuente": "potencia de la fuente",
+    "conectores_gpu": "conectores de la GPU",
+    "formato_placa_gabinete": "formato en gabinete",
+    "largo_gpu_gabinete": "largo de la GPU",
+}
+
+
+def evaluar_candidato(
+    categoria: str,
+    componentes: dict[str, Producto],
+    candidato: Producto,
+    lugar: str | None = None,
+    cantidades: dict[str, int] | None = None,
+    atributos_relajados: Iterable[str] = (),
+) -> tuple[bool, list[str]]:
+    """Evalúa un candidato contra las reglas de compatibilidad.
+
+    Devuelve `(descartar, notas_sin_datos)`:
+    - `descartar`: True si alguna regla da «no_cumple».
+    - `notas_sin_datos`: avisos sobre reglas involucradas con `lugar` que quedaron en «sin_datos» o
+      sobre filtros relajados que el producto tampoco informa («compatibilidad con X sin datos»).
+    """
     lugar = lugar or categoria
     prueba = {**{s: p for s, p in componentes.items() if s != lugar}, lugar: candidato}
     cantidades = {s: n for s, n in (cantidades or {}).items() if s in prueba}
     reporte = verificar_compatibilidad(Configuracion(componentes=prueba, cantidades=cantidades))
-    return any(r.estado == "no_cumple" for r in reporte.resultados)
+    descartar = any(r.estado == "no_cumple" for r in reporte.resultados)
+    notas: list[str] = []
+    for regla in reporte.resultados:
+        if regla.estado != "sin_datos" or regla.detalle.startswith("Falta elegir"):
+            continue
+        if lugar in REGLAS_POR_LUGAR.get(regla.regla, ()):
+            etiqueta = _ETIQUETA_REGLA.get(regla.regla, regla.regla.replace("_", " "))
+            notas.append(f"compatibilidad con {etiqueta} sin datos ({regla.detalle})")
+    for attr in atributos_relajados:
+        if candidato.atributos.get(attr) is None:
+            notas.append(f"compatibilidad con {attr} sin datos ({candidato.codigo} no informa '{attr}')")
+    return descartar, list(dict.fromkeys(notas))
+
+
+def descarta_por_reglas(categoria: str, componentes: dict[str, Producto], candidato: Producto,
+                        lugar: str | None = None, cantidades: dict[str, int] | None = None) -> bool:
+    """True si poner `candidato` en `lugar` hace que alguna regla dé «no cumple»."""
+    return evaluar_candidato(categoria, componentes, candidato, lugar, cantidades)[0]
+
+
+def sugerencia_sin_candidatos(
+    categoria: str | None,
+    componentes: dict[str, Producto],
+    precio_max: float | None = None,
+    sin_dato: int = 0,
+) -> tuple[str, str]:
+    """Motivo y sugerencia explícitos cuando una búsqueda para armado devuelve cero candidatos."""
+    nombre_cat = categoria or "esta pieza"
+    if precio_max is not None:
+        motivo = f"No hay opciones de {nombre_cat} con stock por debajo de $ {int(round(precio_max)):,}".replace(",", ".") + "."
+        return motivo, "Probá ampliar el presupuesto máximo o elegir otra pieza más económica."
+    if categoria == "motherboard" and "cpu" in componentes:
+        cpu = componentes["cpu"]
+        socket = cpu.atributos.get("socket") or "ese procesador"
+        return (
+            f"No hay placas madre con stock compatibles con {cpu.codigo} ({socket}).",
+            "Probá cambiar de procesador para destrabar otras placas disponibles.",
+        )
+    if componentes:
+        return (
+            f"No hay opciones de {nombre_cat} con stock compatibles con las piezas ya elegidas.",
+            "Probá cambiar la última pieza compatible que restringe esta búsqueda.",
+        )
+    if sin_dato:
+        return (
+            f"Ninguna opción de {nombre_cat} informó todos los atributos buscados.",
+            "Probá ampliar los filtros o consultar el catálogo completo.",
+        )
+    return (
+        f"No hay opciones de {nombre_cat} disponibles con stock en este momento.",
+        "Probá quitar filtros o elegir otra categoría.",
+    )

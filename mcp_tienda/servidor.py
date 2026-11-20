@@ -21,7 +21,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent
 from pydantic import ValidationError
 
-from mcp_tienda.armado.candidatos import descarta_por_reglas, filtros_compatibles
+from mcp_tienda.armado.candidatos import evaluar_candidato, filtros_compatibles, sugerencia_sin_candidatos
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA, clasificar_gama
 from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
 from mcp_tienda.catalogo import LIMITE_MAXIMO, Catalogo, FiltroInvalido
@@ -127,17 +127,22 @@ def buscar_productos(
     limite = max(1, min(limite, 20))
     filtros = dict(atributos or {})
     notas: list[str] = []
-    if para_lugar or compatible_con:
+    es_armado = bool(para_lugar or compatible_con)
+    categoria_armado = (categoria or (categoria_de_lugar(para_lugar) if para_lugar in SLOTS else None)) if es_armado else None
+    fijos_sin_op: set[str] = set()
+    if es_armado:
         # Armado: solo plataformas que el armado ofrece (problema 33). Un socket 775 o una DDR3 no entran.
-        categoria_armado = categoria or (categoria_de_lugar(para_lugar) if para_lugar in SLOTS else None)
         for filtro, valor in FILTROS_DEL_ARMADO.get(categoria_armado, {}).items():
             filtros.setdefault(filtro, valor)
+            fijos_sin_op.add(filtro.partition("__")[0])
+    componentes: dict[str, Producto] = {}
     if compatible_con:
         if not categoria:
             return _error("Para usar compatible_con hay que indicar la categoría que se busca")
-        componentes = _cargar_componentes(catalogo, compatible_con)
-        if isinstance(componentes, str):
-            return _error(componentes)
+        cargados = _cargar_componentes(catalogo, compatible_con)
+        if isinstance(cargados, str):
+            return _error(cargados)
+        componentes = cargados
         por_compatibilidad, notas = filtros_compatibles(categoria, componentes, lugar=para_lugar,
                                                         cantidades=cantidades)
         filtros.update(por_compatibilidad)
@@ -154,14 +159,47 @@ def buscar_productos(
     except (FiltroInvalido, ValueError) as e:
         return _error(str(e))
 
+    notas_por_codigo: dict[str, list[str]] = {}
     if compatible_con:
         # El filtro es un primer recorte; la regla decide. Así nunca se ofrece algo que la
         # verificación después marque como incompatible.
-        compatibles = [p for p in productos
-                       if not descarta_por_reglas(categoria, componentes, p, para_lugar, cantidades)]
+        evaluados = [(p, evaluar_candidato(categoria, componentes, p, para_lugar, cantidades)) for p in productos]
+        compatibles = [p for p, (descartar, _) in evaluados if not descartar]
+        for p, (descartar, notas_p) in evaluados:
+            if not descartar and notas_p:
+                notas_por_codigo[p.codigo] = notas_p
         if descartados := len(productos) - len(compatibles):
             notas.append(f"{descartados} productos se descartaron porque no cumplen alguna regla de compatibilidad.")
         productos = compatibles if gama else compatibles[:limite]
+
+    relajables = {k.partition("__")[0] for k in filtros} - fijos_sin_op
+    if es_armado and not productos and sin_dato > 0 and relajables:
+        # Problema de atributos faltantes (5.1): no esconder candidatos que simplemente no informan el dato.
+        crudos = catalogo.buscar(
+            texto=texto, atributos=filtros, limite=LIMITE_MAXIMO, aceptar_sin_dato=relajables, **comunes
+        )
+        if compatible_con:
+            evaluados_rel = [
+                (p, evaluar_candidato(categoria, componentes, p, para_lugar, cantidades, atributos_relajados=relajables))
+                for p in crudos
+            ]
+            sobreviven = [p for p, (descartar, _) in evaluados_rel if not descartar]
+            for p, (descartar, notas_p) in evaluados_rel:
+                if not descartar and notas_p:
+                    notas_por_codigo[p.codigo] = notas_p
+        else:
+            sobreviven = crudos
+            for p in sobreviven:
+                falt = [f"compatibilidad con {a} sin datos ({p.codigo} no informa '{a}')"
+                        for a in sorted(relajables) if p.atributos.get(a) is None]
+                if falt:
+                    notas_por_codigo[p.codigo] = falt
+        if sobreviven:
+            productos = sobreviven if gama else sobreviven[:limite]
+            notas.append(
+                f"Se relajaron filtros sin dato ({', '.join(sorted(relajables))}) para no ocultar opciones: "
+                "cada producto aclara qué quedó sin datos."
+            )
 
     extra, extra_interfaz = {}, {}
     if gama:
@@ -181,11 +219,26 @@ def buscar_productos(
         extra["sin_dato"] = sin_dato
         notas.append(f"{sin_dato} productos quedaron afuera porque no informan el dato filtrado: "
                      "no se sabe si cumplen. Avisale al usuario.")
+    if es_armado and not productos and not extra.get("productos_sin_gama"):
+        motivo, sugerencia = sugerencia_sin_candidatos(
+            categoria_armado or categoria, componentes if compatible_con else {}, precio_max=precio_max, sin_dato=sin_dato
+        )
+        extra["sin_candidatos"] = True
+        extra["motivo"] = motivo
+        extra["sugerencia"] = sugerencia
+        notas.append(f"{motivo} {sugerencia}")
     if notas:
         extra["notas"] = notas
+
+    def _con_notas(producto: Producto, convertir) -> dict:
+        datos_p = convertir(producto)
+        if notas_p := notas_por_codigo.get(producto.codigo):
+            datos_p["notas_compatibilidad"] = notas_p
+        return datos_p
+
     return _resultado(
-        {"cantidad": len(productos), "productos": [producto_resumido(p) for p in productos], **extra},
-        {"productos": [producto_completo(p) for p in productos], "filtros_aplicados": filtros,
+        {"cantidad": len(productos), "productos": [_con_notas(p, producto_resumido) for p in productos], **extra},
+        {"productos": [_con_notas(p, producto_completo) for p in productos], "filtros_aplicados": filtros,
          **extra, **extra_interfaz},
     )
 

@@ -56,8 +56,8 @@ Reglas que salen de esto:
    │    ├─ load_skill ── skills/armado_pc.md
    │    └─ iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto,
    │       obtener_configuracion ── actualizan el estado con Command(update={"configuracion": ...})
-   │    └─ siguiente_pregunta_armado (entrevista v1 → preguntar_al_usuario), buscar_pieza_armado (busca con el perfil),
-   │       validar_presupuesto (monto que escribe el usuario) ── ver «Entrevista del armado»
+   │    └─ siguiente_pregunta_armado (entrevista → preguntar_al_usuario), siguiente_paso_armado (armado guiado por presupuesto),
+   │       buscar_pieza_armado (búsqueda manual con perfil), validar_presupuesto (monto que escribe el usuario) ── ver «Entrevista del armado»
    └─ langchain-mcp-adapters ──► [Servidor MCP "tienda-amn" — mcp_tienda/servidor.py]
                                    ├─ buscar_productos, obtener_producto (catálogo de la tienda)
                                    └─ verificar_compatibilidad (reglas deterministas)
@@ -88,7 +88,8 @@ Los datos para la pantalla (productos completos, configuración) viajan en el ca
 | `buscar_productos`, `obtener_producto` | MCP · catálogo | Consultan el catálogo de la tienda (API real o catálogo de prueba). Buscan en **todo** el catálogo y combinan filtros estructurados (categoría, precio, marca, stock, atributos, compatibilidad con lo ya elegido) con búsqueda por texto y **búsqueda semántica** por embeddings. Devuelven los productos con sus atributos extraídos. |
 | `verificar_compatibilidad` | MCP · reglas | Aplica **reglas deterministas, sin LLM**: socket y generación CPU-placa, tipo y formato de RAM, ranuras de RAM y de discos, potencia de la fuente y del cooler, formato placa-gabinete, video, cooler y, como avisos, el largo de la GPU y sus conectores. Devuelve cada regla como cumple, no cumple o sin datos (crítica o aviso), y el total. |
 | `siguiente_pregunta_armado` | local · entrevista | Devuelve la siguiente pregunta de la entrevista del armado, en términos de uso (no de técnica), con sus opciones exactas, y al final el perfil (gama, memoria, placa de video, segundo disco, placa escalable). Quien pregunta es el agente con `preguntar_al_usuario`. |
-| `buscar_pieza_armado` | local · armado | Busca piezas para un lugar del armado con el perfil ya aplicado (gama, memoria, segundo disco, placa escalable) y solo con piezas compatibles con lo elegido. |
+| `siguiente_paso_armado` | local · armado guiado | Avanza el armado guiado pieza por pieza (`cpu → motherboard → ram → almacenamiento → almacenamiento_extra → gpu → gabinete → fuente → cooler`): agrega la elección del paso anterior, recalcula el presupuesto restante con el reparto y devuelve 3–4 candidatos compatibles sin gama dura (o 1 propuesta en gabinete, fuente y cooler). |
+| `buscar_pieza_armado` | local · armado | Busca piezas para un lugar del armado aplicando los filtros del perfil y compatibilidad (cambios puntuales o búsquedas manuales). |
 | `validar_presupuesto` | local · armado | Interpreta un monto que escribe el usuario (jerga como «2 palos» o «20 lucas», números en palabras como «dos millones», «2,8M», «y medio» y «$ 2.800.000»), dice si alcanza y qué gama entra. Los dólares no se convierten. |
 
 No existe ninguna tool para confirmar el pedido.
@@ -195,6 +196,7 @@ El detalle, los criterios de salida y qué depende de la API de la tienda están
 - **Paso 9 (hecho):** reglas de compatibilidad para el catálogo real, cantidades y segundo disco.
 - **Paso 10 (en curso — código mergeado en `main`, falta la medición con el modelo local):** entrevista por código en versión 1 (`siguiente_pregunta_armado` devuelve la pregunta y el agente la muestra con `preguntar_al_usuario`), perfil convertido en filtros, `validar_presupuesto` (entiende jerga, números en palabras, «2,8M» y «y medio») y estados del chat web.
 - **Paso 11 (en `paso-11-otros-problemas`):** recorte de contexto con fuentes conservadas para 8192 tokens (`#22`), presupuesto como texto en `iniciar_configuracion` (`#31`), experimento HyDE en `evaluacion/rag.py` (`#30`), actualización del conjunto RAG (`#29`) y `docs/AJUSTES_OLLAMA.md` (`#27`); falta prueba manual en notebook de 4 GB.
+- **Paso 16 (hecho en `paso-16-armado-guiado`):** solución de cero candidatos por atributos faltantes (`CPU004` + `motherboard` en 1440p), armado guiado pieza por pieza por presupuesto sin gama dura (`mcp_tienda/armado/guiado.py`, `siguiente_paso_armado`, middleware `armado_guiado`), saneamiento del razonamiento filtrado en texto final (`separar_razonamiento` y fallback amable en `sin_respuesta_vacia`) y tarjetas en Streamlit + estado en `servicio.py`.
 - **Fase 4:** generación de trazas, fine-tuning con LoRA y comparación del modelo base contra el afinado.
 - **Fase 5:** evaluación completa e informe.
 

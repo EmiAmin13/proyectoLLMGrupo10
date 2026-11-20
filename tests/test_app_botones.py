@@ -86,3 +86,35 @@ def test_app_soporta_presupuesto_texto_y_tools_entrevista():
     assert modulo_app.titulo_llamada({"nombre": "validar_presupuesto", "args": {"texto": "2 palos"}}) == (
         "💰 Validó el presupuesto"
     )
+    assert modulo_app.titulo_llamada({"nombre": "siguiente_paso_armado", "args": {}}) == (
+        "🧩 Buscó opciones del armado guiado"
+    )
+
+
+def test_app_muestra_tarjetas_y_botones_del_armado_guiado(cliente, tmp_path, monkeypatch):
+    from mcp_tienda.armado.entrevista import siguiente
+
+    perfil = siguiente({"uso": "Oficina o estudio", "multitarea": "Lo normal", "archivos": "No tanto", "mejora": "No"})[
+        "perfil"
+    ]
+    monkeypatch.setattr(agente, "CONV_FILE", tmp_path / "conversaciones.txt")
+    cfg = agente.new_thread()
+    falso = agente.crear_agente(modelo_con(texto("ok")), cliente, agente.crear_checkpointer(tmp_path / "memoria.db"))
+    falso.update_state(cfg, {"entrevista": {"respuestas": {}, "pendiente": None, "perfil": perfil}})
+    monkeypatch.setattr(agente, "get_agent", lambda opcion=agente.OPCION_LOCAL: falso)
+    monkeypatch.setattr(modulo_cliente, "get_cliente", lambda: cliente)
+    monkeypatch.setattr(armado, "DIR_DATOS", tmp_path)
+
+    at = AppTest.from_file(str(APP), default_timeout=60).run()
+    assert not at.exception
+    at.chat_input[0].set_value("Tengo 1.000.000").run()
+    assert not at.exception
+    opciones = _botones(at)
+    assert opciones
+    assert any("$" in m.value for m in at.markdown)
+
+    at.button(key="opcion_0_0").click().run()
+    assert not at.exception
+    estado = agente.saved_state(cfg, falso)
+    assert "cpu" in estado["configuracion"]["componentes"]
+    assert estado["paso_armado"]["lugar"] == "motherboard"

@@ -36,6 +36,8 @@ from mcp_tienda.armado.entrevista import (ErrorEntrevista, UNIDADES_MAX_RAM, can
                                           pistas_del_mensaje, texto_piezas_faltantes)
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
+from mcp_tienda.armado.guiado import (LUGARES_SECUNDARIOS, NOMBRES_PASO, candidatos_para_paso, etiqueta_opcion,
+                                      pregunta_del_paso, siguiente_lugar_faltante)
 from mcp_tienda.armado.requisitos import (buscar_en_catalogo, leer_requisitos, texto_de_catalogo, texto_de_gama,
                                           ubicar_requisitos)
 from mcp_tienda.cliente import ClienteTienda, get_cliente
@@ -75,6 +77,11 @@ def _merge_entrevista(actual: dict | None, nueva: dict) -> dict:
     return {**actual, **nueva, "respuestas": {**(actual.get("respuestas") or {}), **(nueva.get("respuestas") or {})}}
 
 
+def _reemplazar_paso(actual: dict | None, nueva: dict | None) -> dict | None:
+    """Reducer: reemplaza el estado del paso actual del armado guiado (permite reiniciarlo en None)."""
+    return nueva
+
+
 class EstadoTienda(AgentState):
     """Estado del agente: `messages` (heredado) + TODOs + fuentes + configuración de PC."""
     todos: list[Todo]
@@ -82,6 +89,7 @@ class EstadoTienda(AgentState):
     configuracion: Annotated[dict, armado.fusionar]  # armado de PC (lo escriben las tools de armado y la interfaz)
     requisitos: dict   # gama sugerida por los requisitos del último juego o programa buscado (problema 8)
     entrevista: Annotated[dict, _merge_entrevista]   # respuestas, pregunta pendiente y perfil (problema 26)
+    paso_armado: Annotated[dict | None, _reemplazar_paso]   # paso actual del armado guiado (paso 16)
 
 
 def _respond(runtime: ToolRuntime[Any, Any], texto: str, artifact=None, **update) -> Command:
@@ -388,7 +396,8 @@ def resolver_presupuesto(presupuesto: int | float | str | None) -> tuple[float |
 # Resultados de tools en los que un código cuenta como «visto». obtener_producto queda afuera a propósito:
 # si contara, el modelo podría «lavar» un código inventado pidiéndolo primero.
 TOOLS_QUE_MUESTRAN_CODIGOS = {"buscar_productos", "obtener_configuracion", "iniciar_configuracion",
-                              "agregar_o_reemplazar_componente", "ajustar_presupuesto", "buscar_pieza_armado"}
+                              "agregar_o_reemplazar_componente", "ajustar_presupuesto", "buscar_pieza_armado",
+                              "siguiente_paso_armado"}
 # buscar_especificaciones_web NO está: su respuesta trae texto de la web, que puede nombrar un código del
 # catálogo. Las piezas que esa tool encontró en la tienda cuentan por `codigos_en_tienda` (en el estado).
 
@@ -431,11 +440,12 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             datos["estado_perfil"] = texto_piezas_faltantes(piezas_faltantes(perfil, config))
         return datos
 
-    def _guardar(runtime: ToolRuntime, config: dict, incluir_perfil: bool = False, **extra) -> Command:
+    def _guardar(runtime: ToolRuntime, config: dict, incluir_perfil: bool = False,
+                 estado_extra: dict | None = None, **extra) -> Command:
         """Responde con el resumen (para el modelo), manda la configuración completa a la interfaz
         (artifact) y la guarda en el estado."""
         return _respond(runtime, _json(_datos_armado(runtime, config, incluir_perfil=incluir_perfil, **extra)),
-                        artifact={"configuracion": config}, configuracion=config)
+                        artifact={"configuracion": config}, configuracion=config, **(estado_extra or {}))
 
     def _error(runtime: ToolRuntime, mensaje: str) -> Command:
         return _respond(runtime, _json({"error": mensaje}))
@@ -457,7 +467,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         config = armado.nueva(monto, perfil_uso)
         config["version"] = (anterior or {}).get("version", 0) + 1
         config["ultimos_cambios"] = ["presupuesto", "perfil_uso", *(anterior or {}).get("componentes", {})]
-        return _guardar(runtime, config)
+        return _guardar(runtime, config, estado_extra={"paso_armado": None})
 
     @tool
     def agregar_o_reemplazar_componente(lugar: Slot, codigo: str, runtime: ToolRuntime[Context],
@@ -672,8 +682,259 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         return _respond(runtime, _json({"monto": interpretado["monto"], "moneda": "ARS", **interpretado,
                                         **evaluacion}))
 
+    class _ArgsSiguientePaso(BaseModel):
+        model_config = ConfigDict(extra="ignore")
+        eleccion: str | None = Field(
+            default=None,
+            description="Código o botón elegido por el cliente en el paso actual, o 'ver_otras'. Omitir al iniciar.",
+        )
+        ajuste_precio: Literal["normal", "mas_barata", "mas_potente"] | None = Field(
+            default=None,
+            description="Opcional: recalcula el paso actual buscando algo más barato, más potente o normal.",
+        )
+        preferencia_marca: str | None = Field(
+            default=None,
+            description="Opcional en CPU: 'Intel' o 'AMD' si el usuario pidió una marca.",
+        )
+
+    def _resolver_eleccion_paso(eleccion: str, paso: dict, lugar_actual: str) -> tuple[str, int]:
+        """Convierte la elección del usuario (botón o código) en `(codigo, cantidad)` válidos del paso actual."""
+        limpia = eleccion.strip()
+        opciones = paso.get("opciones") or []
+        for op in opciones:
+            if limpia in (op.get("boton"), op.get("etiqueta")) or limpia.upper() == op.get("codigo", "").upper():
+                return op["codigo"], int(op.get("cantidad") or 1)
+        if len(opciones) == 1 and limpia.lower().startswith("aceptar"):
+            op = opciones[0]
+            return op["codigo"], int(op.get("cantidad") or 1)
+        validas = " | ".join(op.get("boton") or op.get("codigo", "") for op in opciones)
+        raise armado.ErrorArmado(
+            f"«{eleccion}» no corresponde a ninguna opción para {NOMBRES_PASO.get(lugar_actual, lugar_actual)}. "
+            f"Opciones: {validas}"
+        )
+
+    @tool(args_schema=_ArgsSiguientePaso)
+    def siguiente_paso_armado(
+        runtime: ToolRuntime[Context],
+        eleccion: str | None = None,
+        ajuste_precio: Literal["normal", "mas_barata", "mas_potente"] | None = None,
+        preferencia_marca: str | None = None,
+    ) -> Command:
+        """Avanza el armado guiado pieza por pieza (sin confirmar el pedido).
+
+        Sin `eleccion`: propone 3–4 opciones para la primera pieza faltante (o 1 propuesta en gabinete,
+        fuente o cooler). Con `eleccion`: agrega la pieza elegida al armado, recalcula el presupuesto
+        restante y devuelve las opciones de la pieza siguiente, o `completa=true` al terminar.
+        """
+        estado = runtime.state
+        entrevista = estado.get("entrevista") or {}
+        perfil = entrevista.get("perfil")
+        requisitos = estado.get("requisitos") or {}
+        config = estado.get("configuracion")
+        paso = estado.get("paso_armado") or {}
+
+        if not config:
+            if perfil is None:
+                return _error(runtime, "Antes hay que terminar la entrevista: llamá siguiente_pregunta_armado.")
+            presupuesto = entrevista.get("presupuesto")
+            if presupuesto is None:
+                return _error(runtime, "Falta el presupuesto: preguntale al usuario cuánto quiere gastar.")
+            config = armado.nueva(presupuesto, perfil.get("nombre"))
+
+        excluir = list(paso.get("excluir_codigos") or [])
+        mostrar_otras = bool(paso.get("mostrar_otras"))
+        ajuste = ajuste_precio or paso.get("ajuste_precio") or "normal"
+        marca = preferencia_marca if preferencia_marca is not None else paso.get("preferencia_marca")
+
+        if eleccion is not None:
+            limpia = eleccion.strip()
+            if limpia.lower() in ("ver_otras", "ver otras opciones"):
+                if not paso.get("activo") or not paso.get("lugar"):
+                    return _error(runtime, "No hay un paso activo para buscar otras opciones.")
+                mostrar_otras = True
+                for op in paso.get("opciones") or []:
+                    if op.get("codigo") and op["codigo"] not in excluir:
+                        excluir.append(op["codigo"])
+            else:
+                if not paso.get("activo") or not paso.get("lugar"):
+                    return _error(runtime, "No hay un paso activo del armado guiado: llamala sin elección para empezar.")
+                try:
+                    codigo, cant = _resolver_eleccion_paso(limpia, paso, paso["lugar"])
+                    config = armado.poner_componente(config, paso["lugar"], codigo, cliente, cant)
+                except armado.ErrorArmado as e:
+                    return _error(runtime, str(e))
+                excluir, mostrar_otras, ajuste = [], False, "normal"
+                marca = None
+
+        siguiente_lugar = siguiente_lugar_faltante(config, perfil)
+        if siguiente_lugar is None:
+            try:
+                config = armado.asegurar_verificada(config, cliente)
+            except armado.ErrorArmado as e:
+                return _error(runtime, str(e))
+            presupuesto = config.get("presupuesto")
+            restante = round(float(presupuesto) - float(config.get("total") or 0), 2) if presupuesto is not None else None
+            avisos = [
+                r["detalle"]
+                for r in (config.get("reporte") or {}).get("resultados", [])
+                if r.get("estado") != "cumple"
+            ]
+            motivos = armado.motivos_para_no_confirmar(config)
+            salida = {
+                "completa": True,
+                "lugar": None,
+                "pregunta": None,
+                "opciones": [],
+                "presupuesto_restante": restante,
+                "avisos": avisos,
+                "se_puede_confirmar": not motivos,
+                "configuracion": armado.resumen(config),
+            }
+            paso_final = {"activo": False, "completa": True, "lugar": None, "opciones": [], "botones": []}
+            return _respond(
+                runtime,
+                _json(salida),
+                artifact={"configuracion": config},
+                configuracion=config,
+                paso_armado=paso_final,
+            )
+
+        resultado = candidatos_para_paso(
+            siguiente_lugar,
+            config,
+            perfil,
+            requisitos,
+            cliente,
+            preferencia_marca=marca,
+            ajuste_precio=ajuste,
+            excluir_codigos=set(excluir),
+        )
+        if resultado["sin_candidatos"]:
+            paso_vacio = {
+                "activo": True,
+                "completa": False,
+                "lugar": siguiente_lugar,
+                "sin_candidatos": True,
+                "motivo": resultado["motivo"],
+                "sugerencia": resultado["sugerencia"],
+                "pregunta": None,
+                "opciones": [],
+                "botones": [],
+                "excluir_codigos": [],
+                "mostrar_otras": False,
+                "ajuste_precio": ajuste,
+                "preferencia_marca": marca,
+            }
+            salida_vacia = {
+                "completa": False,
+                "sin_candidatos": True,
+                "lugar": siguiente_lugar,
+                "motivo": resultado["motivo"],
+                "sugerencia": resultado["sugerencia"],
+                "pregunta": None,
+                "opciones": [],
+                "presupuesto_restante": resultado["presupuesto"]["restante"],
+                "avisos": resultado["avisos"],
+                "productos": [],
+            }
+            return _respond(
+                runtime,
+                _json(salida_vacia),
+                artifact={"productos": [], "configuracion": config, "lugar": siguiente_lugar,
+                          "avisos": resultado["avisos"]},
+                configuracion=config,
+                paso_armado=paso_vacio,
+            )
+
+        candidatos = resultado["productos"]
+        es_secundario = siguiente_lugar in LUGARES_SECUNDARIOS and not mostrar_otras and ajuste == "normal"
+        if es_secundario:
+            elegido = candidatos[0]
+            productos_visibles = [elegido]
+            etiqueta = etiqueta_opcion(elegido, siguiente_lugar, 1)
+            opciones_estado = [{
+                "codigo": elegido["codigo"],
+                "nombre": elegido["nombre"],
+                "precio": elegido["precio"],
+                "cantidad": 1,
+                "etiqueta": etiqueta,
+                "boton": f"Aceptar: {etiqueta}",
+            }]
+            botones = [opciones_estado[0]["boton"]]
+            if len(candidatos) > 1:
+                botones.append("Ver otras opciones")
+        else:
+            productos_visibles = candidatos[:MAX_OPCIONES]
+            opciones_estado = []
+            botones = []
+            for prod in productos_visibles:
+                cant = int(prod.get("cantidad_sugerida") or 1) if siguiente_lugar == "ram" else 1
+                etiqueta = etiqueta_opcion(prod, siguiente_lugar, cant)
+                opciones_estado.append({
+                    "codigo": prod["codigo"],
+                    "nombre": prod["nombre"],
+                    "precio": prod["precio"],
+                    "cantidad": cant,
+                    "etiqueta": etiqueta,
+                    "boton": etiqueta,
+                })
+                botones.append(etiqueta)
+
+        pregunta = pregunta_del_paso(
+            siguiente_lugar,
+            resultado["presupuesto"],
+            propuesta_unica=es_secundario,
+            avisos=resultado["avisos"],
+        )
+        paso_nuevo = {
+            "activo": True,
+            "completa": False,
+            "sin_candidatos": False,
+            "lugar": siguiente_lugar,
+            "pregunta": pregunta,
+            "botones": botones,
+            "opciones": opciones_estado,
+            "presupuesto_restante": resultado["presupuesto"]["restante"],
+            "avisos": resultado["avisos"],
+            "excluir_codigos": excluir,
+            "mostrar_otras": mostrar_otras,
+            "ajuste_precio": ajuste,
+            "preferencia_marca": marca,
+        }
+        resumen_productos = []
+        for prod in productos_visibles:
+            item = {
+                "codigo": prod["codigo"],
+                "nombre": prod["nombre"],
+                "precio": prod["precio"],
+                "stock": prod["stock"],
+            }
+            if siguiente_lugar == "ram" and prod.get("cantidad_sugerida", 1) > 1:
+                item["cantidad_sugerida"] = prod["cantidad_sugerida"]
+            if prod.get("notas_compatibilidad"):
+                item["notas_compatibilidad"] = prod["notas_compatibilidad"]
+            resumen_productos.append(item)
+
+        salida = {
+            "completa": False,
+            "lugar": siguiente_lugar,
+            "pregunta": pregunta,
+            "opciones": botones,
+            "presupuesto_restante": resultado["presupuesto"]["restante"],
+            "avisos": resultado["avisos"],
+            "productos": resumen_productos,
+        }
+        return _respond(
+            runtime,
+            _json(salida),
+            artifact={"productos": productos_visibles, "configuracion": config, "lugar": siguiente_lugar,
+                      "avisos": resultado["avisos"]},
+            configuracion=config,
+            paso_armado=paso_nuevo,
+        )
+
     return [iniciar_configuracion, agregar_o_reemplazar_componente, ajustar_presupuesto, obtener_configuracion,
-            siguiente_pregunta_armado, buscar_pieza_armado, validar_presupuesto]
+            siguiente_pregunta_armado, buscar_pieza_armado, validar_presupuesto, siguiente_paso_armado]
 
 
 # --- Preguntas al usuario -----------------------------------------------------------

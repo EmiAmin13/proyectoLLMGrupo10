@@ -174,52 +174,39 @@ def test_obtener_configuracion_informa_armado_completo_en_texto_y_no_en_artifact
     assert set(msg.artifact) == {"configuracion"}
 
 
-# --- Middleware armado_completo -------------------------------------------------
+# --- Paso 16: reglas y middleware armado_guiado sin bloqueo de presupuesto -----
 
-def test_pregunta_marca_con_faltantes_reintenta_una_vez_y_recuerda_preferencia(cliente):
+
+def test_pregunta_de_duda_durante_paso_guiado_llega_al_modelo_con_aviso(cliente):
     entrevista = {"respuestas": {}, "pendiente": None, "perfil": PERFIL_OFICINA, "presupuesto": 1_000_000}
+    paso = {
+        "activo": True,
+        "lugar": "cpu",
+        "pregunta": "Elegí tu procesador:",
+        "botones": ["Opción A [CPU001]", "Opción B [CPU003]"],
+        "opciones": [
+            {"codigo": "CPU001", "boton": "Opción A [CPU001]", "etiqueta": "Opción A [CPU001]", "cantidad": 1},
+            {"codigo": "CPU003", "boton": "Opción B [CPU003]", "etiqueta": "Opción B [CPU003]", "cantidad": 1},
+        ],
+    }
     modelo = ModeloQueAnota(messages=iter([
-        llamada("preguntar_al_usuario", {"pregunta": "¿Prefieres Intel o AMD?", "opciones": ["Intel", "AMD"]}, "p1"),
-        llamada("buscar_pieza_armado", {"lugar": "cpu"}, "b1"),
-        texto("Todavía no elegí las piezas."),
-        texto("Todavía faltan piezas, podés pedirlas."),   # segundo fallo en texto: pasa sin bucle
+        texto("La opción B tiene video integrado y sirve perfecto para oficina."),
     ]))
     agente = crear_agente(modelo, cliente)
     res = agente.invoke({
-        "messages": [("user", "Armame una PC de oficina, prefiero Intel")],
+        "messages": [("user", "¿Qué diferencia hay entre esos dos?")],
         "entrevista": entrevista,
         "configuracion": armado.nueva(1_000_000, "Oficina y estudio"),
+        "paso_armado": paso,
     }, context=Context(turn=1))
 
-    assert len(modelo.recibidos) == 4
-    aviso_marca = modelo.recibidos[1][-1].text
-    assert "[Aviso del sistema]" in aviso_marca and "Faltan:" in aviso_marca
-    assert "Intel" in aviso_marca and "No le preguntes la marca" in aviso_marca
-    assert not any(isinstance(m, ToolMessage) and m.name == "preguntar_al_usuario" for m in res["messages"])
-
-
-def test_texto_final_con_faltantes_reintenta_una_vez_y_el_segundo_fallo_pasa(cliente):
-    entrevista = {"respuestas": {}, "pendiente": None, "perfil": PERFIL_OFICINA, "presupuesto": 1_000_000}
-    parcial = _config_con(cliente, {"cpu": "CPU003"}, presupuesto=1_000_000)
-    modelo = ModeloQueAnota(messages=iter([
-        texto("Avisame cómo seguimos con la PC."),
-        texto("Perdón, elegí vos el resto más adelante."),
-    ]))
-    agente = crear_agente(modelo, cliente)
-    res = agente.invoke({
-        "messages": [("user", "seguí armando")],
-        "entrevista": entrevista,
-        "configuracion": parcial,
-    }, context=Context(turn=1))
-
-    assert len(modelo.recibidos) == 2
-    aviso = modelo.recibidos[1][-1].text
-    assert "Faltan:" in aviso and "motherboard" in aviso and "No le preguntes la marca" in aviso
-    assert res["messages"][-1].text == "Perdón, elegí vos el resto más adelante."
+    assert len(modelo.recibidos) == 1
+    assert "paso actual: cpu" in modelo.recibidos[0][-1].text
+    assert res["paso_armado"]["activo"] is True
 
 
 def test_pregunta_del_presupuesto_y_presupuesto_insuficiente_no_se_bloquean(cliente):
-    # Pregunta del presupuesto (aunque haya configuracion iniciada y faltantes): no se bloquea.
+    # Pregunta del presupuesto (cuando todavía no hay presupuesto): no se bloquea.
     entrevista_sin_pres = {"respuestas": {}, "pendiente": None, "perfil": PERFIL_OFICINA}
     modelo_pres = ModeloQueAnota(messages=iter([
         llamada("preguntar_al_usuario", {

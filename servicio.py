@@ -48,6 +48,7 @@ registro = logging.getLogger("servicio")
 ESTADOS = {
     "buscar_productos": "Buscando productos…",
     "buscar_pieza_armado": "Buscando piezas para el armado…",
+    "siguiente_paso_armado": "Buscando opciones para tu armado…",
     "validar_presupuesto": "Revisando el presupuesto…",
     "obtener_producto": "Consultando el producto…",
     "verificar_compatibilidad": "Verificando la compatibilidad…",
@@ -145,6 +146,12 @@ def _resultado_publico(nombre: str, datos) -> Iterator[dict]:
     elif nombre in PREGUNTAS and datos.get("pregunta"):   # botones: preguntar_al_usuario
         yield {"tipo": "pregunta", "visibilidad": MOSTRAR, "pregunta": datos["pregunta"],
                "opciones": datos.get("opciones", [])}
+    elif nombre == "siguiente_paso_armado":
+        if datos.get("configuracion") and datos["configuracion"].get("componentes"):
+            yield {"tipo": "armado", "visibilidad": MOSTRAR, "armado": armado_publico(datos["configuracion"])}
+        if datos.get("productos"):
+            yield {"tipo": "productos", "visibilidad": MOSTRAR,
+                   "productos": [producto_publico(p) for p in datos["productos"]]}
     elif "configuracion" in datos:   # tools de armado
         yield {"tipo": "armado", "visibilidad": MOSTRAR, "armado": armado_publico(datos["configuracion"])}
 
