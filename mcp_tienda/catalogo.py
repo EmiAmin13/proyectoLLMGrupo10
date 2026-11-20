@@ -127,6 +127,7 @@ class Catalogo:
         solo_con_stock: bool = True,
         atributos: dict | None = None,
         limite: int = 10,
+        aceptar_sin_dato: Iterable[str] | None = None,
     ) -> list[Producto]:
         """Busca combinando filtros estructurados y texto.
 
@@ -134,10 +135,16 @@ class Catalogo:
         sufijos `__min` y `__max`, p. ej. {"potencia_w__min": 650}. En atributos de tipo lista
         (formatos_admitidos, sockets) la igualdad significa «contiene».
         Sufijo `__en` para aceptar varios valores: {"formato__en": ["ATX", "Micro-ATX"]}.
+        `aceptar_sin_dato`: nombres de atributo cuyo filtro admite productos con valor NULL en ese
+        atributo (sin ocultar candidatos por falta de datos en el catálogo).
         """
+        sin_dato_aceptados = set(aceptar_sin_dato or ())
         condiciones, parametros = self._condiciones(categoria, precio_min, precio_max, marca, solo_con_stock)
         for clave, valor in (atributos or {}).items():
-            sql, params = self._condicion_atributo(clave, valor, categoria)
+            nombre_attr = clave.partition("__")[0]
+            sql, params = self._condicion_atributo(
+                clave, valor, categoria, aceptar_sin_dato=nombre_attr in sin_dato_aceptados
+            )
             condiciones.append(sql)
             parametros += params
         donde = (" AND " + " AND ".join(condiciones)) if condiciones else ""
@@ -216,7 +223,9 @@ class Catalogo:
             return conn.execute(sql, parametros).fetchone()[0]
 
     @staticmethod
-    def _condicion_atributo(clave: str, valor, categoria: str | None) -> tuple[str, list]:
+    def _condicion_atributo(
+        clave: str, valor, categoria: str | None, aceptar_sin_dato: bool = False
+    ) -> tuple[str, list]:
         nombre, _, operador = clave.partition("__")
         esquemas = cargar_esquemas()
         candidatos = [esquemas[categoria]] if categoria in esquemas else list(esquemas.values())
@@ -230,17 +239,22 @@ class Catalogo:
         if operador == "en":
             valores = [str(v).lower() for v in (valor if isinstance(valor, list) else [valor])]
             marcas = ",".join("?" * len(valores))
-            return f"lower(json_extract(p.atributos, ?)) IN ({marcas})", [ruta, *valores]
-        if definicion.tipo == "lista":
-            return ("EXISTS (SELECT 1 FROM json_each(p.atributos, ?) WHERE lower(value) = lower(?))",
-                    [ruta, str(valor)])
-        if definicion.tipo in ("entero", "decimal"):
+            sql, params = f"lower(json_extract(p.atributos, ?)) IN ({marcas})", [ruta, *valores]
+        elif definicion.tipo == "lista":
+            sql, params = ("EXISTS (SELECT 1 FROM json_each(p.atributos, ?) WHERE lower(value) = lower(?))",
+                           [ruta, str(valor)])
+        elif definicion.tipo in ("entero", "decimal"):
             if operador == "min":
-                return "json_extract(p.atributos, ?) >= ?", [ruta, float(valor)]
-            if operador == "max":
-                return "json_extract(p.atributos, ?) <= ?", [ruta, float(valor)]
-            return "abs(json_extract(p.atributos, ?) - ?) < 0.01", [ruta, float(valor)]
-        return "lower(json_extract(p.atributos, ?)) = lower(?)", [ruta, str(valor)]
+                sql, params = "json_extract(p.atributos, ?) >= ?", [ruta, float(valor)]
+            elif operador == "max":
+                sql, params = "json_extract(p.atributos, ?) <= ?", [ruta, float(valor)]
+            else:
+                sql, params = "abs(json_extract(p.atributos, ?) - ?) < 0.01", [ruta, float(valor)]
+        else:
+            sql, params = "lower(json_extract(p.atributos, ?)) = lower(?)", [ruta, str(valor)]
+        if aceptar_sin_dato:
+            return f"(json_extract(p.atributos, ?) IS NULL OR ({sql}))", [ruta, *params]
+        return sql, params
 
     def contar_por_categoria(self) -> dict[str, int]:
         with self._conectar() as conn:
