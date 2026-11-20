@@ -420,6 +420,7 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
   - Capas en la GPU (`num_gpu`): cuántas entran en 4 GB de VRAM y cuánto se pierde al mandar el resto a la CPU.
   - Tiempo que el modelo queda cargado (`keep_alive`, `OLLAMA_KEEP_ALIVE`): carga en frío medida entre 2 y 6 s; decidir un valor para la demo.
 - **Entregable:** una tabla «parámetro · dónde se configura en Ollama y en LM Studio · existe en nuestra versión · efecto medido», para elegir la configuración de la notebook (4 GB) y del escritorio (8 GB). Relacionado: problema 22.
+- **Documentado (2026-11-20, #27):** tabla Ollama / LM Studio y recomendaciones en [docs/AJUSTES_OLLAMA.md](docs/AJUSTES_OLLAMA.md), distinguiendo lo ya **medido** (`#22`, `#27`, `#28`: `MODEL_NUM_CTX` 8192/16384/32768, `OLLAMA_KV_CACHE_TYPE` + `OLLAMA_FLASH_ATTENTION=1`, carga en frío 2–6 s, tope de razonamiento en `qwen3:4b`) de lo que quedó como **recomendación sin medir** para la notebook de 4 GB (`OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` o `q4_0`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, embeddings en CPU creando variante `bge-m3-cpu` con `PARAMETER num_gpu 0`, y verificar con `ollama ps` que diga `100% GPU`). Queda pendiente (requiere permiso para descargar ~4,3 GB) medir cuantización `Q8_0` con `ollama pull qwen3:4b-q8_0`.
 
 ## 28. El razonamiento de `qwen3:4b` no se puede acotar
 
