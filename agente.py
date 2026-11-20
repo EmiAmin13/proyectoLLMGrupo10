@@ -32,7 +32,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from mcp_tienda.armado import montos
-from mcp_tienda.armado.entrevista import ErrorEntrevista, piezas_faltantes, texto_piezas_faltantes
+from mcp_tienda.armado.entrevista import (ErrorEntrevista, faltan_de_verdad, piezas_faltantes,
+                                          texto_piezas_faltantes)
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.cliente import ClienteTienda
 from mcp_tienda.esquemas import cargar_esquemas
@@ -918,6 +919,8 @@ def armado_completo(request: ModelRequest, handler: Callable[[ModelRequest], Mod
     if not perfil or not configuracion or _presupuesto_insuficiente(entrevista, configuracion):
         return respuesta
     faltan = piezas_faltantes(perfil, configuracion)
+    if not faltan_de_verdad(faltan):
+        return respuesta
     if not faltan:
         return respuesta
     mensaje = respuesta.result[-1] if isinstance(respuesta, ModelResponse) else respuesta

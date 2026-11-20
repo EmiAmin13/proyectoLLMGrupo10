@@ -22,7 +22,7 @@ from pathlib import Path
 import armado
 from agente import (afirmaciones_sin_respaldo, crear_agente, crear_checkpointer, llamadas_a_tools, new_thread,
                     saved_state, stream_turn)
-from mcp_tienda.armado.entrevista import piezas_faltantes
+from mcp_tienda.armado.entrevista import faltan_de_verdad, piezas_faltantes
 from mcp_tienda.cliente import ClienteTienda
 from mcp_tienda.config import RAIZ, ruta_catalogo_db
 from model import get_model
@@ -139,7 +139,7 @@ def correr(pedido: dict, semilla: int, cliente: ClienteTienda, carpeta: Path) ->
     perfil = (estado.get("entrevista") or {}).get("perfil") or {}
     presupuesto = configuracion.get("presupuesto")
     componentes = configuracion.get("componentes") or {}
-    faltan_perfil = [f["motivo"] for f in piezas_faltantes(perfil, configuracion)] if perfil else ["sin perfil"]
+    faltan_perfil = [f["motivo"] for f in faltan_de_verdad(piezas_faltantes(perfil, configuracion))] if perfil else ["sin perfil"]
     cumple_perfil = bool(perfil) and bool(componentes) and not faltan_perfil
     ram_comp = componentes.get("ram")
     ram_cap = (ram_comp.get("atributos") or {}).get("capacidad_gb") if ram_comp else None

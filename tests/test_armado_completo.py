@@ -252,3 +252,32 @@ def test_prompt_y_skill_indican_no_preguntar_marca():
     assert "Con el perfil completo no preguntes la marca" in PROMPT_SISTEMA
     skill = (BASE_DIR / "skills" / "armado_pc.md").read_text(encoding="utf-8")
     assert "Con el perfil completo no preguntes la marca" in skill and "Cambiar" in skill
+
+
+# --- Paso 13, Fortnite: socket en el texto y «sin datos» de video ----------------------
+
+@pytest.mark.parametrize("texto_modelo, limpio", [
+    ("LGA1700", None), ("B760 LGA 1700", "B760"), ("socket AM5", None), ("B550 AM4", "B550"),
+    ("placa 1700 ddr5", "placa ddr5"), ("ASUS", "ASUS"), ("17000", "17000"), (None, None),
+])
+def test_el_socket_no_va_en_el_texto_de_busqueda(texto_modelo, limpio):
+    from tools import sin_socket
+    assert sin_socket(texto_modelo) == limpio
+
+
+def test_sin_datos_de_video_se_avisa_pero_no_es_una_pieza_faltante():
+    from mcp_tienda.armado.entrevista import faltan_de_verdad
+    config_sin_dato = {
+        "componentes": {
+            "cpu": {"atributos": {}},
+            "motherboard": {"atributos": {}},
+            "ram": {"atributos": {"capacidad_gb": 8}},
+            "almacenamiento": {"atributos": {}},
+            "gabinete": {"atributos": {"incluye_fuente": "si"}},
+        },
+        "cantidades": {},
+    }
+    faltan = piezas_faltantes(PERFIL_OFICINA, config_sin_dato)
+    assert faltan_de_verdad(faltan) == []
+    texto_estado = texto_piezas_faltantes(faltan)
+    assert texto_estado.startswith("Armado completo según el perfil.") and "Aviso: sin datos" in texto_estado

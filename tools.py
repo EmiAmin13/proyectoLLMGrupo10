@@ -618,6 +618,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             if video_cpu != "no":
                 return _error(runtime, "Este perfil no lleva placa de video dedicada: no la busques salvo que la "
                                        "CPU no tenga video integrado.")
+        texto = sin_socket(texto)
         filtros = filtros_del_perfil(lugar, perfil)
         gama = None if (lugar == "gpu" and not perfil["gpu"]) else filtros.get("gama")
         respuesta, datos = cliente.llamar_json(
@@ -673,6 +674,21 @@ def _gama_de(opcion: str) -> str | None:
     """La gama que nombra una opción («Gama media (cerca de…)» → media); None si no nombra una sola."""
     nombradas = [g for g in GAMAS if re.search(rf"\b{g}\b", opcion, re.IGNORECASE)]
     return nombradas[0] if len(nombradas) == 1 else None
+
+
+# Sockets escritos en el texto de búsqueda («LGA1700», «socket AM5», «1700»). El catálogo los escribe de
+# muchas formas y la búsqueda de texto no los encuentra: en el armado la compatibilidad ya la filtra
+# compatible_con (Fortnite, paso 13: «LGA1700» devolvía 0 placas porque el catálogo dice «1700»).
+_SOCKET_EN_TEXTO = re.compile(
+    r"\b(?:socket\s+)?(?:lga\s?-?\d{3,4}|am[45]\+?|fm2\+?|775|115[01560]|1200|1700|1851)\b", re.IGNORECASE)
+
+
+def sin_socket(texto: str | None) -> str | None:
+    """El texto de búsqueda sin sockets; None si no queda nada."""
+    if not texto:
+        return texto
+    limpio = " ".join(_SOCKET_EN_TEXTO.sub(" ", texto).split())
+    return limpio or None
 
 
 def es_pregunta_de_gamas(opciones: list[str]) -> bool:

@@ -208,8 +208,10 @@ def piezas_faltantes(perfil: dict | None, configuracion: dict | None) -> list[di
                     "motivo": "falta la GPU dedicada (gpu): el procesador elegido no tiene gráficos integrados",
                 })
             elif video is None:
+                # Sin datos no hay afirmación: se avisa, pero no cuenta como pieza que falta (el reintento
+                # de armado_completo no puede resolverlo y buscar_pieza_armado no busca GPU sin motivo).
                 faltan.append({
-                    "lugar": "gpu",
+                    "lugar": "gpu", "sin_datos": True,
                     "motivo": "sin datos de gráficos integrados en el procesador elegido: no se sabe si hace falta gpu",
                 })
 
@@ -225,6 +227,14 @@ def piezas_faltantes(perfil: dict | None, configuracion: dict | None) -> list[di
 
 def texto_piezas_faltantes(faltantes: list[dict]) -> str:
     """Resumen en una oración calculado por código (solo dato, sin órdenes)."""
-    if not faltantes:
-        return "Armado completo según el perfil."
-    return "Faltan: " + "; ".join(f["motivo"] for f in faltantes) + "."
+    faltan = [f for f in faltantes if not f.get("sin_datos")]
+    avisos = [f for f in faltantes if f.get("sin_datos")]
+    texto = ("Faltan: " + "; ".join(f["motivo"] for f in faltan) + ".") if faltan else "Armado completo según el perfil."
+    if avisos:
+        texto += " Aviso: " + "; ".join(f["motivo"] for f in avisos) + "."
+    return texto
+
+
+def faltan_de_verdad(faltantes: list[dict]) -> list[dict]:
+    """Las piezas que faltan, sin los avisos de «sin datos» (esos se informan, no se fuerzan)."""
+    return [f for f in faltantes if not f.get("sin_datos")]
