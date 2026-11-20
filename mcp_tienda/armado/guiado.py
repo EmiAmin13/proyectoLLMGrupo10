@@ -135,13 +135,20 @@ def _gama_por_presupuesto(presupuesto_total: float | None) -> str:
     return "premium"
 
 
+# Piezas que el usuario puede decir que no quiere sin que el armado quede incompleto.
+LUGARES_OPCIONALES = {"almacenamiento_extra"}
+
+
 def lugares_del_armado(config: dict | None, perfil: dict | None) -> list[str]:
     """Lugares que corresponde completar en el armado guiado, en orden fijo."""
     componentes = (config or {}).get("componentes") or {}
     cpu_attr = (componentes.get("cpu") or {}).get("atributos") or {}
     gab_attr = (componentes.get("gabinete") or {}).get("atributos") or {}
+    omitidos = set((config or {}).get("omitidos") or [])
     lugares: list[str] = []
     for lugar in ORDEN_PASOS:
+        if lugar in omitidos:   # el usuario dijo que no la quiere (por ejemplo, «sin segundo disco»)
+            continue
         if lugar == "almacenamiento_extra" and not (perfil and perfil.get("segundo_disco")):
             continue
         if lugar == "gpu" and not ((perfil and perfil.get("gpu")) or cpu_attr.get("video_integrado") == "no"):

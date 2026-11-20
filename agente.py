@@ -1066,13 +1066,45 @@ _NIEGA = re.compile(r"\bno\s+(quiero|me\s+gusta|prefiero)\b", re.IGNORECASE)
 
 
 def _tipo_disco_pedido(texto: str) -> str | None:
-    """«prefiero un disco m.2» → m2. El HDD solo si lo pide sin negarlo («no quiero un disco duro»)."""
+    """«prefiero un disco m.2» → m2; «no quiero disco duro» → ssd; «quiero un disco rígido» → hdd."""
     for clave, patron in _PIDE_TIPO_DISCO:
         if patron.search(texto):
             return clave
-    if _PIDE_HDD.search(texto) and not _NIEGA.search(texto):
-        return "hdd"
+    if _PIDE_HDD.search(texto):
+        return "ssd" if _NIEGA.search(texto) else "hdd"
     return None
+
+
+# «no lo quiero», «ninguno», «sacá…», «… en vez del disco duro»: pedidos de sacar o reemplazar una pieza.
+_PIDE_QUITAR = re.compile(
+    r"\b(no\s+(lo\s+|la\s+)?(quiero|necesito)|sac[aá]\w*|quit[aá]\w*|elimin\w*|ningun[oa]?|sin\s+(segundo|el|la)|"
+    r"en\s+(vez|lugar)\s+de)\b", re.IGNORECASE)
+_LUGARES_NOMBRADOS = (
+    ("almacenamiento_extra", re.compile(r"\b(segundo\s+disco|disco\s+(secundario|extra)|secundario)\b", re.IGNORECASE)),
+    ("gpu", re.compile(r"\b(placa\s+de\s+video|gpu|gr[aá]fica)\b", re.IGNORECASE)),
+    ("cooler", re.compile(r"\bcooler\b", re.IGNORECASE)),
+)
+
+
+def _pedido_quitar(texto: str, paso: dict, configuracion: dict) -> dict | None:
+    """Argumentos para siguiente_paso_armado(quitar=…) si el usuario pide sacar o reemplazar una pieza."""
+    if not _PIDE_QUITAR.search(texto):
+        return None
+    componentes = configuracion.get("componentes") or {}
+    tipo = _tipo_disco_pedido(texto)
+    lugar = next((l for l, patron in _LUGARES_NOMBRADOS if patron.search(texto)), None)
+    if lugar is None and tipo and tipo != "hdd":
+        # «un SSD en vez del disco duro»: el disco que hoy es un HDD.
+        lugar = next((l for l in ("almacenamiento_extra", "almacenamiento")
+                      if ((componentes.get(l) or {}).get("atributos") or {}).get("tipo") == "HDD"), None)
+    if lugar is None and paso.get("activo") and paso.get("lugar") == "almacenamiento_extra":
+        lugar = "almacenamiento_extra"   # «ninguno» mientras se elige el segundo disco
+    if lugar is None or (lugar not in componentes and paso.get("lugar") != lugar):
+        return None
+    argumentos = {"quitar": lugar}
+    if tipo and lugar in ("almacenamiento", "almacenamiento_extra"):
+        argumentos["preferencia_tipo"] = tipo
+    return argumentos
 
 
 def _custodiar_paso(respuesta, repreguntar: dict):
@@ -1170,6 +1202,11 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
                     "guiado_ini",
                 )
 
+    if (not mensajes_turno and perfil is not None and configuracion.get("componentes") and not paso.get("activo")
+            and (quitar := _pedido_quitar(ultimo_texto, paso, configuracion))):
+        # Armado ya terminado: «sacá el disco secundario» o «un SSD en vez del disco duro» lo hace el código.
+        return _llamada_como_tool("siguiente_paso_armado", quitar, "guiado_quitar")
+
     if not mensajes_turno and paso.get("activo") and not paso.get("sin_candidatos"):
         if eleccion := _extraer_eleccion_paso(ultimo_texto, paso):
             return _llamada_como_tool("siguiente_paso_armado", {"eleccion": eleccion}, "guiado_elec")
@@ -1181,8 +1218,13 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
             return _llamada_como_tool("siguiente_paso_armado", {"ajuste_precio": "mas_potente"}, "guiado_potente")
         if paso.get("lugar") == "cpu" and (marca := _preferencia_de_marca([ultimo_humano])):
             return _llamada_como_tool("siguiente_paso_armado", {"preferencia_marca": marca}, "guiado_marca")
-        if paso.get("lugar") in ("almacenamiento", "almacenamiento_extra") and (tipo := _tipo_disco_pedido(ultimo_texto)):
+        quitar = _pedido_quitar(ultimo_texto, paso, configuracion)
+        if (paso.get("lugar") in ("almacenamiento", "almacenamiento_extra") and (tipo := _tipo_disco_pedido(ultimo_texto))
+                and not (quitar and quitar["quitar"] != paso.get("lugar"))):
+            # «no quiero disco duro» o «prefiero m.2» mientras se elige ese disco: otro tipo, mismo paso.
             return _llamada_como_tool("siguiente_paso_armado", {"preferencia_tipo": tipo}, "guiado_tipo")
+        if quitar:
+            return _llamada_como_tool("siguiente_paso_armado", quitar, "guiado_quitar")
         repreguntar = {"pregunta": paso.get("pregunta") or "Elegí una de las opciones:",
                        "opciones": list(paso.get("botones") or [])}
         if _PEDIDO_SEGUIR.search(ultimo_texto) and repreguntar["opciones"]:

@@ -36,7 +36,7 @@ from mcp_tienda.armado.entrevista import (ErrorEntrevista, UNIDADES_MAX_RAM, can
                                           pistas_del_mensaje, texto_piezas_faltantes)
 from mcp_tienda.armado.entrevista import siguiente as siguiente_entrevista
 from mcp_tienda.armado.gamas import GAMAS
-from mcp_tienda.armado.guiado import (LUGARES_SECUNDARIOS, NOMBRES_PASO, candidatos_para_paso, etiqueta_opcion,
+from mcp_tienda.armado.guiado import (LUGARES_OPCIONALES, LUGARES_SECUNDARIOS,NOMBRES_PASO, candidatos_para_paso, etiqueta_opcion,
                                       pregunta_del_paso, siguiente_lugar_faltante)
 from mcp_tienda.armado.requisitos import (buscar_en_catalogo, leer_requisitos, texto_de_catalogo, texto_de_gama,
                                           ubicar_requisitos)
@@ -711,6 +711,11 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             default=None,
             description="Opcional en discos: tipo que pidió el usuario (m2, nvme, ssd o hdd).",
         )
+        quitar: Slot | None = Field(
+            default=None,
+            description="Opcional: lugar que el usuario quiere sacar del armado. El segundo disco queda omitido; "
+                        "otra pieza se vuelve a elegir.",
+        )
 
     def _resolver_eleccion_paso(eleccion: str, paso: dict, lugar_actual: str) -> tuple[str, int]:
         """Convierte la elección del usuario (botón o código) en `(codigo, cantidad)` válidos del paso actual."""
@@ -735,6 +740,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         ajuste_precio: Literal["normal", "mas_barata", "mas_potente"] | None = None,
         preferencia_marca: str | None = None,
         preferencia_tipo: Literal["m2", "nvme", "ssd", "hdd"] | None = None,
+        quitar: Slot | None = None,
     ) -> Command:
         """Avanza el armado guiado pieza por pieza (sin confirmar el pedido).
 
@@ -783,6 +789,21 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                 excluir, mostrar_otras, ajuste = [], False, "normal"
                 marca = None
                 tipo_disco = None
+
+        if quitar is not None:
+            # «no quiero el segundo disco» / «un SSD en vez del disco duro»: lo saca el código.
+            if quitar in (config.get("componentes") or {}):
+                try:
+                    config = armado.quitar_componente(config, quitar, cliente)
+                except armado.ErrorArmado as e:
+                    return _error(runtime, str(e))
+            omitidos = set(config.get("omitidos") or [])
+            if preferencia_tipo is None and quitar in LUGARES_OPCIONALES:
+                omitidos.add(quitar)          # no lo quiere: no se vuelve a ofrecer
+            else:
+                omitidos.discard(quitar)      # lo quiere de otro tipo, u otra pieza: se vuelve a elegir
+            config = {**config, "omitidos": sorted(omitidos)}
+            excluir, mostrar_otras, ajuste = [], False, "normal"
 
         siguiente_lugar = siguiente_lugar_faltante(config, perfil)
         if siguiente_lugar is None:
