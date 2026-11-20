@@ -182,6 +182,7 @@ def test_los_avisos_de_estado_son_los_que_se_muestran_en_el_chat():
     assert ESTADOS["buscar_productos"] == "Buscando productos…"
     assert ESTADOS["buscar_especificaciones_web"] == "Buscando en internet…"
     assert ESTADOS["buscar_pieza_armado"] == "Buscando piezas para el armado…"
+    assert ESTADOS["siguiente_paso_armado"] == "Buscando opciones para tu armado…"
 
 
 def test_modelo_ausente_usa_local(cliente, monkeypatch):
@@ -393,3 +394,38 @@ def test_no_hay_tools_para_confirmar_ni_generar_pdf(cliente):
 
     nombres = [t.name.lower() for t in crear_tools(cliente)]
     assert not [n for n in nombres if "confirm" in n or "pdf" in n]
+
+
+def test_armado_guiado_emite_estado_productos_pregunta_y_armado_sin_razonamiento(cliente):
+    from mcp_tienda.armado.entrevista import siguiente
+
+    perfil = siguiente({"uso": "Oficina o estudio", "multitarea": "Lo normal", "archivos": "No tanto", "mejora": "No"})[
+        "perfil"
+    ]
+    memoria = InMemorySaver()
+    agente = crear_agente(modelo=modelo_con(texto("Listo.")), cliente=cliente, checkpointer=memoria)
+    http = TestClient(crear_app(agente, cliente=cliente))
+
+    # Simula un usuario que ya completó entrevista y responde el presupuesto: arranca por código el paso de CPU.
+    agente.update_state(
+        {"configurable": {"thread_id": "conv-guiado"}},
+        {"entrevista": {"respuestas": {}, "pendiente": None, "perfil": perfil}},
+    )
+    turno_1 = _chat(http, "Tengo 1.000.000", "conv-guiado")
+    tipos_1 = [e["tipo"] for e in turno_1]
+    assert "estado" in tipos_1 and "productos" in tipos_1 and "pregunta" in tipos_1
+    assert "razonamiento" not in tipos_1
+    estado_guiado = next(e for e in turno_1 if e["tipo"] == "estado" and e["paso"] == "siguiente_paso_armado")
+    assert estado_guiado["texto"] == "Buscando opciones para tu armado…"
+    prods_evt = next(e for e in turno_1 if e["tipo"] == "productos")
+    assert all(
+        set(p) == {"codigo", "nombre", "categoria", "marca", "precio", "stock", "imagen", "url", "atributos"}
+        for p in prods_evt["productos"]
+    )
+
+    # El usuario elige una opción: avanza por código, actualiza el armado y pide motherboard.
+    opcion = next(e for e in turno_1 if e["tipo"] == "pregunta")["opciones"][0]
+    turno_2 = _chat(http, opcion, "conv-guiado")
+    assert any(e["tipo"] == "armado" and e["armado"]["componentes"] for e in turno_2)
+    assert any(e["tipo"] == "pregunta" for e in turno_2)
+    assert "razonamiento" not in [e["tipo"] for e in turno_2]

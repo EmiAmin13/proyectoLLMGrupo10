@@ -1051,11 +1051,14 @@ def armado_guiado(request: ModelRequest, handler: Callable[[ModelRequest], Model
                 "guiado_preg",
             )
 
+    presup_actual, eval_actual = _presupuesto_conocido_y_valido(entrevista)
+    falta_presupuesto = presup_actual is None or (eval_actual is not None and eval_actual.get("alcanza") is False)
     if (
         not mensajes_turno
         and perfil is not None
         and not configuracion.get("componentes")
         and not paso.get("activo")
+        and falta_presupuesto
     ):
         interpretado = montos.extraer_presupuesto_mensaje(ultimo_texto)
         if interpretado and interpretado.get("monto"):
