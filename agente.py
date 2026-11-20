@@ -595,6 +595,10 @@ AVISO_RESPUESTA_VACIA = (
     "herramienta que corresponda."
 )
 
+MENSAJE_FALLBACK_RAZONAMIENTO = (
+    "Disculpá, tuve un problema al armar la respuesta. ¿Podés repetir tu pedido o elegir una de las opciones?"
+)
+
 
 @wrap_model_call
 def sin_respuesta_vacia(request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]):
@@ -604,7 +608,16 @@ def sin_respuesta_vacia(request: ModelRequest, handler: Callable[[ModelRequest],
     if not isinstance(mensaje, AIMessage) or mensaje.tool_calls or separar_razonamiento(mensaje.text)[1].strip():
         return respuesta
     log.warning("El modelo respondió sin texto visible (posible <think> sin cerrar); se pide respuesta breve.")
-    return handler(request.override(messages=[*request.messages, HumanMessage(AVISO_RESPUESTA_VACIA)]))
+    reintento = handler(request.override(messages=[*request.messages, HumanMessage(AVISO_RESPUESTA_VACIA)]))
+    final = reintento.result[-1] if isinstance(reintento, ModelResponse) else reintento
+    if not isinstance(final, AIMessage) or final.tool_calls or separar_razonamiento(final.text)[1].strip():
+        return reintento
+    pensado = "\n\n".join(p for p in (_razonamiento(final), separar_razonamiento(final.text)[0]) if p)
+    extras = {**final.additional_kwargs}
+    if pensado:
+        extras["reasoning_content"] = pensado
+    saneado = final.model_copy(update={"content": MENSAJE_FALLBACK_RAZONAMIENTO, "additional_kwargs": extras})
+    return ModelResponse(result=[saneado]) if isinstance(reintento, ModelResponse) else saneado
 
 
 # --- Consultar documentación antes de responder o repreguntar (problema 32) -------
@@ -1218,18 +1231,48 @@ def _razonamiento(m) -> str:
     return "\n\n".join(bloques) or m.additional_kwargs.get("reasoning_content", "")
 
 
+_INICIO_COT_INGLES = re.compile(
+    r"^\s*(?:"
+    r"thinking\s+process:|"
+    r"okay,\s*(?:the\s+user|let['’]?s|so|we\s+need)|"
+    r"let\s+me\s+(?:check|think|see|look|verify|search|find|analyze|review)|"
+    r"the\s+user\s+(?:wants?|asked|chose|prefers?|is\s+asking|said|gave)|"
+    r"i\s+(?:need|should|will|have|want)\s+to\s+(?:call|check|search|use|look|find|ask|verify|respond)|"
+    r"wait,\s*(?:the\s+user|let['’]?s|i\s+need)|"
+    r"first,\s*let['’]?s"
+    r")",
+    re.IGNORECASE,
+)
+_MARCADORES_COT_INGLES = re.compile(
+    r"\b(?:the\s+user|let\s+me|i\s+need\s+to|i\s+should|check\s+the|according\s+to|tool|motherboard|candidates|budget)\b",
+    re.IGNORECASE,
+)
+
+
+def _es_razonamiento_en_ingles(texto: str) -> bool:
+    """Detecta monólogos internos de razonamiento en inglés que el modelo volcó sin etiquetas `<think>`."""
+    limpio = texto.strip()
+    if not limpio:
+        return False
+    if re.match(r"^\s*thinking\s+process:", limpio, re.IGNORECASE):
+        return True
+    return bool(_INICIO_COT_INGLES.search(limpio) and len(_MARCADORES_COT_INGLES.findall(limpio)) >= 2)
+
+
 def separar_razonamiento(texto: str) -> tuple[str, str]:
     """Separa (razonamiento, respuesta) cuando el modelo deja lo que pensó dentro del texto.
 
     Pasa con algunos modelos locales aunque se les pida no razonar: el contenido llega como
-    «<think>lo que pensó</think>respuesta», a veces sin la etiqueta de apertura. Lo que pensó no
-    es parte de la respuesta: no se le muestra al usuario como texto.
+    «<think>lo que pensó</think>respuesta», a veces sin la etiqueta de apertura o como monólogo
+    interno en inglés. Lo que pensó no es parte de la respuesta: no se le muestra al usuario como texto.
     """
     if "</think>" in texto:
         pensado, _, respuesta = texto.rpartition("</think>")
         return pensado.replace("<think>", "").replace("</think>", "").strip(), respuesta.strip()
     if texto.lstrip().startswith("<think>"):   # quedó cortado antes de cerrar: es todo razonamiento
         return texto.replace("<think>", "").strip(), ""
+    if _es_razonamiento_en_ingles(texto):
+        return texto.strip(), ""
     return "", texto
 
 
