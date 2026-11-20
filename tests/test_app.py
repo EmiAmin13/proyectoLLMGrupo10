@@ -157,6 +157,9 @@ def test_confirmar_pedido_lo_hace_el_usuario_con_un_clic(app, tmp_path):
     _boton(at, "✅ Confirmar pedido").click().run()
 
     assert any("Pedido P-00001 confirmado" in s.value for s in at.success)
+    nombre_pdf, pdf_bytes = at.session_state.presupuesto_pdf
+    assert nombre_pdf == "presupuesto-P-00001.pdf" and pdf_bytes.startswith(b"%PDF")
+    assert at.get("download_button")
     pedidos = armado.PedidosLocales(tmp_path / "pedidos.sqlite").listar()
     assert len(pedidos) == 1 and pedidos[0]["total"] == config["total"]
     assert pedidos[0]["codigos"] == {s: p["codigo"] for s, p in config["componentes"].items()}
