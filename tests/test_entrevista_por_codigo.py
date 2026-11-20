@@ -187,12 +187,18 @@ def test_monto_del_primer_mensaje_se_guarda_y_no_se_vuelve_a_preguntar(cliente, 
     for turno, opcion in enumerate(["Lo normal", "No tanto", "No"], start=2):
         list(stream_turn(opcion, config, turno, agente))
 
+    # Paso 16: al completar la entrevista con presupuesto en el pedido, el código inicia
+    # la configuración y el primer paso guiado sin gastar llamadas al modelo.
+    assert len(modelo.recibidos) == 0
     estado = saved_state(config, agente)
     assert estado["configuracion"]["presupuesto"] == 1_000_000
-    assert len(modelo.recibidos) == 4
-    assert "NO preguntes el presupuesto" in modelo.recibidos[0][-1].text
-    assert not any(m.type == "tool" and m.name == "preguntar_al_usuario"
-                   and "presupuesto" in m.text.lower() for m in estado["messages"])
+    assert estado["paso_armado"]["activo"] is True and estado["paso_armado"]["lugar"] == "cpu"
+    assert not any(
+        m.type == "tool"
+        and m.name == "preguntar_al_usuario"
+        and ("cuál es tu presupuesto" in m.text.lower() or "cerca de" in str(m.artifact).lower())
+        for m in estado["messages"]
+    )
 
 
 def test_monto_ambiguo_en_primer_mensaje_se_pregunta_despues(cliente, tmp_path):
