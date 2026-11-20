@@ -8,7 +8,7 @@
  * así que acompaña el tema claro u oscuro sin tocar nada. Ver docs/GUIA_INTEGRACION.md.
  */
 
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import estilos from "./ChatAgente.module.css";
 import type { Armado, Fuente, Item, ItemPedido, OpcionModelo, Producto, Turno } from "./tipos";
@@ -38,6 +38,12 @@ export type PropsChatAgente = {
   onConfirmarArmado?: (pedido: ItemPedido[], armado: Armado) => void;
   /** El usuario tocó un producto: la página decide adónde lo lleva. */
   onVerProducto?: (producto: Producto) => void;
+  /**
+   * El armado de la conversación cambió (el agente puso o cambió una pieza, se recuperó la
+   * conversación o se empezó una nueva: en ese caso llega `null`). Sirve para que la página
+   * muestre el armado en vivo, por ejemplo en «Armá tu PC». No confirma nada.
+   */
+  onArmado?: (armado: Armado | null) => void;
   abiertoInicial?: boolean;
   /** Solo desarrollo: muestra el selector de modelo (por defecto según NEXT_PUBLIC_MODO_DESARROLLO). En producción no aparece. */
   modoDesarrollo?: boolean;
@@ -311,6 +317,7 @@ export function ChatAgente({
   textoConfirmar = "Cargar en Armá tu PC",
   onConfirmarArmado,
   onVerProducto,
+  onArmado,
   abiertoInicial = false,
   modoDesarrollo = MODO_DESARROLLO_ENV,
   modelos = MODELOS_POR_DEFECTO,
@@ -324,6 +331,21 @@ export function ChatAgente({
   const lista = useRef<HTMLDivElement>(null);
   const entrada = useRef<HTMLTextAreaElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
+
+  // El armado vigente es el último que mandó el agente. Se avisa solo cuando cambia (cada evento
+  // trae un objeto nuevo; los cambios de estado «Pensando…» no lo tocan).
+  const armadoActual = useMemo(() => {
+    for (let t = turnos.length - 1; t >= 0; t--) {
+      const item = [...turnos[t].items].reverse().find((i) => i.tipo === "armado");
+      if (item?.tipo === "armado") return item.armado;
+    }
+    return null;
+  }, [turnos]);
+  const avisarArmado = useRef(onArmado);
+  avisarArmado.current = onArmado;
+  useEffect(() => {
+    avisarArmado.current?.(armadoActual);
+  }, [armadoActual]);
 
   useEffect(() => {
     if (!abierto) return;
