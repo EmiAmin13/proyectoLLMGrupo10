@@ -123,6 +123,9 @@ def ubicar_requisitos(req: dict, ruta_tabla: Path | None = None) -> dict:
     return ubicados
 
 
+MODELOS_A_BUSCAR = 3   # por componente: los requisitos suelen dar 1 a 3 alternativas («RTX 2060 o RX 5700»)
+
+
 def buscar_en_catalogo(ubicados: dict, buscar: Callable[[str, str], list[dict]]) -> list[dict]:
     """Busca en la tienda cada CPU y GPU de los requisitos (los recomendados, o los mínimos si no hay).
 
@@ -133,7 +136,8 @@ def buscar_en_catalogo(ubicados: dict, buscar: Callable[[str, str], list[dict]])
     seccion = ubicados.get(ubicados.get("segun") or "", {})
     encontrados = []
     for componente in ("cpu", "gpu"):
-        for modelo, gama in seccion.get(componente, []):
+        # Tope: la lista sale de texto de la web; no se hacen más de MODELOS_A_BUSCAR búsquedas por componente.
+        for modelo, gama in seccion.get(componente, [])[:MODELOS_A_BUSCAR]:
             productos = [p for p in buscar(componente, texto_de_busqueda(modelo))
                          if mismo_modelo(modelo, p.get("nombre", ""))]
             encontrados.append({"componente": componente, "modelo": modelo, "gama": gama,
@@ -149,20 +153,21 @@ def texto_de_catalogo(encontrados: list[dict]) -> str:
     """Lo que la tool agrega para el modelo: qué piezas exactas de los requisitos tiene la tienda."""
     if not encontrados:
         return ""
-    lineas = ["Piezas de los requisitos en la tienda (las buscó el código; si hay varias alternativas, "
-              "alcanza con una):"]
+    # Es un dato calculado por el código (productos del catálogo propio), no texto de la web. Qué hacer
+    # con él lo dice la regla 13 del prompt; acá no van órdenes.
+    lineas = ["Catálogo de la tienda para los modelos de los requisitos (búsqueda por código; con varias "
+              "alternativas, alcanza con una):"]
     for e in encontrados:
         cabeza = f"- {e['componente'].upper()} {e['modelo']} (gama {e['gama'] or 'sin datos'})"
         if e["productos"]:
             piezas = "; ".join(f"{p['codigo']} «{p['nombre']}» {_pesos(p['precio'])}, stock {p['stock']}"
                                for p in e["productos"])
-            lineas.append(f"{cabeza}: está en la tienda → {piezas}. Usá esta pieza.")
+            lineas.append(f"{cabeza}: disponible en la tienda: {piezas}.")
         elif e["gama"]:
-            lineas.append(f"{cabeza}: no está en la tienda con stock → buscá otra de gama {e['gama']} con "
-                          "buscar_pieza_armado (o buscar_productos con esa gama).")
+            lineas.append(f"{cabeza}: no está en la tienda con stock. Alternativa: otra de gama {e['gama']} "
+                          "(buscar_pieza_armado).")
         else:
-            lineas.append(f"{cabeza}: no está en la tienda con stock y no figura en la tabla de gamas: "
-                          "decíselo al usuario.")
+            lineas.append(f"{cabeza}: no está en la tienda con stock y no figura en la tabla de gamas.")
     return "\n".join(lineas)
 
 

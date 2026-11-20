@@ -326,8 +326,11 @@ def crear_tool_web(buscador=None, cache: CacheWeb | None = None, cliente: Client
                                    "segun": ubicados["segun"], "sin_datos": sin_datos}
             if cliente is not None:
                 # Primero la pieza exacta que pide el juego; la gama es el plan B (regla 13).
-                if en_tienda := texto_de_catalogo(buscar_en_catalogo(ubicados, _productos_del_modelo)):
+                encontrados = buscar_en_catalogo(ubicados, _productos_del_modelo)
+                if en_tienda := texto_de_catalogo(encontrados):
                     texto += f"\n\n{en_tienda}"
+                # Solo estos códigos (los que devolvió el catálogo) se pueden agregar desde esta tool.
+                extra["requisitos"]["codigos_en_tienda"] = [p["codigo"] for e in encontrados for p in e["productos"]]
         turno = runtime.context.turn
         fuentes = [{"turn": turno, "title": r["title"], "url": r["url"]} for r in resultados]
         return _respond(runtime, texto, artifact=fuentes, sources=fuentes, **extra)
@@ -349,17 +352,24 @@ def _pesos_de(valor: float) -> str:
 # Resultados de tools en los que un código cuenta como «visto». obtener_producto queda afuera a propósito:
 # si contara, el modelo podría «lavar» un código inventado pidiéndolo primero.
 TOOLS_QUE_MUESTRAN_CODIGOS = {"buscar_productos", "obtener_configuracion", "iniciar_configuracion",
-                              "agregar_o_reemplazar_componente", "ajustar_presupuesto", "buscar_pieza_armado",
-                              "buscar_especificaciones_web"}   # la web trae las piezas exactas de los requisitos
+                              "agregar_o_reemplazar_componente", "ajustar_presupuesto", "buscar_pieza_armado"}
+# buscar_especificaciones_web NO está: su respuesta trae texto de la web, que puede nombrar un código del
+# catálogo. Las piezas que esa tool encontró en la tienda cuentan por `codigos_en_tienda` (en el estado).
 
 
-def codigo_visto(codigo: str, mensajes: list, configuracion: dict | None) -> bool:
+def codigo_visto(codigo: str, mensajes: list, configuracion: dict | None,
+                 codigos_en_tienda: list[str] | None = None) -> bool:
     """True si el código apareció antes: en un resultado de búsqueda o del armado, en un mensaje del
     usuario o en el armado actual (problema 20: el modelo inventaba códigos con el formato del catálogo).
+
+    `codigos_en_tienda` son las piezas exactas de los requisitos que buscar_especificaciones_web
+    encontró en el catálogo. Van aparte porque el texto de esa tool también trae contenido de la web.
     """
     codigo = codigo.strip()
     if not codigo:
         return False
+    if codigo.upper() in {c.upper() for c in codigos_en_tienda or []}:
+        return True
     en_armado = {p.get("codigo", "").upper() for p in ((configuracion or {}).get("componentes") or {}).values()}
     if codigo.upper() in en_armado:
         return True
@@ -413,7 +423,8 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
         `cantidad` son las unidades: solo ram y discos llevan más de una (por ejemplo, 2 módulos de 8 GB).
         Devuelve la configuración con el total y la compatibilidad ya verificados por la tienda.
         """
-        if not codigo_visto(codigo, runtime.state.get("messages", []), runtime.state.get("configuracion")):
+        if not codigo_visto(codigo, runtime.state.get("messages", []), runtime.state.get("configuracion"),
+                            (runtime.state.get("requisitos") or {}).get("codigos_en_tienda")):
             return _error(runtime, f"El código {codigo} no salió de ninguna búsqueda en esta conversación. "
                                    "Buscalo primero con buscar_productos y usá un código de los resultados.")
         try:
