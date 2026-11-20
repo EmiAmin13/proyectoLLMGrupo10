@@ -550,7 +550,7 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
                                    "CPU no tenga video integrado.")
         config = runtime.state.get("configuracion") or {}
         filtros = filtros_del_perfil(lugar, perfil)
-        respuesta, _ = cliente.llamar_json(
+        respuesta, datos = cliente.llamar_json(
             "buscar_productos", categoria=categoria_de_lugar(lugar), texto=texto, precio_max=precio_max,
             atributos=filtros["atributos"] or None, gama=filtros.get("gama"),
             compatible_con=armado.codigos(config) or None, para_lugar=lugar,
@@ -562,8 +562,11 @@ def crear_tools_armado(cliente: ClienteTienda) -> list[BaseTool]:
             for producto in respuesta.get("productos", []):
                 producto["cantidad_sugerida"] = cantidad_de_ram(
                     perfil, producto.get("atributos", {}).get("capacidad_gb"))
-        return _respond(runtime, _json({"filtros_del_perfil": {"gama": filtros.get("gama"),
-                                                                "atributos": filtros["atributos"]}, **respuesta}))
+        return _respond(
+            runtime,
+            _json({"filtros_del_perfil": {"gama": filtros.get("gama"), "atributos": filtros["atributos"]}, **respuesta}),
+            artifact=datos,
+        )
 
     @tool
     def validar_presupuesto(texto: str, runtime: ToolRuntime[Context]) -> Command:
