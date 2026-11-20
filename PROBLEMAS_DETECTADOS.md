@@ -459,6 +459,28 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
     - **Oficina (`0 → 1`):** `8` turnos (`4` entrevista + `4` armado), **`6` piezas compatibles**, `cumple_perfil=True`, `ram_total_gb=8`, `tiene_gpu=False`, `confirmar=True`, `$ 705.200 <= $ 1.000.000`, `0` errores (`220,6 s`). El middleware `armado_completo` evitó que preguntara marca y lo llevó a armar todas las piezas.
     - **Edición de video 4K (`parcial → completo según perfil`):** `7` turnos (`5` entrevista + `2` armado), **`8` piezas compatibles**, **`cumple_perfil=True`** (**`ram_total_gb=32` automática**, **`tiene_gpu=True`**, **`tiene_segundo_disco=True`**), `confirmar=True`, `$ 3.461.550 <= $ 5.500.000`, `0` errores (`358,4 s`). *(Nota menor en texto final: el modelo sugirió subir a 32 GB aunque el armado ya quedó guardado con `cantidad=2` = 32 GB.)*
     - **Fortnite 1080p (`1 → 0` por búsqueda de placa sin agregar CPU):** `7` turnos (`6` entrevista + `1` armado), `0` piezas, `18` llamadas (`0` error, `317,2 s`). Buscó CPU (`12400F`) y enseguida buscó motherboard con `texto="LGA1700"` (`0` resultados porque el catálogo escribe `"1700"`) en vez de agregar primero la CPU para que `compatible_con` filtre la placa madre automáticamente; tras los reintentos de `armado_completo`, cerró con texto sin usar tools. Sigue pendiente tu prueba manual antes de cerrar `#26`.
+- **Medido (2026-11-20, paso 14, sobre `d2436a1` que corrigió Fortnite y con el agregado de `#34`):** `uv run python -m evaluacion.armado_con_entrevista --semillas 1` (`qwen3:4b`, `MODEL_NUM_CTX=8192`, Ollama `0.40.16`, `datos/catalogo_real.sqlite`; guardado en `evaluacion/resultados/armado_con_entrevista_paso14.json`, manteniendo `TURNOS_MAXIMOS=8`):
+
+  | Métrica (semilla 1, 3 corridas) | Paso 13 | Paso 14 |
+  |---|---|---|
+  | Entrevista completa | `3/3` | **`3/3`** |
+  | Perfil correcto | `3/3` | **`3/3`** |
+  | Preguntas de gama fuera de entrevista | `0` | **`0`** |
+  | Armados completos | `2/3` | **`3/3`** |
+  | Cumplen el perfil completo | `2/3` | **`3/3`** |
+  | Compatibles (`se_pueden_confirmar`) | `2/3` | **`3/3`** |
+  | Dentro del presupuesto | `3/3` | **`3/3`** |
+  | Con críticas sin datos | `0/3` | **`0/3`** |
+  | Afirmaciones sin tool | `0` | **`0`** |
+  | Llamadas promedio | `22,7` | `26,7` |
+  | Llamadas con error | `0` | **`0`** |
+  | Tiempo promedio | `5,0 min` | **`4,2 min`** |
+
+  - **Detalle por pedido:**
+    - **Fortnite 1080p (`0 → 1` completo):** `7` turnos (`6` entrevista + `1` armado), **`7` piezas compatibles** (`10400F`, `H47MDS`, `832BLK` ×2, `6G3050`, `M2P128`, `VORTNE`, `TR-600`), **`cumple_perfil=True`**, `ram_total_gb=16`, `tiene_gpu=True`, `tiene_segundo_disco=False`, `confirmar=True`, **`$ 1.678.300 <= $ 2.800.000`**, `28` llamadas (`0` error, `242,8 s`).
+    - **Oficina (`1` completo en menos turnos):** `5` turnos (`4` entrevista + `1` armado), **`6` piezas compatibles** (`IG5900`, `H47MDS`, `832BLK`, `240GMX`, `VORTNE`, `ATX500`), **`cumple_perfil=True`**, `ram_total_gb=8`, `tiene_gpu=False`, `tiene_segundo_disco=False`, `confirmar=True`, **`$ 695.700 <= $ 1.000.000`**, `22` llamadas (`0` error, `172,5 s`).
+    - **Edición de video 4K (`1` completo con cooler):** `8` turnos (`5` entrevista + `3` armado), **`9` piezas compatibles** (`R570TY`, `G550MK`, `HKD432` ×2, `38TI3F`, `M256HI`, `WDB1TB`, `AMDPER`, `VORTNE`, `CM850G`), **`cumple_perfil=True`**, **`ram_total_gb=32`**, **`tiene_gpu=True`**, **`tiene_segundo_disco=True`**, `confirmar=True`, **`$ 3.555.500 <= $ 5.500.000`**, `30` llamadas (`0` error, `341,5 s`).
+  - Queda en `[~]` hasta tu prueba manual de punta a punta en la app.
 
 ## 27. Ajustes de Ollama / llama.cpp para que el modelo ande más liviano
 
@@ -557,13 +579,17 @@ Lista viva de lo que se va notando mal en el asistente, para corregirlo después
 
 ## 34. El chat web no tiene Cambiar ni Confirmar pedido
 
-- **Estado:** `[ ]` (decisión del grupo) · **Gravedad:** media
+- **Estado:** `[x]` (solucionado 2026-11-20, paso 14) · **Gravedad:** media
 - **Qué se vio:** `servicio.py` solo expone `/chat`, `/conversaciones/{id}` y `/salud`; `CLAUDE.md` dice que las tarjetas tienen botón **Cambiar** y que la configuración entera tiene **Confirmar pedido**. En Streamlit (`app.py`) sí existen usando `armado.alternativas`, `armado.poner_componente` y `armado.confirmar_pedido`.
-- **Dónde:** `servicio.py`, `web/components/chat-agente/`, `docs/GUIA_INTEGRACION.md`.
+- **Dónde:** `servicio.py`, `presupuesto_pdf.py`, `web/`, `app.py`, `docs/GUIA_INTEGRACION.md`, `CLAUDE.md`.
 - **Idea de arreglo:** agregar endpoints en `servicio.py` que usen las mismas funciones de `armado.py`, o dejarlo a la integración de la tienda cuando el usuario carga el armado en «Armá tu PC» o el carrito (`onConfirmarArmado`).
-
----
-- **Decisión del grupo (2026-11-20):** **Confirmar** genera un PDF con el presupuesto de la PC confirmada. **Cambiar** reemplaza un producto por otro compatible en el carrito que se está armando. Falta implementarlo en el chat web.
+- **Decisión del grupo (2026-11-20):** **Confirmar** genera un PDF con el presupuesto de la PC confirmada. **Cambiar** reemplaza un producto por otro compatible en el carrito que se está armando.
+- **Solución aplicada (2026-11-20, paso 14):**
+  - **Generación de PDF (`presupuesto_pdf.py` con `fpdf2==2.9.0`):** agrega `datos_del_presupuesto` y `pdf_del_presupuesto` (`presupuesto-<referencia>.pdf`) con fecha, número de referencia, perfil, presupuesto, tabla de componentes elegidos con precio y cantidad, total, estado de compatibilidad y notas sin datos, manteniendo texto seguro para fuente estándar Latin-1.
+  - **Endpoints sin LLM (`servicio.py`):** agrega `GET /conversaciones/{conversacion_id}/armado/alternativas`, `POST /conversaciones/{conversacion_id}/armado/cambiar` (`PedidoCambiar`) y `POST /conversaciones/{conversacion_id}/armado/confirmar` (devuelve `application/pdf` con `Content-Disposition: attachment; filename=presupuesto-<referencia>.pdf` y cabecera `X-Pedido-Referencia`, o `409` con `detail.motivos` si faltan piezas o hay incompatibilidades). Todos verifican `verificar_clave`, escriben estado con `update_state` sin pasar por el modelo y no exponen ninguna tool nueva del agente.
+  - **Chat web (`web/`):** agregadas rutas proxy `/api/agente/conversaciones/[id]/armado/{alternativas,cambiar,confirmar}/route.ts`, cliente `armadoApi.ts`, selector inline de alternativas compatibles en **Cambiar** dentro de `VistaArmado` y botón **Confirmar pedido** con descarga directa del PDF e indicador de pedido confirmado (se limpia con aviso si se modifica alguna pieza luego de confirmar), conectado en `ChatAgente`, `useChatAgente` y `web/app/page.tsx`.
+  - **Streamlit (`app.py`) y documentación (`docs/GUIA_INTEGRACION.md`, `CLAUDE.md`):** `confirmar()` en Streamlit genera el mismo PDF y muestra `st.download_button("📄 Descargar presupuesto (PDF)")`; actualizadas guía de integración (endpoints y puente NestJS) y documentación del proyecto.
+  - **Verificación:** `npm --prefix web run typecheck` y `npm --prefix web run build` OK (`0` errores); 35 suites Python sin Ollama (`uv run pytest -q -m "not ollama and not embeddings and not tavily" tests/<archivo>.py` de a una): `503 passed, 0 failed` (`3 deselected`, `1 skipped`), incluyendo `test_presupuesto_pdf.py` (`1 passed`), `test_servicio.py` (`21 passed`), `test_app.py` (`10 passed`), `test_app_botones.py` (`4 passed`) y `test_web.py` (`8 passed, 1 deselected`).
 
 ## Cosas que **no** son problemas (para no volver a investigarlas)
 
