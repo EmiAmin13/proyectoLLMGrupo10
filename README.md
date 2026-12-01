@@ -113,7 +113,7 @@ Se configura en el `.env`, sin tocar código (`model.py`):
 | Reparto del presupuesto por gama (y escribir `rag/docs/reparto_presupuesto.md`) | `uv run python -m evaluacion.reparto_presupuesto --escribir-doc` |
 | Guía de compatibilidad: regenerar el bloque de números desde las reglas | `uv run python -m mcp_tienda.armado.guia_compatibilidad --escribir-doc` |
 | Evaluación del RAG (`--solo-vectores` o experimento `--hyde`) | `uv run python -m evaluacion.rag [--solo-vectores | --hyde]` |
-| Casos de uso de la guía, de punta a punta (qué tools usa en cada turno) | `uv run python -m evaluacion.casos_de_uso [--modelo gemini]` |
+| Casos de uso de la guía, de punta a punta (tools por turno, tokens y costo en USD) | `uv run python -m evaluacion.casos_de_uso [--modelo gemini\|api] [--repeticiones 3]` |
 
 Para medir con un catálogo distinto del `.env`, anteponé `AMN_CATALOGO_DB=ruta/a/la/base.sqlite` al comando. Las mediciones con el modelo local tardan varios minutos por corrida.
 

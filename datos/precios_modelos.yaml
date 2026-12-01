@@ -1,0 +1,48 @@
+# Precios de los modelos de chat, en USD por millón de tokens.
+#
+# Los usa costos.py para pasar el usage_metadata real de cada llamada a dólares.
+# Se busca el modelo por nombre exacto o por prefijo (el proveedor a veces agrega una fecha o
+# «models/» al nombre que devuelve): «claude-haiku-5-5-20261015» usa la fila «claude-haiku-5-5».
+#
+# Campos de cada modelo:
+#   entrada          tokens de entrada que no salieron de la caché
+#   entrada_cache    tokens de entrada leídos de la caché del proveedor
+#   escritura_cache  tokens de entrada que se escriben en la caché (solo Claude; si falta, se cobra como entrada)
+#   salida           tokens de salida (incluye el razonamiento, si el modelo razona)
+#
+# Fuentes oficiales (consultadas el 29/11/2026):
+#   https://aistudio.google.com/docs/pricing
+#   https://platform.claude.com/docs/en/about-claude/pricing
+
+fecha: 2026-11-29
+moneda: USD
+unidad: por millón de tokens
+
+modelos:
+  gemini-3.8-flash:
+    entrada: 0.75
+    entrada_cache: 0.075
+    salida: 3.75
+    nota: >-
+      Precio vigente hasta el 31/12/2026. Desde el 1/1/2027 pasa a 1.50 de entrada y 7.50 de salida.
+      La caché implícita de Gemini no cobra almacenamiento; la explícita suma 0.50 por millón y hora.
+
+  claude-haiku-5-5:
+    entrada: 0.10
+    entrada_cache: 0.01
+    escritura_cache: 0.125
+    salida: 0.50
+    nota: Prompts de más de 100k tokens se cobran 5x (no pasa con este agente; no se modela).
+
+  claude-sonnet-5-5:
+    entrada: 2.00
+    entrada_cache: 0.10
+    escritura_cache: 2.50
+    salida: 10.00
+
+  # El modelo local no cuesta plata por token: la fila existe para que la corrida local
+  # informe 0 en lugar de «modelo sin precio».
+  qwen3:
+    entrada: 0
+    entrada_cache: 0
+    salida: 0

@@ -101,4 +101,23 @@ uv run python -m evaluacion.casos_de_uso --modelo gemini       # los mismos caso
 uv run python -m evaluacion.casos_de_uso --solo rag_ups,web_fortnite
 ```
 
-Imprime una línea por turno con las tools usadas y guarda el detalle en `evaluacion/resultados/casos_de_uso.json`.
+Imprime una línea por turno con las tools usadas, las llamadas al modelo, los tokens y el costo, y guarda el detalle en `evaluacion/resultados/casos_de_uso_<modelo>.json`. Al lado escribe `casos_de_uso_<modelo>.md` con la tabla de tokens, costo (USD, con los precios de `datos/precios_modelos.yaml`) y latencia por caso.
+
+### Prueba comparativa de modelos por API (PLAN_V2, fase 1)
+
+Los 26 casos × 3 repeticiones con cada candidato, **con el código actual**. Cada corrida usa el modelo de `API_PROVIDER` / `API_MODEL` del `.env`; se cambian esas dos líneas entre corrida y corrida. Gasta plata en la API: estimado de PLAN_V2 §1.3, centavos por caso.
+
+```bash
+# 1) Gemini 3.8 Flash   (.env: API_PROVIDER=google_genai  API_MODEL=gemini-3.8-flash)
+uv run python -m evaluacion.casos_de_uso --modelo api --repeticiones 3 --continuar
+# 2) Claude Haiku 5.5   (.env: API_PROVIDER=anthropic  API_MODEL=claude-haiku-5-5  ANTHROPIC_API_KEY=...)
+uv run python -m evaluacion.casos_de_uso --modelo api --repeticiones 3 --continuar
+# 3) Claude Sonnet 5.5  (.env: API_PROVIDER=anthropic  API_MODEL=claude-sonnet-5-5)
+uv run python -m evaluacion.casos_de_uso --modelo api --repeticiones 3 --continuar
+# Tabla comparativa (no llama a ninguna API) → evaluacion/resultados/comparacion_modelos.md
+uv run python -m evaluacion.casos_de_uso --tabla evaluacion/resultados/casos_de_uso_gemini-3.8-flash.json evaluacion/resultados/casos_de_uso_claude-haiku-5-5.json evaluacion/resultados/casos_de_uso_claude-sonnet-5-5.json evaluacion/resultados/casos_de_uso_qwen3_4b.json
+```
+
+`--continuar` reusa las repeticiones que ya terminaron sin error: si la corrida se corta (cuota, red), repetir el mismo comando no paga dos veces lo ya medido. Para probar el circuito gastando lo mínimo, antes: `--solo rag_ups --repeticiones 1`.
+
+Ojo al comparar: con el código actual Claude no usa caché de prompt (falta `cache_control`, PLAN_V2 §4.2) y Gemini sí (implícita), así que el costo de Claude sale sin caché. Además el recorte del historial sigue en `MODEL_NUM_CTX` (8192) también para los modelos por API.

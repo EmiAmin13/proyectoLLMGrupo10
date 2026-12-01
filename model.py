@@ -12,6 +12,13 @@ Por defecto todo corre local: el chat y los embeddings del RAG usan Ollama o LM 
 Selector de modelo: además del modelo local se puede usar Gemini por API, eligiéndolo en cada
 mensaje. `opciones_de_modelo()` dice cuáles hay; `get_model(opcion="gemini")` lo arma. Gemini solo
 aparece si el .env tiene GOOGLE_API_KEY y GEMINI_MODEL. Los embeddings siguen siendo locales.
+
+Modelo por API genérico (versión 2): la opción "api" arma el modelo que diga el .env, sea del
+proveedor que sea. Cambiar de Gemini a Claude es cambiar dos líneas:
+
+    API_PROVIDER=google_genai    API_MODEL=gemini-3.8-flash     (con GOOGLE_API_KEY)
+    API_PROVIDER=anthropic       API_MODEL=claude-haiku-5-5     (con ANTHROPIC_API_KEY; necesita langchain-anthropic)
+    API_PROVIDER=openai          API_MODEL=<modelo>             (con OPENAI_API_KEY)
 """
 import os
 
@@ -29,10 +36,24 @@ EMBEDDINGS_POR_DEFECTO = "bge-m3"   # multilingüe: los documentos y las consult
 
 OPCION_LOCAL = "local"     # el modelo del .env (MODEL_PROVIDER, MODEL_NAME)
 OPCION_GEMINI = "gemini"   # Gemini por API (GOOGLE_API_KEY, GEMINI_MODEL)
+OPCION_API = "api"         # modelo por API de cualquier proveedor (API_PROVIDER, API_MODEL)
+
+# Proveedor de API → (variable con la clave, nombre para mostrar).
+PROVEEDORES_API = {
+    "google_genai": ("GOOGLE_API_KEY", "Gemini"),
+    "anthropic": ("ANTHROPIC_API_KEY", "Claude"),
+    "openai": ("OPENAI_API_KEY", "OpenAI"),
+}
 
 
 def gemini_configurado() -> bool:
     return bool(os.getenv("GOOGLE_API_KEY") and os.getenv("GEMINI_MODEL"))
+
+
+def api_configurada() -> bool:
+    """True si el .env tiene API_PROVIDER conocido, API_MODEL y la clave de ese proveedor."""
+    proveedor = PROVEEDORES_API.get(os.getenv("API_PROVIDER", ""))
+    return bool(proveedor and os.getenv(proveedor[0]) and os.getenv("API_MODEL"))
 
 
 def opciones_de_modelo() -> dict[str, str]:
@@ -40,19 +61,33 @@ def opciones_de_modelo() -> dict[str, str]:
     opciones = {OPCION_LOCAL: f"Local ({os.getenv('MODEL_NAME', MODELO_POR_DEFECTO)})"}
     if gemini_configurado():
         opciones[OPCION_GEMINI] = f"Gemini ({os.getenv('GEMINI_MODEL')})"
+    if api_configurada():
+        etiqueta = PROVEEDORES_API[os.environ["API_PROVIDER"]][1]
+        opciones[OPCION_API] = f"{etiqueta} ({os.getenv('API_MODEL')})"
     return opciones
+
+
+def nombre_del_modelo(opcion: str = OPCION_LOCAL) -> str:
+    """Nombre del modelo que arma `get_model(opcion=...)`, para mostrarlo o buscar su precio."""
+    if opcion == OPCION_GEMINI:
+        return os.getenv("GEMINI_MODEL", "")
+    if opcion == OPCION_API:
+        return os.getenv("API_MODEL", "")
+    return os.getenv("MODEL_NAME", MODELO_POR_DEFECTO)
 
 
 def es_error_de_cuota(error: BaseException) -> bool:
     """True si el proveedor rechazó el pedido por límite de uso (por ejemplo, el plan gratis de Gemini)."""
     texto = f"{type(error).__name__} {error}"
-    return any(marca in texto for marca in ("429", "RESOURCE_EXHAUSTED", "ResourceExhausted", "quota"))
+    return any(marca in texto for marca in ("429", "RESOURCE_EXHAUSTED", "ResourceExhausted", "quota",
+                                            "rate_limit_error", "RateLimitError"))
 
 
 def es_error_transitorio(error: BaseException) -> bool:
     """True si el proveedor está saturado o caído por un rato (por ejemplo, «alta demanda» de Gemini)."""
     texto = f"{type(error).__name__} {error}"
-    return any(marca in texto for marca in ("503", "UNAVAILABLE", "ServiceUnavailable", "high demand"))
+    return any(marca in texto for marca in ("503", "UNAVAILABLE", "ServiceUnavailable", "high demand",
+                                            "529", "overloaded_error", "OverloadedError"))
 
 
 def _ollama_url() -> str:
@@ -103,14 +138,41 @@ def _modelo_gemini() -> BaseChatModel:
     )
 
 
+def _modelo_api() -> BaseChatModel:
+    """El modelo por API del .env (API_PROVIDER, API_MODEL), armado con init_chat_model."""
+    proveedor = os.getenv("API_PROVIDER", "")
+    if proveedor not in PROVEEDORES_API:
+        raise RuntimeError(
+            f"API_PROVIDER={proveedor!r} no está soportado: usá {', '.join(PROVEEDORES_API)}.")
+    if not api_configurada():
+        clave = PROVEEDORES_API[proveedor][0]
+        raise RuntimeError(f"Para usar el modelo por API completá {clave} y API_MODEL en el .env.")
+
+    extras = {}
+    if proveedor == "anthropic":
+        # La API de Claude exige un tope de salida. Va holgado para no recortar respuestas: el
+        # tope fino (800, sección 3.2 de PLAN_V2) se decide después de la prueba comparativa.
+        extras["max_tokens"] = int(os.getenv("API_MAX_TOKENS", "4096"))
+    return init_chat_model(
+        os.environ["API_MODEL"],       # la clave la lee el cliente de su variable (GOOGLE_API_KEY, ...)
+        model_provider=proveedor,
+        temperature=0,
+        # Igual que con Gemini: los 503/529 («saturado») se recuperan solos; la cuota agotada no.
+        max_retries=4,
+        **extras,
+    )
+
+
 def get_model(name: str | None = None, opcion: str = OPCION_LOCAL) -> BaseChatModel:
     """Modelo de chat.
 
-    `opcion` elige entre el modelo local del .env y Gemini (ver `opciones_de_modelo`).
-    `name` fuerza un modelo local puntual (evaluación base vs. afinado).
+    `opcion` elige entre el modelo local del .env, Gemini y el modelo por API genérico
+    (ver `opciones_de_modelo`). `name` fuerza un modelo local puntual (evaluación base vs. afinado).
     """
     if opcion == OPCION_GEMINI:
         return _modelo_gemini()
+    if opcion == OPCION_API:
+        return _modelo_api()
     if opcion != OPCION_LOCAL:
         raise ValueError(f"Modelo desconocido: {opcion!r}. Opciones: {', '.join(opciones_de_modelo())}.")
 
