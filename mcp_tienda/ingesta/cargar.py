@@ -4,6 +4,8 @@ Uso:
     python -m mcp_tienda.ingesta.cargar --fuente prueba
     python -m mcp_tienda.ingesta.cargar --fuente csv --archivo datos/catalogo_real/export.csv
     python -m mcp_tienda.ingesta.cargar --fuente api          (necesita AMN_API_URL y AMN_API_COOKIE)
+    python -m mcp_tienda.ingesta.cargar --reclasificar        (rehace monitores, cámaras y UPS sobre la base
+                                                               ya cargada, sin volver a bajar el catálogo)
 """
 
 import argparse
@@ -13,6 +15,7 @@ from pathlib import Path
 from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.esquemas import normalizar_categoria
 from mcp_tienda.ingesta import formato_amn
+from mcp_tienda.ingesta.clasificador import CATEGORIAS_CLASIFICADAS, clasificar
 from mcp_tienda.ingesta.extraccion import extraer_atributos
 from mcp_tienda.ingesta.fuentes import FuenteCatalogo, obtener_fuente
 from mcp_tienda.modelos import SLOTS, Producto, ProductoCrudo, ProductoCrudoAMN
@@ -33,6 +36,7 @@ def _procesar_amn(crudo: ProductoCrudoAMN) -> tuple[str, str, dict]:
     categoria = normalizar_categoria(crudo.categoria)
     if categoria in SLOTS:
         return "otros", descripcion, {}
+    categoria = clasificar(crudo.nombre, crudo.categoria, categoria)
     return categoria, descripcion, extraer_atributos(categoria, crudo.nombre, descripcion)
 
 
@@ -40,7 +44,8 @@ def procesar(crudo: ProductoCrudo) -> Producto:
     if isinstance(crudo, ProductoCrudoAMN):
         categoria, descripcion, atributos = _procesar_amn(crudo)
     else:
-        categoria = normalizar_categoria(crudo.categoria)
+        # Monitores y cámaras: la categoría por sinónimos la confirma (o descarta) el clasificador por reglas.
+        categoria = clasificar(crudo.nombre, crudo.categoria, normalizar_categoria(crudo.categoria))
         descripcion = crudo.descripcion
         atributos = extraer_atributos(categoria, crudo.nombre, crudo.descripcion)
     # Lo que la fuente entrega como dato estructurado manda sobre lo leído del texto.
@@ -51,6 +56,39 @@ def procesar(crudo: ProductoCrudo) -> Producto:
         precio=crudo.precio, stock=crudo.stock, url=crudo.url, imagen=crudo.imagen,
         atributos=atributos,
     )
+
+
+# Categorías que se pueden rehacer desde la base guardada: su lectura usa solo nombre, descripción pública y
+# categoría de la tienda, que la base sí guarda (las piezas de PC necesitan además la descripción interna).
+CATEGORIAS_RECLASIFICABLES = ("otros", "ups", *CATEGORIAS_CLASIFICADAS)
+
+
+def reclasificar(producto: Producto) -> Producto:
+    """Vuelve a pasar un producto ya guardado por el clasificador y el extractor de su categoría.
+
+    Es lo mismo que hace `procesar` para esas categorías, pero partiendo de la base y no de la fuente:
+    sirve para aplicar la fase 6b al catálogo real sin volver a bajarlo de la API.
+    """
+    if producto.categoria not in CATEGORIAS_RECLASIFICABLES:
+        return producto
+    categoria = clasificar(producto.nombre, producto.categoria_origen, normalizar_categoria(producto.categoria_origen))
+    if categoria in SLOTS:   # igual que en _procesar_amn: algo fuera del armado nunca entra al armado
+        categoria = "otros"
+    atributos = extraer_atributos(categoria, producto.nombre, producto.descripcion)
+    return producto.model_copy(update={"categoria": categoria, "atributos": atributos})
+
+
+def reclasificar_base(ruta_db: Path | None = None) -> dict:
+    """Aplica `reclasificar` a toda la base y la vuelve a escribir. Devuelve cuántos cambiaron de categoría."""
+    catalogo = Catalogo(ruta_db)
+    antes = catalogo.todos()
+    despues = [reclasificar(p) for p in antes]
+    catalogo.recrear(despues)
+    movidos = Counter((a.categoria, d.categoria) for a, d in zip(antes, despues, strict=True)
+                      if a.categoria != d.categoria)
+    return {"ruta_db": str(catalogo.ruta_db), "productos": len(despues),
+            "movidos": {f"{a} -> {d}": n for (a, d), n in sorted(movidos.items())},
+            "por_categoria": dict(Counter(p.categoria for p in despues))}
 
 
 def cargar(fuente: FuenteCatalogo, ruta_db: Path | None = None) -> dict:
@@ -76,7 +114,16 @@ def main() -> None:
     parser.add_argument("--fuente", default="prueba", choices=["prueba", "csv", "api"])
     parser.add_argument("--archivo", help="ruta del CSV (solo para --fuente csv)")
     parser.add_argument("--db", type=Path, help="ruta de la base (por defecto AMN_CATALOGO_DB)")
+    parser.add_argument("--reclasificar", action="store_true",
+                        help="no baja nada: rehace monitores, cámaras y UPS sobre la base ya cargada")
     args = parser.parse_args()
+
+    if args.reclasificar:
+        resumen = reclasificar_base(args.db)
+        print(f"Reclasificados en {resumen['ruta_db']} ({resumen['productos']} productos):")
+        for cambio, n in resumen["movidos"].items():
+            print(f"  {cambio:24} {n:4}")
+        return
 
     resumen = cargar(obtener_fuente(args.fuente, args.archivo), args.db)
     print(f"Cargados {resumen['productos']} productos en {resumen['ruta_db']}")

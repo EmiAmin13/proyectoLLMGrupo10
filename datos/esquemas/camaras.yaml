@@ -1,0 +1,20 @@
+# Esquema de atributos: Cámaras (fase 6b del plan V2)
+# Cámaras de seguridad (IP y CCTV), webcams y cámaras deportivas. Los accesorios (lentes, soportes,
+# capturadoras) quedan en «otros»: lo decide el clasificador por reglas (mcp_tienda/ingesta/clasificador.py).
+categoria: camaras
+nombre: Cámaras
+sinonimos: [camara, camaras, webcam, webcams]
+atributos:
+  tipo:
+    tipo: texto
+    valores: [seguridad, web, deportiva]
+  resolucion:
+    tipo: texto
+    valores: [SD, HD, FHD, 2K, 3K, 4K]
+    descripcion: "HD 720p, FHD 1080p, 2K 1296p a 1520p, 3K 1620p, 4K 2160p; SD = cámaras analógicas viejas"
+  ubicacion:
+    tipo: texto
+    valores: [interior, exterior]
+  conexion:
+    tipo: texto
+    valores: [WiFi, USB, BNC, RJ45]

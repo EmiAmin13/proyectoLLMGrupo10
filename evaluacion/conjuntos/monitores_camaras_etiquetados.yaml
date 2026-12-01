@@ -1,0 +1,472 @@
+# 30 productos del catálogo real etiquetados a mano para la fase 6b del plan V2 (monitores y cámaras).
+# 10 monitores, 10 cámaras y 10 accesorios o productos que se parecen (lentes, soportes, fundas, combos).
+# Nombre, categoría de la tienda y descripción pública copiados del catálogo; `categoria` y `atributos`
+# los escribimos a mano leyendo el texto (null = el texto no lo dice). Lo usa evaluacion/calidad_catalogo.py.
+productos:
+- codigo: 19M38A
+  nombre: MON.18,5" VGA          19M38A-B       LG
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: VGA          -FORMATO: 16:9 (WIDE)
+
+    RESOL.: 1366x768  60Hz -PANEL: TN
+
+    VISUAL: 90ø/65ø        -CONTRASTE: MEGA DCR 600:1
+
+    TIEMPO RESPUESTA: 5ms  -INCLUYE FUENTE 19V
+
+    16,7M DE COLORES       -BRILLO: 200cd/m2'
+  categoria: monitores
+  atributos:
+    pulgadas: 18.5
+    resolucion: HD
+    hz: 60
+    panel: TN
+- codigo: E2020H
+  nombre: MON.19,5" VGA/DP       E2020H       DELL
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: VGA,DP       -FORMATO: 16:9 (WIDE)
+
+    RESOL.: 1600x900  60Hz -PANEL: TN
+
+    VISUAL: 160ø/170ø      -CONTRASTE: MEGA DCR 1000:1
+
+    TIEMPO RESPUESTA:5msGTG-FUENTE INTERNA -220V
+
+    16,7M DE COLORES       -PIXEL: 0,27x0,27mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 19.5
+    resolucion: HD+
+    hz: 60
+    panel: TN
+- codigo: 22T350
+  nombre: MON.21,5" VGA/HDMI     T35F      SAMSUNG
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: VGA,HDMI     -FORMATO: 16:9 (WIDE)
+
+    RESOL.: 1920x1080 75Hz -PANEL: IPS FHD
+
+    VISUAL: 178ø/178ø      -CONTRASTE: MEGA DCR 1000:1
+
+    TIEMPO RESPUESTA: 5ms  -INCLUYE FUENTE EXTERNA
+
+    16,7M DE COLORES       -FORMATO ULTRA SLIM'
+  categoria: monitores
+  atributos:
+    pulgadas: 21.5
+    resolucion: FHD
+    hz: 75
+    panel: IPS
+- codigo: 25UM58
+  nombre: MON.25"   HDMIx2 21:9  25UM58-P       LG
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: 2 HDMI       -FORMATO: 21:9 (ULTRA WIDE)
+
+    RESOL.: 2560x1080 60Hz -PANEL: IPS
+
+    VISUAL: 178ø/178ø      -CONTRASTE: MEGA DCR 1000:1
+
+    TIEMPO RESPUESTA: 5ms  -INCLUYE FUENTE 19V
+
+    16,7M DE COLORES       -FORMATO ULTRA SLIM  -PIP'
+  categoria: monitores
+  atributos:
+    pulgadas: 25.0
+    resolucion: WFHD
+    hz: 60
+    panel: IPS
+- codigo: 27GP75
+  nombre: MON.GAMER 27"   HDMIx2/DP   27GP750-B LG
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: 2 HDMI,DP     -FORMATO: 16:9 (WIDE)
+
+    RESOL.: 1920x1080 240Hz -PANEL: IPS
+
+    VISUAL: 178ø/178ø -HDR  -CONTRASTE: MEGA DCR 700:1
+
+    T.RESP.:1ms GTG         -INCLUYE FUENTE 19V
+
+    16,7M DE COLORES        -SALIDA AUDIO 3,5mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 27.0
+    resolucion: FHD
+    hz: 240
+    panel: IPS
+- codigo: AR27FI
+  nombre: MON.GAMER 27"   HDMIx2/DPx2 210Hz ARKHAM
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: HDMIx2, DPx2     -FORM: 16:9 WIDE
+
+    RESOL.: 2560x1440 210Hz    -PANEL: FAST IPS QHD 2K
+
+    VISUAL: 178ø/178ø          -CONTRASTE: 1000:1
+
+    T.RESP.:1ms GTG/0,5ms MPRT -FUENTE EXTERNA
+
+    1,07 BILLONES DE COLORES   -SALIDA AUDIO 3,5mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 27.0
+    resolucion: QHD
+    hz: 210
+    panel: IPS
+- codigo: AK34CU
+  nombre: MON.GAMER 34"   HDMIx2/DPx2 CURVO ARKHAM
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: 2 HDMI,2 DP      -FORM: 21:9 UWIDE CURVO
+
+    RESOL.: 3440x1440 200Hz    -PANEL: VA UWQHD
+
+    VISUAL: 178ø/178ø          -CONTRASTE: 1000:1
+
+    T.RESP.:1ms MPRT           -BRILLO: 316cd/m2
+
+    16,7M DE COLORES           -SALIDA AUDIO 3,5mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 34.0
+    resolucion: UWQHD
+    hz: 200
+    panel: VA
+- codigo: S70UHD
+  nombre: MON.27"   HDMI/DP UHD  S70A      SAMSUNG
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: HDMI,DP        -FORM: 16:9 WIDE
+
+    RESOL.: 3840x2160 60Hz   -PANEL: IPS UHD (4K)
+
+    VISUAL: 178ø/178ø        -CONTRASTE: 1000:1
+
+    TIEMPO RESPUESTA:5msGTG  -FUENTE INTERNA -220V
+
+    1,07B DE COLORES -HDR10  -SALIDA AUDIO 3,5mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 27.0
+    resolucion: 4K
+    hz: 60
+    panel: IPS
+- codigo: VGHD19
+  nombre: MON.18,5" VGA/HDMI     193V5/55  PHILIPS
+  categoria_origen: Monitores LCD, LED y CRT
+  descripcion: 'CONECTOR: VGA,HDMI     -FORMATO: 16:9 (WIDE)
+
+    RESOL.: 1366x768  60Hz -PANEL: LCD TFT
+
+    VISUAL: 90ø/65ø        -CONTRASTE: MEGA DCR 700:1
+
+    TIEMPO RESPUESTA: 5ms  -FUENTE INTERNA -220V
+
+    16,7M DE COLORES       -PIXEL: 0,30x0,30mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 18.5
+    resolucion: HD
+    hz: 60
+    panel: null
+- codigo: SQM43B
+  nombre: MON.LFD 43"   HDMIx3/DP QM43B 24/7 SAMSU
+  categoria_origen: Monitores LFD
+  descripcion: 'CONECTOR:3 HDMI,DP,2 USB   -FORMATO: 16:9 (WIDE)
+
+    RESOL.: 3840x2160 75Hz     -PANEL: VA  -TR: 8msGTG
+
+    VISUAL: 178ø/178ø          -BRILLO: 500nit
+
+    USO/OTS: 24/7              -CONTRASTE: 4000:1
+
+    LAN, WIFI, BLT, SMARTVIEW+ -SALIDA AUDIO 3,5mm'
+  categoria: monitores
+  atributos:
+    pulgadas: 43.0
+    resolucion: 4K
+    hz: 75
+    panel: VA
+- codigo: TAC100
+  nombre: CAM.IP WLESS TAPO C100     FHD/  /INT
+  categoria_origen: Camaras IP y Accesorios Seg.
+  descripcion: 'SENSOR DE IMAGEN: 1/3,2" -IR: LED 9,0m
+
+    RESOLUCION: 1920x1080p,15fps -FORMATO H.264
+
+    2 VIAS: MIC+ALTAVOZ INCORPORADO -VISION NOCTURNA
+
+    CONEXION: Wi-Fi 802.11n 150Mbps,FUENTE EXTERNA
+
+    LECT.mSD HASTA 128GB -          -LENTE 2,0mm'
+  categoria: camaras
+  atributos:
+    tipo: seguridad
+    resolucion: FHD
+    ubicacion: interior
+    conexion: WiFi
+- codigo: TAC216
+  nombre: CAM.IP WLESS TAPO C216      2K/PT/EXT/IA
+  categoria_origen: Camaras IP y Accesorios Seg.
+  descripcion: 'SENSOR DE IMAGEN: 1/3" -IR:LED 12,0m-EXTERIOR IP65
+
+    RESOLUCION: 2304x1296p,30fps -FORMATO H.264
+
+    2 VIAS: MIC+ALTAVOZ INCORP.-VISION NOCTURNA COLOR
+
+    CONEXION: Wi-Fi 802.11n, FUENTE EXTERNA
+
+    MOVIMIENTO: PAN 360ø,TILT 152ø -LENTE 4,0mm  F:2.0'
+  categoria: camaras
+  atributos:
+    tipo: seguridad
+    resolucion: 2K
+    ubicacion: exterior
+    conexion: WiFi
+- codigo: EZH8CP
+  nombre: CAM.IP WLESS EZVIZ H8C PRO  4K/PT/EXT
+  categoria_origen: Camaras IP y Accesorios Seg.
+  descripcion: 'SENSOR DE IMAGEN: 1/2,7" -IR:LED 30,0m -EXT.IP65
+
+    RESOLUCION: 3840x2160p,AUTO -FORMATO H.264/H.265
+
+    2 VIAS: MIC+ALTAVOZ INCORPORADO -VISION NOCTURNA
+
+    CONEXION: Wi-Fi 802.11n 72,2Mbps,RJ45 LAN,FTE.EXT.
+
+    MOVIMIENTO: PAN 350ø,TILT 80ø -LENTE 4,0mm  F:1.6'
+  categoria: camaras
+  atributos:
+    tipo: seguridad
+    resolucion: 4K
+    ubicacion: exterior
+    conexion: WiFi
+- codigo: NHC630
+  nombre: CAM.IP WLESS NEXXT     BAT/FHD/  /EXT
+  categoria_origen: Camaras IP y Accesorios Seg.
+  descripcion: 'SENSOR DE IMAGEN: CMOS 1/4" -IR: LED 10,0m
+
+    RESOLUCION: 1920x1080p,15fps -FORMATO H.264
+
+    2 VIAS: MIC+ALTAVOZ INCORPORADO -VISION NOCTURNA
+
+    CONEXION: Wi-Fi 802.11n 150Mbps,mUSB FUENTE EXT.,
+
+    6 PILAS INTERNAS (NO INCL.)-ANGULO DE VISION: 105ø'
+  categoria: camaras
+  atributos:
+    tipo: seguridad
+    resolucion: FHD
+    ubicacion: exterior
+    conexion: WiFi
+- codigo: CP3160
+  nombre: CAMARA CCTV    PLEX                 600L
+  categoria_origen: Camaras de Seguridad y Placas
+  descripcion: '1/3" CCD HQ1 12VCC   - NO INCLUYE LENTE NI FUENTE
+
+    CCD SONY 600 TVL - BNC - MENU: OSD
+
+    NORMAS: PAL (752x582), NTSC (768x494)
+
+    ILUMINACION MINIMA: 0,0001/0,003 LUX ByN/COLOR
+
+    RESOLUCION HORIZONTAL: 600TV LINES'
+  categoria: camaras
+  atributos:
+    tipo: seguridad
+    resolucion: SD
+    ubicacion: null
+    conexion: BNC
+- codigo: 2CE16E
+  nombre: CAMARA CCTV IR HIKVISION PLASTICA  1080p
+  categoria_origen: Camaras de Seguridad y Placas
+  descripcion: 'SENSOR IMAGEN: 2Mpx COLOR CMOS   -LENTE FIJO 2.8mm
+
+    ILUMINACION: DAY/NIGHT, SMART IR, 20mts RANGO
+
+    NORMAS: PAL/NTSC (1080p) -BNC -VISION NOCTURNA
+
+    ILUMINACION MINIMA: 0,02 LUX (0 LUX IR ENCENDIDA)
+
+    AJUSTE MANUAL: PAN 360ø, TILT 90ø, ROTACION 360ø'
+  categoria: camaras
+  atributos:
+    tipo: seguridad
+    resolucion: FHD
+    ubicacion: null
+    conexion: BNC
+- codigo: LOC270
+  nombre: WEBCAM  720p LOGITECH C270
+  categoria_origen: Camaras Web (WebCam)
+  descripcion: '720p HD - USB 2.0 - LARGO DEL CABLE 1,5m
+
+    FOCO AUTOMATICO - FOTOS DE 3Mpx x SOFT
+
+    RESOLUCION VIDEO HD HASTA 1280x720 - VIDEO EFECTOS
+
+    MICROFONO CON TECNOLOGIA RIGHTSOUND
+
+    PINZA DE BASE AJUSTABLE PARA LCD y PORTATILES'
+  categoria: camaras
+  atributos:
+    tipo: web
+    resolucion: HD
+    ubicacion: interior
+    conexion: USB
+- codigo: 3000AF
+  nombre: WEBCAM 1440p GENIUS FACECAM 3000AF GENIU
+  categoria_origen: Camaras Web (WebCam)
+  descripcion: '1440p UHD - USB C 2.0 - FOTO DE 4Mpx
+
+    FOCO AUTOMATICO - TAPA DE PRIVACIDAD
+
+    MICROFONO INCORPORADO
+
+    RESOLUCION VIDEO FHD HASTA 1920x1080 60fps
+
+    ENGANCHE UNIVERSAL, TRIPODE, ADAPT. USB C a A H/M'
+  categoria: camaras
+  atributos:
+    tipo: web
+    resolucion: 2K
+    ubicacion: interior
+    conexion: USB
+- codigo: MXBR4K
+  nombre: WEBCAM 2160p LOGITECH MX BRIO    GRAFITO
+  categoria_origen: Camaras Web (WebCam)
+  descripcion: 'CAMARA LOGITECH MX BRIO UHD
+
+    FOCO AUTOMATICO - LENTE SONY STARVIS DE 8,5mpx
+
+    RESOLUCION VIDEO 4K/30fps - FHD/60fps
+
+    2 MICROFONO STEREO CON REDUCCION DE RUIDO
+
+    TECNOLOGIA RIGHTLIGHT 5 -TAPA DE PRIVACIDAD'
+  categoria: camaras
+  atributos:
+    tipo: web
+    resolucion: 4K
+    ubicacion: interior
+    conexion: null
+- codigo: NSCA4K
+  nombre: CAMARA ACTION CAM NISUTA 4K  CA4K  Wi-Fi
+  categoria_origen: Camaras Digitales y Portaretr.
+  descripcion: 'CAMARA P/ACTIVIDADES EXTREMAS C/CONTROL VIA Wi-Fi
+
+    CALIDAD DE GRABACION MAXIMA 4K 30fps -SENSOR SONY
+
+    GRAN ANGULAR DE 170ø -BATERIA DE LITIO 900mAh
+
+    MULTILENGUAJE -SOPORTA mSDHC HASTA 64GB
+
+    DISPLAY DE 2" -SUMERGIBLE HASTA 30,0m - mHDMI'
+  categoria: camaras
+  atributos:
+    tipo: deportiva
+    resolucion: 4K
+    ubicacion: null
+    conexion: WiFi
+- codigo: TN2812
+  nombre: LENTE P/CAMARA SEGURIDAD 2,8/12mm F1.4
+  categoria_origen: Camaras IP y Accesorios Seg.
+  descripcion: 'LENTE VARIFOCAL 1/3" - IRIS MANUAL 2,8 A 12mm F1.4
+
+    PARA CAMARAS CCTV'
+  categoria: otros
+- codigo: SITSTE
+  nombre: SOPORTE MONITOR IT-STE          INTELAID
+  categoria_origen: Accesorios y Adaptadores
+  descripcion: 'SOPORTE/BASE PARA ELEVAR EL MONITOR
+
+    DISENADO PARA CORREGIR LA POSICION DEL CUERPO
+
+    EVITA TENSION EN CUELLO Y HOMBROS
+
+    3 POSICIONES: 100/120/140mm -SOPORTA HASTA 20kg
+
+    MATERIAL: METAL -DIMESION:235x370mm'
+  categoria: otros
+- codigo: VA047L
+  nombre: FUNDA P/MONITOR 15" LCD             EACH
+  categoria_origen: Fundas PC/Impr/Camara Tripode
+  descripcion: Protege monitores LCD de 15"
+  categoria: otros
+- codigo: TAPCAM
+  nombre: TAPA DE PRIVACIDAD P/WEBCAM
+  categoria_origen: Camaras Web (WebCam)
+  descripcion: 'TAPA DE PRIVACIDAD PARA WEBCAM DE NTB,AIO,TABLET
+
+    SE PEGA EN DONDE ESTA LA CAMARA Y PERMITE ABRIRLA
+
+    O CERRARLA PARA EVITAR DE MANERA FISICA QUE LOS
+
+    HACKER PUEDAN USAR LA CAMARA.
+
+    COLOR: NEGRO'
+  categoria: otros
+- codigo: PLVIGI
+  nombre: CAPTURADORA PCI  P/ 4 CAMARAS     30 FPS
+  categoria_origen: Camaras de Seguridad y Placas
+  descripcion: '4 CAMARAS (SE PUEDEN PONER 4 PLACAS)
+
+    Resoluci¢n: 640x480, 352x288, 192x144
+
+    Velocidad: NTSC 30 fps / PAL 25 fps
+
+    Video: NTSC / PAL seleccionable'
+  categoria: otros
+- codigo: TBC301
+  nombre: ESTUCHE P/CAMARA CASELOGIC TBC-301
+  categoria_origen: Fundas PC/Impr/Camara Tripode
+  descripcion: 'FUNDA PARA CAMARA COMPACTAS
+
+    COLOR: NEGRO
+
+    DIMENSION: 12,1x3,2x8,3cm (INTERIOR 9,7x2,5x5,8cm)
+
+    MATERIAL: NYLON ACOLCHADO CON CIERRE
+
+    HEBILLA DE CINTURON PARA TRANSPORTE ALTERNATIVO'
+  categoria: otros
+- codigo: QOBY41
+  nombre: TEC+MOU+AURIC+WEBCAM TRUST QOBY      USB
+  categoria_origen: Teclados
+  descripcion: "KIT TECLADO, MOUSE, AURICULARES Y WEBCAM\nTECLADO:  WLESS STANDARD\nMOUSE:    WLESS,3000dpi,CTRL.DPI,4 BOTONES+SCROLL\n\
+    AURI+MIC: CONEXION: 2x3,5mm, MICROFONO, CONTROL\n          DE VOLUMEN"
+  categoria: otros
+- codigo: LUMOTR
+  nombre: LUZ USB LED MONITOR SHYNE          TRUST
+  categoria_origen: Accesorios para Notebooks
+  descripcion: 'BARRA LUMINOSA FRONTAL PARA MONITOR
+
+    CONTROL DE ENCENDIDO TACTIL
+
+    INTENSIDADES DE ILUMINACION AJUSTABLE
+
+    3 TEMPERATURAS DE COLOR (FRIO, NEUTRO, CALIDO)
+
+    CONEXION: USB - INCLUYE: CABLE USB A a C'
+  categoria: otros
+- codigo: TRIGEN
+  nombre: TRIPODE EXTEN. GENIUS P/WEBCAM     250mm
+  categoria_origen: Fundas PC/Impr/Camara Tripode
+  descripcion: 'TRIPODE DE METAL EXTENSIBLE 2 SECCIONES
+
+    ALTURA: PLEGADO 157mm - DESPLEGADO 251mm
+
+    ROTACION 360ø, INCLINACION 90ø
+
+    COLOR: NEGRO CON PLATEADO
+
+    TORNILLO STANDARD 1/4"'
+  categoria: otros
+- codigo: MON45W
+  nombre: FUENTE MON P/SAMSUNG     45W 14,8V 3,05A
+  categoria_origen: Accesorios para Notebooks
+  descripcion: 'FUENTE PARA MONITOR SAMSUNG
+
+    PARA REEMPLAZO DE LA ORIGINAL
+
+    TENSION ENTRADA: 100/240V - 1,5A - 50/60Hz
+
+    TENSION SALIDA : 14,85V - 3,05A - PLUG 6,5x4,4mm
+
+    POLARIDAD CENTRO POSITIVO'
+  categoria: otros

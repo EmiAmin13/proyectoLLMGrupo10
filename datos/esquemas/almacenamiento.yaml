@@ -9,6 +9,9 @@ atributos:
   capacidad_gb:
     tipo: entero
     unidad: GB
+    # 1 TB se vende como 1000 GB pero el modelo suele pedir 1024: el filtro compara con ±3 %
+    # (1000 ≈ 1024, pero 960 no es 1 TB). Lo aplica Catalogo._condicion_atributo.
+    tolerancia: 0.03
   # --- Dato que hoy solo trae el catálogo real de la tienda (lo lee ingesta/formato_amn.py) ---
   conexion:
     tipo: texto

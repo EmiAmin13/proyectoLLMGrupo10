@@ -3,6 +3,11 @@ categoria: ups
 nombre: UPS
 sinonimos: [ups, upss, unidad de alimentacion ininterrumpida, nobreak, no break]
 atributos:
+  # Qué es en realidad: la tienda carga estabilizadores y protectores de tensión en la misma categoría.
+  # Se lee del nombre (ingesta/extraccion.py). buscar_productos con categoria=ups filtra tipo=ups por defecto.
+  tipo:
+    tipo: texto
+    valores: [ups, estabilizador, zapatilla]
   va:
     tipo: entero
     unidad: VA

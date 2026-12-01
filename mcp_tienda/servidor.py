@@ -25,12 +25,17 @@ from mcp_tienda.armado.candidatos import evaluar_candidato, filtros_compatibles,
 from mcp_tienda.armado.gamas import COMPONENTES_CON_GAMA, clasificar_gama
 from mcp_tienda.armado.reglas import verificar_compatibilidad as aplicar_reglas
 from mcp_tienda.catalogo import LIMITE_MAXIMO, Catalogo, FiltroInvalido
+from mcp_tienda.esquemas import normalizar_texto
 from mcp_tienda.ingesta.extraccion import SOCKETS as SOCKETS_ARMADO
 from mcp_tienda.ingesta.extraccion import limpiar_texto
 from mcp_tienda.modelos import SLOTS, Configuracion, Producto, categoria_de_lugar
 
 Categoria = Literal["cpu", "motherboard", "ram", "gpu", "almacenamiento", "fuente", "gabinete",
-                    "cooler", "ups", "cables", "otros"]
+                    "cooler", "ups", "cables", "monitores", "camaras", "otros"]
+
+# Fase 6b: la categoría «ups» de la tienda trae también estabilizadores y protectores de tensión, que no
+# tienen batería. Si el pedido no habla de ellos, se muestran solo las UPS (y las que no informan el tipo).
+PALABRAS_NO_UPS = ("estabilizador", "zapatilla", "protector", "supresor")
 
 mcp = FastMCP("tienda-amn", log_level="WARNING")
 
@@ -148,16 +153,28 @@ def buscar_productos(
         filtros.update(por_compatibilidad)
     comunes = dict(categoria=categoria, precio_min=precio_min, precio_max=precio_max, marca=marca,
                    solo_con_stock=solo_con_stock)
+    # UPS: por defecto, solo las que son UPS de verdad (tipo=ups o sin dato). Si el modelo pide un tipo o el
+    # texto habla de estabilizadores o protectores, se respeta el pedido.
+    solo_ups = (categoria == "ups" and "tipo" not in {k.partition("__")[0] for k in filtros}
+                and not any(p in normalizar_texto(texto or "") for p in PALABRAS_NO_UPS))
     try:
         # La gama no está en la base y la verificación por reglas tampoco: se filtra después de
         # buscar, así que en esos casos se traen TODOS los candidatos. Con un tope de 50 (ordenados por
         # precio) las piezas caras nunca entraban y la búsqueda por gama alta o premium volvía vacía.
         despues = bool(gama or compatible_con)
-        productos = catalogo.buscar(texto=texto, atributos=filtros, limite=LIMITE_MAXIMO if despues else limite,
-                                    **comunes)
+        productos = catalogo.buscar(texto=texto, atributos=filtros | ({"tipo": "ups"} if solo_ups else {}),
+                                    aceptar_sin_dato={"tipo"} if solo_ups else None,
+                                    limite=LIMITE_MAXIMO if despues else limite, **comunes)
         sin_dato = catalogo.contar_sin_dato(filtros, **comunes)
+        excluidos_no_ups = len(catalogo.buscar(
+            texto=texto, atributos=filtros | {"tipo__en": ["estabilizador", "zapatilla"]}, limite=LIMITE_MAXIMO,
+            **comunes)) if solo_ups else 0
     except (FiltroInvalido, ValueError) as e:
         return _error(str(e))
+    if excluidos_no_ups:
+        notas.append(f"Se excluyeron {excluidos_no_ups} estabilizadores o protectores de tensión: no tienen batería "
+                     "y no son UPS. Si el usuario los pide, buscá con atributos={'tipo': 'estabilizador'} "
+                     "o {'tipo': 'zapatilla'}.")
 
     notas_por_codigo: dict[str, list[str]] = {}
     if compatible_con:

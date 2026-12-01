@@ -12,7 +12,14 @@ Pasa cada producto por el lector del formato de la tienda (mcp_tienda/ingesta/fo
 El CSV de avisos es la lista para corregir en el catálogo de la tienda. Corregido el catálogo, se
 vuelve a correr y el número baja: es la métrica de este paso.
 
+Fase 6b del plan V2 (--clasificacion, no consulta la API):
+- cuántos productos de «otros» pasan a monitores y cámaras con el clasificador por reglas, sobre la base ya
+  cargada (AMN_CATALOGO_DB), y cuántos productos de la categoría UPS son estabilizadores o protectores;
+- precisión del clasificador y exactitud de atributos sobre 30 productos etiquetados a mano
+  (evaluacion/conjuntos/monitores_camaras_etiquetados.yaml). Criterio de salida: precisión >= 95 %.
+
 No necesita iniciar sesión (no mira precios). Uso:
+    uv run python -m evaluacion.calidad_catalogo --clasificacion         fase 6b, sobre la base local
     uv run python -m evaluacion.calidad_catalogo                         lee la API (AMN_API_URL)
     uv run python -m evaluacion.calidad_catalogo --guardar bajada.json   además guarda lo que bajó
     uv run python -m evaluacion.calidad_catalogo --archivo bajada.json   lee una bajada guardada
@@ -26,13 +33,21 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from pathlib import Path
 
+import yaml
+
+from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.config import RAIZ
-from mcp_tienda.esquemas import cargar_esquemas
+from mcp_tienda.esquemas import cargar_esquemas, normalizar_categoria
 from mcp_tienda.ingesta import formato_amn
+from mcp_tienda.ingesta.cargar import reclasificar
+from mcp_tienda.ingesta.clasificador import CATEGORIAS_CLASIFICADAS, clasificar
+from mcp_tienda.ingesta.extraccion import extraer_atributos
 from mcp_tienda.ingesta.fuentes.api import FuenteAPI
 
 URL_POR_DEFECTO = "https://api.amn.com.ar/api"
 DIR_RESULTADOS = RAIZ / "evaluacion" / "resultados"
+ETIQUETADOS_6B = RAIZ / "evaluacion" / "conjuntos" / "monitores_camaras_etiquetados.yaml"
+PRECISION_MINIMA = 0.95
 
 
 def recortar(item: dict) -> dict:
@@ -94,6 +109,98 @@ def analizar(items: Iterable[dict]) -> dict:
     }
 
 
+# --- Fase 6b: monitores, cámaras y tipo de UPS ------------------------------------------------------
+
+def evaluar_clasificacion(etiquetados: list[dict]) -> dict:
+    """Compara el clasificador y los extractores contra productos etiquetados a mano.
+
+    precision: de los que el clasificador puso en monitores o cámaras, qué parte es correcta (un accesorio
+    que entra como cámara es el error caro: el agente lo ofrecería). recall: de los monitores y cámaras
+    etiquetados, cuántos encontró. exactitud_atributos: atributos iguales a la etiqueta (null incluido).
+    """
+    aciertos_pos = predichos_pos = reales_pos = encontrados = correctos = 0
+    attr_ok = attr_total = 0
+    errores = []
+    for e in etiquetados:
+        categoria = clasificar(e["nombre"], e["categoria_origen"], normalizar_categoria(e["categoria_origen"]))
+        correctos += categoria == e["categoria"]
+        if categoria in CATEGORIAS_CLASIFICADAS:
+            predichos_pos += 1
+            aciertos_pos += categoria == e["categoria"]
+        if e["categoria"] in CATEGORIAS_CLASIFICADAS:
+            reales_pos += 1
+            encontrados += categoria == e["categoria"]
+        if categoria != e["categoria"]:
+            errores.append({"codigo": e["codigo"], "atributo": "categoria", "esperado": e["categoria"],
+                            "obtenido": categoria})
+        if categoria == e["categoria"] and e.get("atributos"):
+            leidos = extraer_atributos(categoria, e["nombre"], e["descripcion"])
+            for atributo, esperado in e["atributos"].items():
+                attr_total += 1
+                if leidos.get(atributo) == esperado:
+                    attr_ok += 1
+                else:
+                    errores.append({"codigo": e["codigo"], "atributo": atributo, "esperado": esperado,
+                                    "obtenido": leidos.get(atributo)})
+    return {
+        "productos": len(etiquetados),
+        "exactitud_categoria": correctos / len(etiquetados) if etiquetados else 0.0,
+        "precision": aciertos_pos / predichos_pos if predichos_pos else 0.0,
+        "recall": encontrados / reales_pos if reales_pos else 0.0,
+        "exactitud_atributos": attr_ok / attr_total if attr_total else 0.0,
+        "atributos_evaluados": attr_total,
+        "errores": errores,
+    }
+
+
+def reporte_base(catalogo: Catalogo) -> dict:
+    """Qué cambia al pasar la base ya cargada por el clasificador nuevo (sin escribirla)."""
+    antes = catalogo.todos()
+    despues = [reclasificar(p) for p in antes]
+    movidos = Counter(f"{a.categoria} -> {d.categoria}" for a, d in zip(antes, despues, strict=True)
+                      if a.categoria != d.categoria)
+    tipos_ups = Counter(str(p.atributos.get("tipo")) for p in despues if p.categoria == "ups")
+    return {
+        "productos": len(antes),
+        "otros_antes": sum(p.categoria == "otros" for p in antes),
+        "otros_despues": sum(p.categoria == "otros" for p in despues),
+        "movidos": dict(sorted(movidos.items())),
+        "ups_por_tipo": dict(sorted(tipos_ups.items())),
+        "atributos_con_dato": {
+            c: {a: sum(p.atributos.get(a) is not None for p in despues if p.categoria == c)
+                for a in cargar_esquemas()[c].atributos}
+            for c in CATEGORIAS_CLASIFICADAS},
+    }
+
+
+def clasificacion(ruta_db: Path | None = None, ruta_etiquetados: Path = ETIQUETADOS_6B) -> dict:
+    etiquetados = yaml.safe_load(ruta_etiquetados.read_text(encoding="utf-8"))["productos"]
+    r = {"etiquetados": evaluar_clasificacion(etiquetados)}
+    catalogo = Catalogo(ruta_db)
+    if catalogo.ruta_db.exists():
+        r["base"] = {"ruta_db": str(catalogo.ruta_db), **reporte_base(catalogo)}
+    return r
+
+
+def imprimir_clasificacion(r: dict) -> None:
+    if base := r.get("base"):
+        print(f"Base: {base['ruta_db']} ({base['productos']} productos)")
+        print(f"  otros: {base['otros_antes']} -> {base['otros_despues']}")
+        for cambio, n in base["movidos"].items():
+            print(f"  {cambio:24} {n:5}")
+        print(f"  UPS por tipo: {base['ups_por_tipo']}")
+        for categoria, atributos in base["atributos_con_dato"].items():
+            print(f"  {categoria} con dato: " + ", ".join(f"{a} {n}" for a, n in atributos.items()))
+    e = r["etiquetados"]
+    print(f"\nEtiquetados a mano: {e['productos']}")
+    print(f"  precisión {e['precision']:.1%}  recall {e['recall']:.1%}  exactitud de categoría "
+          f"{e['exactitud_categoria']:.1%}  (mínimo de precisión {PRECISION_MINIMA:.0%})")
+    print(f"  atributos: {e['exactitud_atributos']:.1%} de {e['atributos_evaluados']}")
+    for err in e["errores"]:
+        print(f"  ERROR {err['codigo']:8} {err['atributo']:12} "
+              f"esperado={err['esperado']!r} obtenido={err['obtenido']!r}")
+
+
 def imprimir(r: dict) -> None:
     print(f"Productos leídos: {r['productos_leidos']}   Piezas de PC: {r['piezas_de_pc']}\n")
     print(f"{'categoría':16} {'piezas':>7} {'en armado':>10} {'fuera':>6} {'con avisos':>11}")
@@ -127,7 +234,19 @@ def main() -> None:
     parser.add_argument("--archivo", type=Path, help="bajada guardada con --guardar (no consulta la API)")
     parser.add_argument("--guardar", type=Path, help="guarda lo bajado de la API, recortado. No subirlo al repo.")
     parser.add_argument("--detalle", action="store_true", help="muestra cada aviso en pantalla")
+    parser.add_argument("--clasificacion", action="store_true",
+                        help="fase 6b: monitores, cámaras y tipo de UPS sobre la base local (no consulta la API)")
+    parser.add_argument("--db", type=Path, help="base a reportar con --clasificacion (por defecto AMN_CATALOGO_DB)")
     args = parser.parse_args()
+
+    if args.clasificacion:
+        r = clasificacion(args.db)
+        imprimir_clasificacion(r)
+        DIR_RESULTADOS.mkdir(parents=True, exist_ok=True)
+        ruta = DIR_RESULTADOS / "calidad_catalogo_clasificacion.json"
+        ruta.write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"\nResumen: {ruta}")
+        return
 
     if args.archivo:
         items = json.loads(args.archivo.read_text(encoding="utf-8"))

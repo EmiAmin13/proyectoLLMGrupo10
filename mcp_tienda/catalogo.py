@@ -117,6 +117,14 @@ class Catalogo:
             fila = conn.execute("SELECT * FROM productos WHERE codigo = ?", (codigo.strip(),)).fetchone()
         return self._a_producto(fila) if fila else None
 
+    def todos(self) -> list[Producto]:
+        """Todos los productos, sin filtro ni tope (lo usa la ingesta para reclasificar la base)."""
+        conn = self._conectar()
+        try:
+            return [self._a_producto(f) for f in conn.execute("SELECT * FROM productos ORDER BY codigo")]
+        finally:
+            conn.close()   # en Windows, una conexión abierta impide que recrear() borre el archivo
+
     def buscar(
         self,
         texto: str | None = None,
@@ -244,12 +252,16 @@ class Catalogo:
             sql, params = ("EXISTS (SELECT 1 FROM json_each(p.atributos, ?) WHERE lower(value) = lower(?))",
                            [ruta, str(valor)])
         elif definicion.tipo in ("entero", "decimal"):
+            # Margen del esquema (p. ej. capacidad_gb ±3 %: 1 TB guardado como 1000 y pedido como 1024).
+            # Es el único lugar donde se compara un número: igualdad, mínimo y máximo usan el mismo margen.
+            v = float(valor)
+            margen = abs(v) * (definicion.tolerancia or 0)
             if operador == "min":
-                sql, params = "json_extract(p.atributos, ?) >= ?", [ruta, float(valor)]
+                sql, params = "json_extract(p.atributos, ?) >= ?", [ruta, v - margen]
             elif operador == "max":
-                sql, params = "json_extract(p.atributos, ?) <= ?", [ruta, float(valor)]
+                sql, params = "json_extract(p.atributos, ?) <= ?", [ruta, v + margen]
             else:
-                sql, params = "abs(json_extract(p.atributos, ?) - ?) < 0.01", [ruta, float(valor)]
+                sql, params = "abs(json_extract(p.atributos, ?) - ?) <= ?", [ruta, v, max(margen, 0.01)]
         else:
             sql, params = "lower(json_extract(p.atributos, ?)) = lower(?)", [ruta, str(valor)]
         if aceptar_sin_dato:

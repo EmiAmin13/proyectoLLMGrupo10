@@ -162,6 +162,10 @@ class Atributo(BaseModel):
         default=None, description="Valores reales que se guardan (para que las reglas digan «no cumple» en vez de "
                                   "«sin datos») pero que el armado no ofrece; no se listan en el prompt.")
     unidad: str | None = None
+    tolerancia: float | None = Field(
+        default=None, ge=0, lt=0.5,
+        description="Solo numéricos: margen relativo con que comparan los filtros (0.03 = ±3 %). Sirve para "
+                    "capacidades que se escriben de dos formas, como 1 TB = 1000 o 1024 GB.")
     opcional: bool = False
     descripcion: str | None = None
 

@@ -243,12 +243,109 @@ def _cooler(nombre: str, desc: str) -> dict:
     return {"sockets": encontrar_sockets(t) or None, "altura_mm": _unico(alturas)}
 
 
+def tipo_de_ups(nombre: str) -> str | None:
+    """Qué es en realidad un producto de la categoría UPS, leído del nombre (fase 6b del plan V2).
+
+    La tienda carga estabilizadores y protectores de tensión junto con las UPS. Un estabilizador no tiene
+    batería: si se corta la luz, la PC se apaga. Por eso `buscar_productos` los saca por defecto.
+    None si el nombre no lo dice (el filtro por defecto no esconde lo que no se sabe).
+    """
+    n = normalizar_texto(nombre)
+    if re.search(r"\bestabilizador", n):
+        return "estabilizador"
+    if re.search(r"\bzapatilla|\bprotector(es)? de (sobre)?tension|\bsupresor", n):
+        return "zapatilla"
+    if re.search(r"\bups\b|\bno ?break\b", n):
+        return "ups"
+    return None
+
+
 def _ups(nombre: str, desc: str) -> dict:
     t = f"{nombre}\n{desc}"
     va = _unico([int(x) for x in re.findall(r"\b(\d{3,4})\s*va\b", t)])
     w = _unico([x for x in encontrar_watts(t) if x >= 100])
     autonomia = _unico([int(x) for x in re.findall(r"\b(\d{1,3})\s*(?:min|minutos)\b", t)])
-    return {"va": va, "w": w, "autonomia_minutos": autonomia}
+    return {"tipo": tipo_de_ups(nombre), "va": va, "w": w, "autonomia_minutos": autonomia}
+
+
+# --- Monitores y cámaras (fase 6b). La categoría la decide ingesta/clasificador.py. ----------------
+
+# Resolución de monitor por ancho x alto en píxeles (los nombres que usa el esquema).
+RESOLUCION_MONITOR = {
+    (1280, 720): "HD", (1366, 768): "HD", (1600, 900): "HD+", (1920, 1080): "FHD", (2560, 1080): "WFHD",
+    (2560, 1440): "QHD", (3440, 1440): "UWQHD", (3840, 2160): "4K",
+}
+
+
+def _monitores(nombre: str, desc: str) -> dict:
+    t = f"{nombre}\n{desc}"
+    # «MON.18,5"»: el punto de «MON.» puede ir pegado al número, por eso el lookbehind no excluye «.».
+    pulgadas = _unico([_numero(x) for x in re.findall(r"(?<![\d,])(\d{2}(?:[.,]\d)?)\s*(?:\"|''|pulg)", t)])
+    pixeles = re.findall(r"\b(\d{3,4})\s*x\s*(\d{3,4})\b", t)
+    resoluciones = [RESOLUCION_MONITOR.get((int(a), int(b))) for a, b in pixeles]
+    hz = _unico([int(x) for x in re.findall(r"\b(\d{2,3})\s*hz\b", t)])
+    leidos = re.findall(r"\bpanel\s*:?\s*(?:fast\s*)?(ips|mva|va|tn|oled)\b", t)
+    paneles = [{"mva": "VA"}.get(p, p.upper()) for p in leidos]
+    if not paneles:   # si la descripción no tiene «PANEL:», se acepta el tipo en el nombre
+        paneles = [p.upper() for p in re.findall(r"\b(ips|oled)\b", nombre)]
+    return {"pulgadas": pulgadas, "resolucion": _unico([r for r in resoluciones if r]), "hz": hz,
+            "panel": _unico(paneles)}
+
+
+def _resolucion_camara(t: str) -> str | None:
+    """Resolución de cámara por líneas verticales (1080p, 1920x1080, «2K/»). None si se contradice."""
+    altos = [int(b) for _, b in re.findall(r"\b(\d{3,4})\s*x\s*(\d{3,4})p?\b", t)]
+    altos += [int(x) for x in re.findall(r"\b(\d{3,4})p\b", t)]
+    nombres = []
+    for alto in altos:
+        if alto < 700:   # analógica PAL/NTSC: 752x582, 768x494
+            nombres.append("SD")
+        elif alto <= 720:
+            nombres.append("HD")
+        elif alto <= 1080:
+            nombres.append("FHD")
+        elif alto <= 1520:
+            nombres.append("2K")
+        elif alto <= 1620:
+            nombres.append("3K")
+        else:
+            nombres.append("4K")
+    if not nombres:
+        nombres = [{"fhd": "FHD"}.get(x, x.upper()) for x in re.findall(r"\b(fhd|2k|3k|4k)\b", t)]
+    if not nombres and re.search(r"\b\d{3}\s*(?:l|tvl)\b", t):   # CCTV analógica: «700L» = líneas de TV
+        nombres = ["SD"]
+    # La resolución que se vende es la máxima: una webcam «4K/30fps - FHD/60fps» es 4K.
+    orden = ["SD", "HD", "FHD", "2K", "3K", "4K"]
+    return max(nombres, key=orden.index) if nombres else None
+
+
+def _camaras(nombre: str, desc: str) -> dict:
+    t = f"{nombre}\n{desc}"
+    if re.search(r"^webcam\b|\bvideo ?conferencia\b", nombre):
+        tipo = "web"
+    elif re.search(r"\baction ?cam\b|\bdeportiva\b", nombre):
+        tipo = "deportiva"
+    elif re.search(r"^cam\.ip\b|\bcctv\b|\bseguridad\b|\bvigilancia\b", nombre):
+        tipo = "seguridad"
+    else:
+        tipo = None
+    if re.search(r"/ext\b|\bexterior\b|\bip6[5-7]\b", t):
+        ubicacion = "exterior"
+    elif re.search(r"/int\b|\binterior\b", t) or tipo == "web":
+        ubicacion = "interior"   # una webcam es de interior por definición
+    else:
+        ubicacion = None
+    if re.search(r"\bwless\b|\bwi-?fi\b|\bwireless\b", t):
+        conexion = "WiFi"
+    elif re.search(r"\bpoe\b|\brj-?45\b", t):
+        conexion = "RJ45"
+    elif re.search(r"\bbnc\b", t):
+        conexion = "BNC"
+    elif re.search(r"\busb\b", t):
+        conexion = "USB"
+    else:
+        conexion = None
+    return {"tipo": tipo, "resolucion": _resolucion_camara(t), "ubicacion": ubicacion, "conexion": conexion}
 
 
 PATRONES_CONECTOR = [
@@ -284,6 +381,7 @@ EXTRACTORES = {
     "cpu": _cpu, "motherboard": _motherboard, "ram": _ram, "gpu": _gpu,
     "almacenamiento": _almacenamiento, "fuente": _fuente, "gabinete": _gabinete,
     "cooler": _cooler, "ups": _ups, "cables": _cables,
+    "monitores": _monitores, "camaras": _camaras,
 }
 
 

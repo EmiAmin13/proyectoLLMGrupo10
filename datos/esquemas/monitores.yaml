@@ -1,0 +1,21 @@
+# Esquema de atributos: Monitores (fase 6b del plan V2)
+# En la tienda vienen en «Monitores LCD, LED y CRT» y «Monitores LFD». La categoría no la decide
+# solo el sinónimo: la confirma el clasificador por reglas (mcp_tienda/ingesta/clasificador.py),
+# para que un soporte o una funda «p/monitor» no se cuele como monitor.
+categoria: monitores
+nombre: Monitores
+sinonimos: [monitor, monitores]
+atributos:
+  pulgadas:
+    tipo: decimal
+    unidad: pulgadas
+  resolucion:
+    tipo: texto
+    valores: [HD, HD+, FHD, WFHD, QHD, WQHD, UWQHD, 4K]
+    descripcion: "HD 1366x768, HD+ 1600x900, FHD 1920x1080, WFHD 2560x1080, QHD 2560x1440, UWQHD 3440x1440, 4K 3840x2160"
+  hz:
+    tipo: entero
+    unidad: Hz
+  panel:
+    tipo: texto
+    valores: [IPS, VA, TN, OLED]
