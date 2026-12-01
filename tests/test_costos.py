@@ -45,10 +45,21 @@ def test_precio_por_nombre_exacto_o_prefijo(nombre, esperado):
 
 def test_modelo_sin_precio():
     assert precio_de_modelo("gpt-6-luna") is None
+    # Otro modelo cuyo nombre empieza igual no hereda el precio (ni el 0 del modelo local).
+    assert precio_de_modelo("gemini-3.8-flash-lite") is None
+    assert precio_de_modelo("claude-haiku-5-5-turbo") is None
+    assert precio_de_modelo("qwen3-coder-api") is None
     assert precio_de_modelo(None) is None
 
 
 # --- Cálculo del costo ---
+
+def test_input_tokens_sin_la_cache_no_se_subestima():
+    """Si un proveedor informa la caché aparte de input_tokens, no se recorta a cero en silencio."""
+    precio = {"entrada": 1.0, "entrada_cache": 0.1, "salida": 0.0}
+    uso = {"input_tokens": 1000, "output_tokens": 0, "input_token_details": {"cache_read": 5000}}
+    assert costo_de_llamada(uso, precio) == pytest.approx((1000 * 1.0 + 5000 * 0.1) / 1e6)
+
 
 def test_costo_sin_cache():
     precio = {"entrada": 0.75, "entrada_cache": 0.075, "salida": 3.75}

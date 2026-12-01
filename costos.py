@@ -20,6 +20,7 @@ que leer los mensajes guardados en el estado.
 """
 from __future__ import annotations
 
+import re
 import threading
 from functools import cache
 from pathlib import Path
@@ -44,13 +45,16 @@ def precio_de_modelo(nombre: str | None, precios: dict | None = None) -> dict | 
     """Fila de precios de un modelo, por nombre exacto o por el prefijo más largo; None si no está.
 
     Los proveedores devuelven nombres con agregados («models/gemini-3.8-flash»,
-    «claude-haiku-5-5-20261015»), por eso se compara por prefijo.
+    «claude-haiku-5-5-20261015»), por eso se compara por prefijo. El prefijo solo vale si lo que
+    sigue es una versión o fecha que empieza con número («-20261015», «:4b»): así
+    «gemini-3.8-flash-lite» no toma el precio de «gemini-3.8-flash» y queda como «sin precio».
     """
     if not nombre:
         return None
     modelos = (precios or cargar_precios())["modelos"]
     nombre = nombre.removeprefix("models/").lower()
-    candidatos = [clave for clave in modelos if nombre == clave or nombre.startswith(clave)]
+    candidatos = [clave for clave in modelos
+                  if re.fullmatch(re.escape(clave) + r"([-:@][0-9][0-9a-z.]*)*", nombre)]
     return modelos[max(candidatos, key=len)] if candidatos else None
 
 
@@ -64,7 +68,11 @@ def _tokens(uso: dict) -> tuple[int, int, int, int]:
     cache_leida = int(detalle.get("cache_read") or 0)
     cache_escrita = int(detalle.get("cache_creation") or 0)
     entrada = int(uso.get("input_tokens") or 0)
-    sin_cache = max(entrada - cache_leida - cache_escrita, 0)
+    sin_cache = entrada - cache_leida - cache_escrita
+    if sin_cache < 0:
+        # El proveedor informó input_tokens sin incluir la caché: se cobra la entrada entera como
+        # normal. Mejor sobrestimar el costo que subestimarlo.
+        sin_cache = entrada
     return sin_cache, cache_leida, cache_escrita, int(uso.get("output_tokens") or 0)
 
 
