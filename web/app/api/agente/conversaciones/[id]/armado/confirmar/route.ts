@@ -1,4 +1,6 @@
 /** Puente para confirmar el armado y reenviar el presupuesto en PDF (o 409 con motivos). */
+import { cabecerasDelAgente } from "../../../../cabeceras";
+
 export const dynamic = "force-dynamic";
 
 const AGENTE_URL = process.env.AGENTE_URL ?? "http://localhost:8000";
@@ -11,7 +13,7 @@ export async function POST(_pedido: Request, contexto: { params: Promise<{ id: s
   try {
     const respuesta = await fetch(`${AGENTE_URL}/conversaciones/${id}/armado/confirmar`, {
       method: "POST",
-      headers: process.env.AGENTE_CLAVE ? { "X-Agente-Clave": process.env.AGENTE_CLAVE } : {},
+      headers: await cabecerasDelAgente(),
     });
     if (!respuesta.ok) {
       return Response.json(await respuesta.json(), { status: respuesta.status });

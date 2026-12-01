@@ -1,6 +1,11 @@
+import os
 from pathlib import Path
 
 import pytest
+
+# `servicio.app` se crea al importar el módulo: en los tests, el registro de dueños queda en memoria
+# y no crea duenos.db en el repo.
+os.environ.setdefault("AGENTE_DUENOS_DB", ":memory:")
 
 from mcp_tienda.catalogo import Catalogo
 from mcp_tienda.cliente import ClienteTienda

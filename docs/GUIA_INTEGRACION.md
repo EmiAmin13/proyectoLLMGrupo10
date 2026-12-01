@@ -42,21 +42,23 @@ La documentación interactiva queda en `/docs` del servicio (la genera FastAPI).
 // Pedido
 {
   "mensaje": "Armame una PC para jugar en 1080p, hasta 1.200.000",   // 1 a 2000 caracteres
-  "conversacion_id": "c0ffee12",   // opcional; letras, números, - y _; hasta 64
+  "conversacion_id": "3f9c…",      // opcional; solo uno que haya creado el servicio para este usuario
   "modelo": "local"                // opcional; por defecto "local", validado contra AGENTE_MODELOS_PERMITIDOS
 }
 ```
 
-- Si no se manda `conversacion_id`, el servicio crea uno y lo devuelve en el primer evento.
+- Si no se manda `conversacion_id`, el servicio crea uno (aleatorio, 32 caracteres) y lo devuelve en el primer evento. **El cliente no puede elegir el id:** uno que el servicio no creó, o que es de otro usuario, da `404`.
 - Si no se manda `modelo`, el servicio usa `"local"`. Los modelos aceptados se definen en la variable de entorno `AGENTE_MODELOS_PERMITIDOS` (por defecto solo `"local"`, para que un cliente en producción no consuma cuota de API de Gemini). Además, el modelo tiene que estar configurado en el `.env` del servicio (`opciones_de_modelo()` en `model.py`).
 - **El servicio guarda la conversación.** NestJS no tiene que mandar el historial: alcanza con el identificador. Todos los modelos comparten la misma memoria, así que se puede cambiar de modelo entre mensajes en una misma conversación.
-- Cabecera `X-Agente-Clave`: obligatoria si el servicio se levantó con `AGENTE_CLAVE`.
+- Cabecera `X-Agente-Clave`: obligatoria si el servicio se levantó con `AGENTE_CLAVE` (y siempre con `AGENTE_ENTORNO=produccion`).
+- Cabecera `X-Usuario-Tienda`: quién es el usuario (ver «De quién es la conversación»). Obligatoria con `AGENTE_ENTORNO=produccion`.
 
 | Respuesta | Cuándo |
 |---|---|
 | `200` + flujo de eventos | Siempre que el pedido sea válido. Los errores del agente llegan como evento `error`, no como estado HTTP |
 | `400` | `modelo` no está en `AGENTE_MODELOS_PERMITIDOS` o no está configurado en el servidor (el turno no se ejecuta) |
-| `401` | Falta la clave o es incorrecta |
+| `401` | Falta la clave o es incorrecta, o falta `X-Usuario-Tienda` en producción |
+| `404` | El `conversacion_id` no existe o es de otro usuario (misma respuesta en los dos casos) |
 | `409` | Esa conversación ya tiene una respuesta en curso |
 | `422` | Mensaje vacío, demasiado largo, `modelo` vacío o identificador inválido |
 
@@ -245,12 +247,13 @@ export class AgenteController {
 
     const delAgente = await fetch(`${process.env.AGENTE_URL}/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Agente-Clave': process.env.AGENTE_CLAVE ?? '' },
+      headers: { 'Content-Type': 'application/json', ...cabeceras(pedido) },
       body: JSON.stringify({ mensaje: cuerpo.mensaje, conversacion_id: cuerpo.conversacion_id ?? null }),
       signal: corte.signal,
     });
     if (!delAgente.ok || !delAgente.body) {
-      throw new HttpException('El asistente no está disponible.', delAgente.status === 409 ? 409 : 502);
+      const estado = [404, 409].includes(delAgente.status) ? delAgente.status : 502;
+      throw new HttpException('El asistente no está disponible.', estado);
     }
 
     respuesta.status(200).set({
@@ -264,37 +267,37 @@ export class AgenteController {
   }
 
   @Get('conversaciones/:id')
-  async conversacion(@Param('id') id: string) {
+  async conversacion(@Param('id') id: string, @Req() pedido: Request) {
     const delAgente = await fetch(`${process.env.AGENTE_URL}/conversaciones/${encodeURIComponent(id)}`, {
-      headers: { 'X-Agente-Clave': process.env.AGENTE_CLAVE ?? '' },
+      headers: cabeceras(pedido),
     });
     return delAgente.json();
   }
 
   @Get('conversaciones/:id/armado/alternativas')
-  async alternativas(@Param('id') id: string, @Query('lugar') lugar: string) {
+  async alternativas(@Param('id') id: string, @Query('lugar') lugar: string, @Req() pedido: Request) {
     const delAgente = await fetch(
       `${process.env.AGENTE_URL}/conversaciones/${encodeURIComponent(id)}/armado/alternativas?lugar=${encodeURIComponent(lugar ?? '')}`,
-      { headers: { 'X-Agente-Clave': process.env.AGENTE_CLAVE ?? '' } },
+      { headers: cabeceras(pedido) },
     );
     return delAgente.json();
   }
 
   @Post('conversaciones/:id/armado/cambiar')
-  async cambiar(@Param('id') id: string, @Body() cuerpo: { lugar: string; codigo: string }) {
+  async cambiar(@Param('id') id: string, @Body() cuerpo: { lugar: string; codigo: string }, @Req() pedido: Request) {
     const delAgente = await fetch(`${process.env.AGENTE_URL}/conversaciones/${encodeURIComponent(id)}/armado/cambiar`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Agente-Clave': process.env.AGENTE_CLAVE ?? '' },
+      headers: { 'Content-Type': 'application/json', ...cabeceras(pedido) },
       body: JSON.stringify(cuerpo),
     });
     return delAgente.json();
   }
 
   @Post('conversaciones/:id/armado/confirmar')
-  async confirmar(@Param('id') id: string, @Res() respuesta: Response) {
+  async confirmar(@Param('id') id: string, @Req() pedido: Request, @Res() respuesta: Response) {
     const delAgente = await fetch(`${process.env.AGENTE_URL}/conversaciones/${encodeURIComponent(id)}/armado/confirmar`, {
       method: 'POST',
-      headers: { 'X-Agente-Clave': process.env.AGENTE_CLAVE ?? '' },
+      headers: cabeceras(pedido),
     });
     if (!delAgente.ok) {
       return respuesta.status(delAgente.status).json(await delAgente.json());
@@ -308,16 +311,33 @@ export class AgenteController {
 }
 ```
 
-El mismo puente, hecho con rutas de Next para la página de prueba, está en `web/app/api/agente/`. Sirve de referencia, pero en la tienda va en NestJS.
+`cabeceras(pedido)` agrega la clave del servicio y el usuario. Cómo se obtiene el usuario depende de la sesión de la tienda; por ejemplo:
+
+```ts
+// El id de la sesión del cliente (con o sin cuenta). Nunca un valor que mande el navegador en el cuerpo.
+function cabeceras(pedido: Request): Record<string, string> {
+  return {
+    'X-Agente-Clave': process.env.AGENTE_CLAVE ?? '',
+    'X-Usuario-Tienda': pedido.session.id,
+  };
+}
+```
+
+El mismo puente, hecho con rutas de Next para la página de prueba, está en `web/app/api/agente/` (las cabeceras, en `cabeceras.ts`). Sirve de referencia, pero en la tienda va en NestJS.
 
 ### De quién es la conversación
 
-El servicio no sabe de usuarios: quien conoce un `conversacion_id` puede leer esa conversación. Por eso el identificador lo controla el puente:
+El servicio ata cada conversación a un usuario:
 
-- **Con sesión iniciada:** guardar `conversacion_id` asociado al usuario y rechazar los que no sean suyos.
-- **Sin sesión:** generar el identificador en el servidor (aleatorio, largo) y guardarlo en una cookie `httpOnly`, en vez de aceptar el que mande el navegador.
+1. El id lo crea **siempre el servicio** (aleatorio, 32 caracteres). El cliente no puede elegirlo.
+2. Al crearla, guarda quién es el dueño: el valor de `X-Usuario-Tienda`, como hash (en `duenos.db`, o en la ruta de `AGENTE_DUENOS_DB`).
+3. En cada pedido sobre esa conversación (`/chat` con `conversacion_id`, `GET /conversaciones/{id}`, alternativas, cambiar, confirmar), si el usuario no es el dueño responde `404`, igual que si el id no existiera. Así, aunque alguien consiga el id de otra persona, no lee ni cambia su armado.
 
-El componente de prueba guarda el identificador en `localStorage` porque no hay usuarios; en la tienda conviene cualquiera de las dos opciones de arriba.
+`X-Usuario-Tienda` lo pone **el puente**, nunca el navegador: el id de la sesión del cliente (con cuenta o como visitante). La página de prueba no tiene sesiones y usa una cookie `httpOnly` con un valor aleatorio por navegador (`web/app/api/agente/cabeceras.ts`). El componente sigue guardando el id de la conversación en `localStorage` para reabrir el chat; si el servicio responde `404`, lo olvida y empieza una nueva.
+
+Sin `X-Usuario-Tienda` (solo en desarrollo) todas las conversaciones son del usuario anónimo; siguen protegidas porque el id no se puede adivinar.
+
+Tests: `tests/test_servicio.py` (otro usuario → 404 en las cinco rutas; id elegido por el cliente → 404; en producción sin clave el servicio no arranca).
 
 ### Precios y sesión
 
@@ -448,6 +468,8 @@ uv run python -m uvicorn servicio:app --port 8000
 | Variable | Para qué |
 |---|---|
 | `AGENTE_CLAVE` | Clave que tiene que mandar el puente en `X-Agente-Clave`. Definirla siempre fuera de la máquina de desarrollo |
+| `AGENTE_ENTORNO` | `produccion`: el servicio no arranca sin `AGENTE_CLAVE` y exige `X-Usuario-Tienda` en cada pedido |
+| `AGENTE_DUENOS_DB` | Archivo con el dueño de cada conversación (por defecto `duenos.db`) |
 | `AGENTE_DEPURAR` | `1` permite pedir el razonamiento. Solo en desarrollo |
 | `AGENTE_MODELOS_PERMITIDOS` | Lista separada por comas de modelos aceptados en `POST /chat` (por ejemplo `local,gemini`). Por defecto solo `local` |
 | `MODEL_PROVIDER`, `MODEL_NAME` | Qué modelo local de lenguaje usa (ver `.env.example`) |
@@ -470,7 +492,8 @@ El servicio guarda las conversaciones en un archivo local (`memoria.db`) y atien
 
 - [ ] El navegador llama al puente de NestJS, nunca al servicio.
 - [ ] El puente manda `X-Agente-Clave` y no reenvía `depurar`.
-- [ ] El `conversacion_id` está atado al usuario o a una cookie del servidor.
+- [ ] El puente manda `X-Usuario-Tienda` con el id de la sesión (nunca un valor del navegador).
+- [ ] El servicio corre con `AGENTE_ENTORNO=produccion`.
 - [ ] Hay un límite de mensajes por usuario.
 - [ ] El flujo llega evento por evento (sin buffer ni compresión en el proxy).
 - [ ] Se ignoran los tipos de evento desconocidos y todo lo marcado `interno`.

@@ -1,4 +1,6 @@
 /** Puente para pedir alternativas compatibles de una pieza del armado. */
+import { cabecerasDelAgente } from "../../../../cabeceras";
+
 export const dynamic = "force-dynamic";
 
 const AGENTE_URL = process.env.AGENTE_URL ?? "http://localhost:8000";
@@ -13,7 +15,7 @@ export async function GET(pedido: Request, contexto: { params: Promise<{ id: str
     const respuesta = await fetch(
       `${AGENTE_URL}/conversaciones/${id}/armado/alternativas?lugar=${encodeURIComponent(lugar)}`,
       {
-        headers: process.env.AGENTE_CLAVE ? { "X-Agente-Clave": process.env.AGENTE_CLAVE } : {},
+        headers: await cabecerasDelAgente(),
         cache: "no-store",
       },
     );

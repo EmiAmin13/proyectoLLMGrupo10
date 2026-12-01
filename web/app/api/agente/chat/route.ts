@@ -5,6 +5,8 @@
  * El puente agrega la clave del servicio, reenvía solo los campos permitidos y devuelve el flujo
  * de eventos tal como llega, sin acumularlo.
  */
+import { cabecerasDelAgente } from "../cabeceras";
+
 export const dynamic = "force-dynamic";
 
 const AGENTE_URL = process.env.AGENTE_URL ?? "http://localhost:8000";
@@ -31,10 +33,7 @@ export async function POST(pedido: Request): Promise<Response> {
   try {
     respuesta = await fetch(`${AGENTE_URL}/chat`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(process.env.AGENTE_CLAVE ? { "X-Agente-Clave": process.env.AGENTE_CLAVE } : {}),
-      },
+      headers: await cabecerasDelAgente({ "Content-Type": "application/json" }),
       // En producción solo mensaje y conversacion_id: nunca `depurar`, y `modelo` solo en modo desarrollo.
       body: JSON.stringify(carga),
       cache: "no-store",
@@ -45,7 +44,7 @@ export async function POST(pedido: Request): Promise<Response> {
   }
 
   if (!respuesta.ok || !respuesta.body) {
-    const estado = respuesta.status === 400 || respuesta.status === 409 || respuesta.status === 422 ? respuesta.status : 502;
+    const estado = [400, 404, 409, 422].includes(respuesta.status) ? respuesta.status : 502;
     let detail = "El asistente no pudo procesar el mensaje.";
     if (estado === 400) {
       try {

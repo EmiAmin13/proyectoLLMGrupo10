@@ -31,3 +31,7 @@ datos/pedidos.sqlite
 
 # Configuración local para levantar los servidores de prueba (rutas de esta máquina)
 .claude/launch.json
+
+# Dueño de cada conversación (servicio.py)
+duenos.db
+duenos.db-*

@@ -1,4 +1,6 @@
 /** Puente para reemplazar una pieza en el armado actual de la conversación. */
+import { cabecerasDelAgente } from "../../../../cabeceras";
+
 export const dynamic = "force-dynamic";
 
 const AGENTE_URL = process.env.AGENTE_URL ?? "http://localhost:8000";
@@ -17,10 +19,7 @@ export async function POST(pedido: Request, contexto: { params: Promise<{ id: st
   try {
     const respuesta = await fetch(`${AGENTE_URL}/conversaciones/${id}/armado/cambiar`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(process.env.AGENTE_CLAVE ? { "X-Agente-Clave": process.env.AGENTE_CLAVE } : {}),
-      },
+      headers: await cabecerasDelAgente({ "Content-Type": "application/json" }),
       body: JSON.stringify(cuerpo),
     });
     return Response.json(await respuesta.json(), { status: respuesta.status });

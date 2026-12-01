@@ -12,13 +12,21 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from agente import crear_agente
-from servicio import armado_publico, crear_app, eventos_publicos
+from servicio import RegistroDuenos, armado_publico, crear_app, eventos_publicos
 from tests.falsos import buscar, llamada, modelo_con, texto
 
 
-def _cliente_http(cliente, *mensajes: AIMessage, pedidos=None) -> TestClient:
+def _cliente_http(cliente, *mensajes: AIMessage, pedidos=None, duenos=None) -> TestClient:
     agente = crear_agente(modelo=modelo_con(*mensajes), cliente=cliente, checkpointer=InMemorySaver())
-    return TestClient(crear_app(agente, cliente=cliente, pedidos=pedidos))
+    return TestClient(crear_app(agente, cliente=cliente, pedidos=pedidos, duenos=duenos or RegistroDuenos()))
+
+
+def _duenos(*conversaciones: str, usuario: str = "") -> RegistroDuenos:
+    """Registro con conversaciones ya creadas por el servicio (para estados cargados a mano en el test)."""
+    duenos = RegistroDuenos()
+    for conversacion_id in conversaciones:
+        duenos.registrar(conversacion_id, usuario)
+    return duenos
 
 
 def _eventos(respuesta) -> list[dict]:
@@ -86,7 +94,7 @@ def test_armado_emite_el_pedido_para_cargar_en_la_pagina(cliente):
         {"configurable": {"thread_id": "conv-armado"}},
         {"entrevista": {"respuestas": {}, "pendiente": None, "perfil": perfil, "presupuesto": 900000}},
     )
-    http = TestClient(crear_app(agente))
+    http = TestClient(crear_app(agente, duenos=_duenos("conv-armado")))
     eventos = _chat(http, "Armame una PC de oficina", "conv-armado")
     armados = [e["armado"] for e in eventos if e["tipo"] == "armado"]
     assert len(armados) == 2 and armados[0]["componentes"] == []
@@ -198,7 +206,7 @@ def test_modelo_ausente_usa_local(cliente, monkeypatch):
         return agente_local
 
     monkeypatch.setattr(servicio, "get_agent", _get_agent)
-    http = TestClient(crear_app())
+    http = TestClient(crear_app(duenos=RegistroDuenos()))
     eventos = _chat(http, "hola")
     assert elegidos == ["local"]
     assert [e["tipo"] for e in eventos] == ["inicio", "texto", "fin"]
@@ -223,11 +231,11 @@ def test_modelo_permitido_elige_ese_agente(cliente, monkeypatch):
         return agentes[opcion]
 
     monkeypatch.setattr(servicio, "get_agent", _get_agent)
-    http = TestClient(crear_app())
+    http = TestClient(crear_app(duenos=RegistroDuenos()))
 
-    ev_gemini = _chat(http, "hola", "conv-modelo", modelo="gemini")
+    ev_gemini = _chat(http, "hola", modelo="gemini")
     assert ev_gemini[1]["texto"] == "Desde Gemini."
-    ev_local = _chat(http, "seguimos", "conv-modelo", modelo="local")
+    ev_local = _chat(http, "seguimos", ev_gemini[0]["conversacion_id"], modelo="local")
     assert ev_local[1]["texto"] == "Desde local."
     assert elegidos == ["gemini", "local"]
 
@@ -237,7 +245,7 @@ def test_modelo_no_permitido_rechaza_sin_ejecutar_el_turno(cliente, monkeypatch)
 
     elegidos: list[str] = []
     monkeypatch.setattr(servicio, "get_agent", lambda opcion="local": elegidos.append(opcion))
-    http = TestClient(crear_app())
+    http = TestClient(crear_app(duenos=RegistroDuenos()))
 
     # Por defecto solo se permite «local».
     monkeypatch.delenv("AGENTE_MODELOS_PERMITIDOS", raising=False)
@@ -292,7 +300,7 @@ def test_buscar_pieza_armado_emite_estado_y_productos(cliente):
     )
     config = {"configurable": {"thread_id": "conv-pieza-armado"}}
     agente.update_state(config, {"entrevista": {"respuestas": {}, "pendiente": None, "perfil": perfil}})
-    http = TestClient(crear_app(agente))
+    http = TestClient(crear_app(agente, duenos=_duenos("conv-pieza-armado")))
 
     eventos = _chat(http, "Buscá un procesador", "conv-pieza-armado")
     assert [e["tipo"] for e in eventos] == ["inicio", "estado", "productos", "texto", "fin"]
@@ -326,7 +334,7 @@ def test_alternativas_y_cambiar_actualizan_estado_y_version(cliente, monkeypatch
     agente = crear_agente(modelo=modelo_con(texto("ok")), cliente=cliente, checkpointer=memoria)
     config_inicial = _armado_prueba(cliente, con_stock=False)
     agente.update_state({"configurable": {"thread_id": "conv-cambiar"}}, {"configuracion": config_inicial})
-    http = TestClient(crear_app(agente, cliente=cliente))
+    http = TestClient(crear_app(agente, cliente=cliente, duenos=_duenos("conv-cambiar")))
 
     assert http.get("/conversaciones/conv-cambiar/armado/alternativas?lugar=gpu").status_code == 401
     r_alt = http.get(
@@ -365,7 +373,7 @@ def test_confirmar_con_motivos_da_409_y_confirmar_ok_devuelve_pdf(cliente, tmp_p
     pedidos = armado.PedidosLocales(tmp_path / "pedidos.sqlite")
     memoria = InMemorySaver()
     agente = crear_agente(modelo=modelo_con(texto("ok")), cliente=cliente, checkpointer=memoria)
-    http = TestClient(crear_app(agente, cliente=cliente, pedidos=pedidos))
+    http = TestClient(crear_app(agente, cliente=cliente, pedidos=pedidos, duenos=_duenos("conv-sin-stock", "conv-ok")))
 
     # Con piezas sin stock no permite confirmar -> 409 con motivos.
     agente.update_state({"configurable": {"thread_id": "conv-sin-stock"}},
@@ -404,7 +412,7 @@ def test_armado_guiado_emite_estado_productos_pregunta_y_armado_sin_razonamiento
     ]
     memoria = InMemorySaver()
     agente = crear_agente(modelo=modelo_con(texto("Listo.")), cliente=cliente, checkpointer=memoria)
-    http = TestClient(crear_app(agente, cliente=cliente))
+    http = TestClient(crear_app(agente, cliente=cliente, duenos=_duenos("conv-guiado")))
 
     # Simula un usuario que ya completó entrevista y responde el presupuesto: arranca por código el paso de CPU.
     agente.update_state(
@@ -429,3 +437,81 @@ def test_armado_guiado_emite_estado_productos_pregunta_y_armado_sin_razonamiento
     assert any(e["tipo"] == "armado" and e["armado"]["componentes"] for e in turno_2)
     assert any(e["tipo"] == "pregunta" for e in turno_2)
     assert "razonamiento" not in [e["tipo"] for e in turno_2]
+
+
+# ---------------------------------------------------------------------------
+# Seguridad del servicio (fase 0 de PLAN_V2.md): quién puede ver cada conversación
+# ---------------------------------------------------------------------------
+
+def test_el_cliente_no_puede_elegir_el_id_de_la_conversacion(cliente):
+    http = _cliente_http(cliente, texto("Hola"))
+    # Un id que el servicio no creó: 404, sin ejecutar el turno (el modelo falso no se consume).
+    respuesta = http.post("/chat", json={"mensaje": "hola", "conversacion_id": "1"})
+    assert respuesta.status_code == 404
+    assert http.get("/conversaciones/1").status_code == 404
+    # El id lo crea el servicio: largo y aleatorio, no adivinable.
+    nuevo = _chat(http, "hola")[0]["conversacion_id"]
+    assert len(nuevo) == 32 and nuevo != "1"
+
+
+def test_otro_usuario_no_ve_ni_cambia_la_conversacion(cliente):
+    http = _cliente_http(cliente, texto("Hola, ¿qué buscás?"), texto("Perfecto."))
+    ana = {"X-Usuario-Tienda": "sesion-ana"}
+    beto = {"X-Usuario-Tienda": "sesion-beto"}
+    respuesta = http.post("/chat", json={"mensaje": "hola"}, headers=ana)
+    conversacion_id = _eventos(respuesta)[0]["conversacion_id"]
+
+    # Beto conoce el id (por ejemplo, se lo pasaron): igual recibe 404 en todas las rutas.
+    rutas = [
+        ("get", f"/conversaciones/{conversacion_id}", {}),
+        ("get", f"/conversaciones/{conversacion_id}/armado/alternativas?lugar=gpu", {}),
+        ("post", f"/conversaciones/{conversacion_id}/armado/cambiar", {"json": {"lugar": "gpu", "codigo": "GPU001"}}),
+        ("post", f"/conversaciones/{conversacion_id}/armado/confirmar", {}),
+        ("post", "/chat", {"json": {"mensaje": "mostrame lo anterior", "conversacion_id": conversacion_id}}),
+    ]
+    for metodo, ruta, extra in rutas:
+        r = getattr(http, metodo)(ruta, headers=beto, **extra)
+        assert r.status_code == 404, ruta
+        assert r.json()["detail"] == "No existe esa conversación."   # mismo texto que un id inexistente
+    # Sin cabecera de usuario tampoco: el anónimo es otro usuario.
+    assert http.get(f"/conversaciones/{conversacion_id}").status_code == 404
+
+    # Ana sí sigue su conversación.
+    segundo = http.post("/chat", json={"mensaje": "una notebook", "conversacion_id": conversacion_id}, headers=ana)
+    assert segundo.status_code == 200 and _eventos(segundo)[0]["conversacion_id"] == conversacion_id
+    turnos = http.get(f"/conversaciones/{conversacion_id}", headers=ana).json()["turnos"]
+    assert [t["usuario"] for t in turnos] == ["hola", "una notebook"]
+
+
+def test_id_mal_formado_en_la_ruta_da_404(cliente):
+    http = _cliente_http(cliente)
+    for ruta in ["/conversaciones/a.b", "/conversaciones/" + "x" * 65, "/conversaciones/a%20b"]:
+        assert http.get(ruta).status_code == 404
+
+
+def test_el_registro_guarda_el_hash_del_usuario_y_no_el_valor():
+    duenos = RegistroDuenos()
+    duenos.registrar("c1", "sesion-secreta")
+    guardado = duenos._db.execute("SELECT dueno FROM duenos").fetchone()[0]
+    assert "sesion-secreta" not in guardado and len(guardado) == 64
+    assert duenos.es_dueno("c1", "sesion-secreta") and not duenos.es_dueno("c1", "otra")
+    assert not duenos.es_dueno("c2", "sesion-secreta")
+
+
+def test_en_produccion_sin_clave_no_arranca(monkeypatch):
+    monkeypatch.setenv("AGENTE_ENTORNO", "produccion")
+    monkeypatch.delenv("AGENTE_CLAVE", raising=False)
+    with pytest.raises(RuntimeError, match="AGENTE_CLAVE"):
+        crear_app(duenos=RegistroDuenos())
+
+
+def test_en_produccion_pide_clave_y_usuario(cliente, monkeypatch):
+    monkeypatch.setenv("AGENTE_ENTORNO", "produccion")
+    monkeypatch.setenv("AGENTE_CLAVE", "secreta")
+    http = _cliente_http(cliente, texto("Hola"))
+    clave = {"X-Agente-Clave": "secreta"}
+    assert http.post("/chat", json={"mensaje": "hola"}).status_code == 401
+    assert http.post("/chat", json={"mensaje": "hola"}, headers={"X-Agente-Clave": "otra"}).status_code == 401
+    assert http.post("/chat", json={"mensaje": "hola"}, headers=clave).status_code == 401   # falta el usuario
+    con_usuario = {**clave, "X-Usuario-Tienda": "sesion-ana"}
+    assert http.post("/chat", json={"mensaje": "hola"}, headers=con_usuario).status_code == 200

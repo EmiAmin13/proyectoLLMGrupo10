@@ -15,21 +15,32 @@ Qué sale y qué no sale de acá (el contrato está en docs/GUIA_INTEGRACION.md)
   TODOs ni las descripciones internas del catálogo. El razonamiento solo se emite si el servicio
   se levanta con AGENTE_DEPURAR=1 y el pedido lo solicita (para desarrollo).
 
+Quién puede ver una conversación: el id lo crea siempre el servicio (no lo elige el cliente) y queda
+atado al usuario que manda el puente en X-Usuario-Tienda (el id de sesión de la tienda). Si el id no
+existe o es de otro usuario, la respuesta es 404, igual en los dos casos, para no revelar que existe.
+
 El agente nunca confirma un pedido: el evento `armado` trae la lista de códigos y cantidades, y
 es la página la que la carga en el carrito o en «Armá tu PC» cuando el usuario hace clic.
 
 Levantar:   uv run python -m uvicorn servicio:app --port 8000
 Variables:  AGENTE_CLAVE               si está definida, cada pedido tiene que traerla en la cabecera X-Agente-Clave
+            AGENTE_ENTORNO             «produccion» = AGENTE_CLAVE obligatoria (si falta, no arranca) y
+                                       cada pedido tiene que traer X-Usuario-Tienda
+            AGENTE_DUENOS_DB           archivo con el dueño de cada conversación (por defecto duenos.db)
             AGENTE_DEPURAR             1 = permite pedir el razonamiento (solo desarrollo)
             AGENTE_MODELOS_PERMITIDOS  modelos aceptados en POST /chat, separados por coma (por defecto: local)
 """
 
+import hashlib
+import hmac
 import json
 import logging
 import os
 import re
+import sqlite3
 import threading
 from collections.abc import Iterable, Iterator
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
@@ -182,6 +193,42 @@ class PedidoCambiar(BaseModel):
 
 
 _PATRON_CONVERSACION = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+NO_ENCONTRADA = "No existe esa conversación."   # mismo texto si no existe o si es de otro usuario
+
+
+def en_produccion() -> bool:
+    return os.getenv("AGENTE_ENTORNO", "").strip().lower() == "produccion"
+
+
+class RegistroDuenos:
+    """Qué usuario de la tienda es dueño de cada conversación.
+
+    Se guarda el hash del usuario, no el valor: si la base se filtra, no aparecen los ids de sesión.
+    Un usuario vacío ("") es el anónimo de desarrollo, cuando el puente no manda X-Usuario-Tienda.
+    """
+
+    def __init__(self, ruta: str | Path = ":memory:"):
+        self._candado = threading.Lock()
+        self._db = sqlite3.connect(str(ruta), check_same_thread=False)
+        self._db.execute("CREATE TABLE IF NOT EXISTS duenos (conversacion_id TEXT PRIMARY KEY, "
+                         "dueno TEXT NOT NULL, creada TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+        self._db.commit()
+
+    @staticmethod
+    def _hash(usuario: str) -> str:
+        return hashlib.sha256(usuario.encode("utf-8")).hexdigest()
+
+    def registrar(self, conversacion_id: str, usuario: str) -> None:
+        with self._candado:
+            self._db.execute("INSERT INTO duenos (conversacion_id, dueno) VALUES (?, ?)",
+                             (conversacion_id, self._hash(usuario)))
+            self._db.commit()
+
+    def es_dueno(self, conversacion_id: str, usuario: str) -> bool:
+        with self._candado:
+            fila = self._db.execute("SELECT dueno FROM duenos WHERE conversacion_id = ?",
+                                    (conversacion_id,)).fetchone()
+        return fila is not None and hmac.compare_digest(fila[0], self._hash(usuario))
 
 
 def _lista_modelos_permitidos() -> list[str]:
@@ -215,8 +262,13 @@ def validar_modelo(modelo: str | None) -> str:
     return opcion
 
 
-def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
-    """Arma la aplicación. `agente`, `cliente` y `pedidos` permiten inyectar dobles/rutas en tests."""
+def crear_app(agente=None, cliente=None, pedidos=None, duenos: RegistroDuenos | None = None) -> FastAPI:
+    """Arma la aplicación. `agente`, `cliente`, `pedidos` y `duenos` permiten inyectar dobles en tests."""
+    if en_produccion() and not os.getenv("AGENTE_CLAVE"):
+        # Sin la clave, cualquiera que llegue al puerto podría usar el agente (y gastar la API).
+        raise RuntimeError("AGENTE_ENTORNO=produccion exige definir AGENTE_CLAVE.")
+    if duenos is None:
+        duenos = RegistroDuenos(os.getenv("AGENTE_DUENOS_DB", "duenos.db"))
     app = FastAPI(title="Asistente de compra Todo Computación", version="0.1.0",
                   description="Servicio del agente. Ver docs/GUIA_INTEGRACION.md.")
     ocupadas: set[str] = set()   # conversaciones con un turno en curso
@@ -231,15 +283,24 @@ def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
     def el_destino_pedidos():
         return pedidos or armado.PedidosLocales()
 
-    def _validar_conversacion_id(conversacion_id: str) -> str:
-        if not _PATRON_CONVERSACION.fullmatch(conversacion_id):
-            raise HTTPException(status_code=400, detail="Identificador de conversación inválido.")
-        return conversacion_id
-
     def verificar_clave(x_agente_clave: str | None = Header(default=None)) -> None:
         clave = os.getenv("AGENTE_CLAVE")
-        if clave and x_agente_clave != clave:
+        # compare_digest tarda lo mismo acierte o no: no deja adivinar la clave midiendo tiempos.
+        if clave and not hmac.compare_digest((x_agente_clave or "").encode(), clave.encode()):
             raise HTTPException(status_code=401, detail="Falta la cabecera X-Agente-Clave o es incorrecta.")
+
+    def usuario_de(x_usuario_tienda: str | None = Header(default=None, max_length=256)) -> str:
+        """El usuario de la tienda que manda el puente. En producción es obligatorio."""
+        usuario = (x_usuario_tienda or "").strip()
+        if not usuario and en_produccion():
+            raise HTTPException(status_code=401, detail="Falta la cabecera X-Usuario-Tienda.")
+        return usuario
+
+    def conversacion_propia(conversacion_id: str, usuario: str = Depends(usuario_de)) -> str:
+        """El id es válido, lo creó este servicio y es de este usuario; si no, 404."""
+        if not _PATRON_CONVERSACION.fullmatch(conversacion_id) or not duenos.es_dueno(conversacion_id, usuario):
+            raise HTTPException(status_code=404, detail=NO_ENCONTRADA)
+        return conversacion_id
 
     def config_de(conversacion_id: str) -> dict:
         return {"configurable": {"thread_id": conversacion_id}}
@@ -249,9 +310,13 @@ def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
         return {"estado": "ok"}
 
     @app.post("/chat", dependencies=[Depends(verificar_clave)])
-    def chat(pedido: PedidoChat) -> StreamingResponse:
+    def chat(pedido: PedidoChat, usuario: str = Depends(usuario_de)) -> StreamingResponse:
         opcion = validar_modelo(pedido.modelo)
-        conversacion_id = pedido.conversacion_id or uuid4().hex
+        if pedido.conversacion_id is None:
+            conversacion_id = uuid4().hex   # el id lo crea el servicio, nunca el cliente
+            duenos.registrar(conversacion_id, usuario)
+        else:
+            conversacion_id = conversacion_propia(pedido.conversacion_id, usuario)
         with candado:
             if conversacion_id in ocupadas:
                 raise HTTPException(status_code=409, detail="Esa conversación ya tiene una respuesta en curso.")
@@ -282,7 +347,7 @@ def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
                                  headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
     @app.get("/conversaciones/{conversacion_id}", dependencies=[Depends(verificar_clave)])
-    def conversacion(conversacion_id: str) -> dict:
+    def conversacion(conversacion_id: str = Depends(conversacion_propia)) -> dict:
         config = config_de(conversacion_id)
         turnos = [{"usuario": pregunta, "eventos": list(eventos_publicos(eventos))}
                   for pregunta, eventos in saved_turns(config, el_agente())]
@@ -291,8 +356,8 @@ def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
                 "armado": armado_publico(estado.get("configuracion"))}
 
     @app.get("/conversaciones/{conversacion_id}/armado/alternativas", dependencies=[Depends(verificar_clave)])
-    def alternativas_armado(conversacion_id: str, lugar: str = Query(min_length=1, max_length=32)) -> dict:
-        _validar_conversacion_id(conversacion_id)
+    def alternativas_armado(conversacion_id: str = Depends(conversacion_propia),
+                            lugar: str = Query(min_length=1, max_length=32)) -> dict:
         if lugar not in SLOTS:
             raise HTTPException(status_code=400, detail=f"Lugar inválido: {lugar}")
         ag = el_agente()
@@ -303,8 +368,7 @@ def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
         return {"lugar": lugar, "alternativas": [producto_publico(p) for p in opciones]}
 
     @app.post("/conversaciones/{conversacion_id}/armado/cambiar", dependencies=[Depends(verificar_clave)])
-    def cambiar_armado(conversacion_id: str, pedido: PedidoCambiar) -> dict:
-        _validar_conversacion_id(conversacion_id)
+    def cambiar_armado(pedido: PedidoCambiar, conversacion_id: str = Depends(conversacion_propia)) -> dict:
         with candado:
             if conversacion_id in ocupadas:
                 raise HTTPException(status_code=409, detail="Esa conversación ya tiene una respuesta en curso.")
@@ -328,8 +392,7 @@ def crear_app(agente=None, cliente=None, pedidos=None) -> FastAPI:
                 ocupadas.discard(conversacion_id)
 
     @app.post("/conversaciones/{conversacion_id}/armado/confirmar", dependencies=[Depends(verificar_clave)])
-    def confirmar_armado(conversacion_id: str) -> Response:
-        _validar_conversacion_id(conversacion_id)
+    def confirmar_armado(conversacion_id: str = Depends(conversacion_propia)) -> Response:
         with candado:
             if conversacion_id in ocupadas:
                 raise HTTPException(status_code=409, detail="Esa conversación ya tiene una respuesta en curso.")

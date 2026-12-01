@@ -133,6 +133,13 @@ export function useChatAgente(endpoint: string) {
     setRecuperando(true);
     try {
       const respuesta = await fetch(`${endpoint}/conversaciones/${encodeURIComponent(id)}`, { cache: "no-store" });
+      if (respuesta.status === 404) {
+        // Ya no existe o es de otro navegador: se olvida y el próximo mensaje empieza una nueva.
+        conversacion.current = null;
+        setConversacionId(null);
+        guardarConversacion(null);
+        return;
+      }
       if (!respuesta.ok) return;
       const guardada = (await respuesta.json()) as ConversacionGuardada;
       setArmadoGuardado((previo) => previo ?? guardada.armado ?? null);
@@ -184,9 +191,16 @@ export function useChatAgente(endpoint: string) {
               // respuesta no JSON
             }
           }
+          if (respuesta.status === 404) {
+            conversacion.current = null;
+            setConversacionId(null);
+            guardarConversacion(null);
+          }
           const aviso =
             detalle ??
-            (respuesta.status === 409
+            (respuesta.status === 404
+              ? "Esa conversación ya no está disponible. Volvé a escribir tu mensaje para empezar una nueva."
+              : respuesta.status === 409
               ? "Todavía estoy respondiendo el mensaje anterior. Esperá un momento."
               : "El asistente no está disponible en este momento. Probá de nuevo en un rato.");
           actualizarUltimo((turno) => ({ ...turno, items: [...turno.items, { tipo: "error", mensaje: aviso }] }));
