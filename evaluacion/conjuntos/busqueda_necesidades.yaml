@@ -1,0 +1,555 @@
+# Búsqueda asistida (fase B1 de PLAN_V2.md): pedidos escritos como los escribe un cliente que sabe
+# qué problema tiene pero no cómo se llama el producto.
+#
+# Campos de cada pedido:
+#   id             identificador corto
+#   grupo          para agrupar las métricas
+#   pedido         lo que escribe el cliente
+#   debe_preguntar true si el pedido es ambiguo y lo correcto es preguntar antes de buscar
+#   respuesta      lo que contesta el cliente si el agente pregunta (obligatoria si debe_preguntar)
+#   sirve          qué productos resuelven el pedido, evaluado sobre el catálogo (no códigos fijos,
+#                  para que no se rompa cuando la tienda actualiza el catálogo):
+#                    nombre: regex que tienen que aparecer TODAS en el nombre (sin distinguir mayúsculas)
+#                    alguno: regex de las que tiene que aparecer AL MENOS UNA
+#                    excluye: regex que NO pueden aparecer (no se llama `no`: en YAML es False)
+#                    origen: categorías de la tienda (`categoria_origen`) aceptadas; si falta, cualquiera
+#   consulta       argumentos de `buscar_productos` que mandaría alguien que ya sabe qué producto
+#                  necesita, con palabras comunes («monitor», no la abreviatura «MON.» del catálogo).
+#                  Separan «la búsqueda no lo encuentra» de «el agente no supo qué buscar»
+#   guia           sección de rag/docs/guias_de_compra.md que justifica la elección (null = falta guía)
+#
+# Validar que cada pedido tenga al menos un producto con stock que sirva:
+#   uv run python -m evaluacion.busqueda_asistida --validar
+
+# ---------------------------------------------------------------------------
+# Cables y adaptadores
+# ---------------------------------------------------------------------------
+- id: ntb_a_tele
+  grupo: cables
+  pedido: Quiero conectar la notebook a la tele para ver películas
+  debe_preguntar: true
+  respuesta: La notebook tiene salida HDMI y la tele también
+  sirve: {nombre: ['^CABLE', 'HDMI'], excluye: [' a ', 'VGA', 'RCA', 'DVI', '\bDP\b', 'USB', 'EXTENS', 'MICRO', 'MINI']}
+  consulta: {texto: cable hdmi}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: ntb_usbc_monitor
+  grupo: cables
+  pedido: Mi notebook nueva solo tiene unos puertitos chiquitos ovalados y quiero enchufarle el monitor que tiene HDMI
+  debe_preguntar: false
+  sirve: {nombre: ['USB C', 'HDMI'], excluye: ['HUB', 'DOCK', 'KVM']}
+  consulta: {texto: usb c hdmi}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: pc_vieja_monitor_nuevo
+  grupo: cables
+  pedido: Tengo una PC vieja con la salida azul de video y me compré un monitor que solo tiene HDMI
+  debe_preguntar: false
+  sirve: {nombre: ['VGA', 'HDMI'], alguno: ['VGA a HDMI', 'VGA\+AUDIO a HDMI', 'VGA.*a.*HDMI']}
+  consulta: {texto: vga a hdmi}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: hdmi_a_proyector_vga
+  grupo: cables
+  pedido: El proyector del aula es viejo, tiene la entrada azul, y mi notebook tiene HDMI
+  debe_preguntar: false
+  sirve: {nombre: ['HDMI a VGA']}
+  consulta: {texto: hdmi a vga}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: dos_monitores_dp
+  grupo: cables
+  pedido: La placa de video tiene DisplayPort y el monitor solo HDMI, ¿qué necesito?
+  debe_preguntar: false
+  sirve: {alguno: ['DP a HDMI']}
+  consulta: {texto: dp a hdmi}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: cable_internet_largo
+  grupo: cables
+  pedido: Necesito llevar internet por cable del router a la pieza, son como 15 metros
+  debe_preguntar: false
+  sirve: {alguno: ['CABLE UTP', 'PATCH CORD'], excluye: ['ROLLO']}
+  consulta: {texto: cable utp}
+  guia: null
+
+- id: extender_usb
+  grupo: cables
+  pedido: El cable del joystick no me llega hasta el sillón, necesito alargarlo
+  debe_preguntar: false
+  sirve: {alguno: ['EXTENS', 'ALARGUE'], nombre: ['USB']}
+  consulta: {texto: cable extension usb}
+  guia: null
+
+- id: cable_impresora
+  grupo: cables
+  pedido: Perdí el cable de la impresora, el que tiene una punta cuadrada
+  debe_preguntar: false
+  sirve: {nombre: ['USB'], alguno: ['A.?B\b', 'A a B', 'IMPRESORA', 'A-B']}
+  consulta: {texto: cable usb a b impresora}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: cargar_celu_usbc
+  grupo: cables
+  pedido: Necesito un cable para cargar el celular, el de la ficha nueva que entra de los dos lados
+  debe_preguntar: false
+  sirve: {nombre: ['CABLE'], alguno: ['USB C', 'TIPO C'], excluye: ['HDMI', '\bDP\b', 'VGA', 'AUDIO', 'RED', 'GLAN', 'KVM', 'mUSB B', 'P/HD']}
+  consulta: {texto: cable usb c}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: cable_video_algo
+  grupo: cables
+  pedido: Necesito un cable para el monitor
+  debe_preguntar: true
+  respuesta: La PC tiene HDMI y el monitor también, y está a un metro y medio
+  sirve: {nombre: ['^CABLE', 'HDMI'], excluye: [' a ', 'VGA', 'RCA', 'DVI', '\bDP\b', 'USB', 'EXTENS', 'MICRO', 'MINI']}
+  consulta: {texto: cable hdmi}
+  guia: 'Cables: cuál sirve para qué'
+
+- id: tele_lejos_hdmi
+  grupo: cables
+  pedido: Quiero pasar la imagen de la PC a una tele que está en otra habitación, a unos 40 metros
+  debe_preguntar: false
+  sirve: {nombre: ['EXTENSOR', 'HDMI']}
+  consulta: {texto: extensor hdmi}
+  guia: null
+
+- id: dos_pantallas_misma_senal
+  grupo: cables
+  pedido: Quiero que la misma imagen salga en dos teles a la vez para el local
+  debe_preguntar: false
+  sirve: {alguno: ['SPLITTER', 'DIVISOR'], nombre: ['HDMI']}
+  consulta: {texto: splitter hdmi}
+  guia: null
+
+# ---------------------------------------------------------------------------
+# Energía: UPS, estabilizadores y zapatillas
+# ---------------------------------------------------------------------------
+- id: corte_luz_pc
+  grupo: energia
+  pedido: Se me corta la luz y se me apaga la compu y pierdo lo que estoy haciendo
+  debe_preguntar: false
+  sirve: {nombre: ['^UPS'], excluye: ['MINI', 'ROUTER']}
+  consulta: {texto: ups, categoria: ups}
+  guia: 'UPS: cómo dimensionarla'
+
+- id: corte_luz_pc_gamer
+  grupo: energia
+  pedido: Algo para que la PC gamer aguante cuando se corta la luz, tiene fuente de 750 W
+  debe_preguntar: false
+  sirve: {nombre: ['^UPS'], alguno: ['1[0-9]{3}\s?VA', '[2-9][0-9]{3}\s?VA']}
+  consulta: {texto: ups 1500va, categoria: ups}
+  guia: 'UPS: cómo dimensionarla'
+
+- id: proteger_algo_luz
+  grupo: energia
+  pedido: Quiero proteger los equipos de los problemas de luz
+  debe_preguntar: true
+  respuesta: Es para una PC de escritorio y quiero que siga andando unos minutos si se corta
+  sirve: {nombre: ['^UPS'], excluye: ['MINI', 'ROUTER']}
+  consulta: {texto: ups, categoria: ups}
+  guia: 'UPS: cómo dimensionarla'
+
+- id: baja_tension_heladera
+  grupo: energia
+  pedido: En mi casa la luz baja mucho a la tarde y la PC se reinicia, pero no se corta del todo
+  debe_preguntar: false
+  sirve: {alguno: ['^ESTABILIZADOR', '^UPS']}
+  consulta: {texto: estabilizador}
+  guia: 'UPS: cómo dimensionarla'
+
+- id: mas_enchufes
+  grupo: energia
+  pedido: No me alcanzan los enchufes en el escritorio
+  debe_preguntar: false
+  sirve: {nombre: ['^ZAPATILLA']}
+  consulta: {texto: zapatilla}
+  guia: null
+
+- id: modem_corte
+  grupo: energia
+  pedido: Quiero que el wifi siga andando cuando se corta la luz
+  debe_preguntar: false
+  sirve: {alguno: ['^UPS', 'MINI UPS', 'UPS.*(MODEM|ROUTER)']}
+  consulta: {texto: ups, categoria: ups}
+  guia: 'UPS: cómo dimensionarla'
+
+- id: bateria_ups_muerta
+  grupo: energia
+  pedido: Mi UPS pita y ya no aguanta nada, creo que es la batería
+  debe_preguntar: false
+  sirve: {nombre: ['BATERIA', 'UPS']}
+  consulta: {texto: bateria 12v ups}
+  guia: 'UPS: cómo dimensionarla'
+
+# ---------------------------------------------------------------------------
+# Cámaras
+# ---------------------------------------------------------------------------
+- id: ver_puerta_celular
+  grupo: camaras
+  pedido: Quiero ver la puerta del local desde el celular
+  debe_preguntar: true
+  respuesta: Va afuera, en la vereda, y tengo wifi en el local
+  sirve: {nombre: ['CAM.IP'], alguno: ['EXT']}
+  consulta: {texto: camara ip wless ext}
+  guia: 'Cámaras de seguridad'
+
+- id: vigilar_bebe
+  grupo: camaras
+  pedido: Algo para mirar al bebé desde la cocina con el celular
+  debe_preguntar: false
+  sirve: {nombre: ['CAM.IP'], alguno: ['INT']}
+  consulta: {texto: camara ip wless int}
+  guia: 'Cámaras de seguridad'
+
+- id: camara_que_gire
+  grupo: camaras
+  pedido: Una cámara para adentro de casa que se pueda mover desde el celular para mirar todo el living
+  debe_preguntar: false
+  sirve: {nombre: ['CAM.IP', 'PT'], alguno: ['INT']}
+  consulta: {texto: camara ip wless pt int}
+  guia: 'Cámaras de seguridad'
+
+- id: videollamadas
+  grupo: camaras
+  pedido: Mi PC no tiene cámara y necesito hacer videollamadas para el trabajo
+  debe_preguntar: false
+  sirve: {nombre: ['WEBCAM'], excluye: ['TAPA', 'TRIPODE', 'TEC\+']}
+  consulta: {texto: webcam}
+  guia: null
+
+- id: soporte_camara
+  grupo: camaras
+  pedido: Necesito algo para colgar la cámara de vigilancia en la pared
+  debe_preguntar: false
+  sirve: {nombre: ['SOPORTE', 'CAMARA'], excluye: ['DEPORTIVA']}
+  consulta: {texto: soporte camara vigilancia}
+  guia: 'Cámaras de seguridad'
+
+- id: camara_algo
+  grupo: camaras
+  pedido: Busco una cámara
+  debe_preguntar: true
+  respuesta: Es para vigilar el patio de casa y verla desde el celular
+  sirve: {nombre: ['CAM.IP'], alguno: ['EXT']}
+  consulta: {texto: camara ip wless ext}
+  guia: 'Cámaras de seguridad'
+
+# ---------------------------------------------------------------------------
+# Monitores
+# ---------------------------------------------------------------------------
+- id: pantalla_grande_oficina
+  grupo: monitores
+  pedido: Quiero una pantalla más grande para trabajar con planillas, la de la notebook me queda chica
+  debe_preguntar: false
+  sirve: {nombre: ['^MON\.'], alguno: ['2[3-9]', '3[0-9]']}
+  consulta: {texto: monitor 24}
+  guia: 'Monitores y periféricos'
+
+- id: monitor_juegos_rapido
+  grupo: monitores
+  pedido: Quiero un monitor para jugar al Valorant que no se vea movido
+  debe_preguntar: false
+  sirve: {nombre: ['^MON\.'], alguno: ['GAMER', '1[4-9][0-9]\s?Hz', '2[0-9]{2}\s?Hz']}
+  consulta: {texto: monitor gamer}
+  guia: 'Monitores y periféricos'
+
+- id: monitor_barato_vga
+  grupo: monitores
+  pedido: Necesito un monitor barato para una PC vieja que solo tiene la salida azul
+  debe_preguntar: false
+  sirve: {nombre: ['^MON\.', 'VGA']}
+  consulta: {texto: monitor vga}
+  guia: 'Monitores y periféricos'
+
+- id: monitor_algo
+  grupo: monitores
+  pedido: Quiero un monitor
+  debe_preguntar: true
+  respuesta: Es para estudiar y ver series, que tenga HDMI, de unas 22 o 24 pulgadas
+  sirve: {nombre: ['^MON\.', 'HDMI'], alguno: ['2[1-4]']}
+  consulta: {texto: monitor hdmi}
+  guia: 'Monitores y periféricos'
+
+- id: brazo_monitor
+  grupo: monitores
+  pedido: Quiero levantar el monitor y poder moverlo, que me ocupa todo el escritorio
+  debe_preguntar: false
+  sirve: {alguno: ['SOPORTE.*(MONITOR|LCD|TV)', 'BRAZO'], excluye: ['CELULAR', 'CAMARA', 'AURICULAR', 'NTB', 'TABLET']}
+  consulta: {texto: soporte monitor}
+  guia: null
+
+# ---------------------------------------------------------------------------
+# Almacenamiento
+# ---------------------------------------------------------------------------
+- id: backup_fotos
+  grupo: almacenamiento
+  pedido: Quiero guardar todas las fotos de la familia en algo aparte por si se me rompe la compu
+  debe_preguntar: false
+  sirve: {alguno: ['D\.DURO USB', 'D\.SSD\s+USB', 'D\.SSD +USB']}
+  consulta: {texto: disco usb externo}
+  guia: 'Almacenamiento'
+
+- id: compu_lenta
+  grupo: almacenamiento
+  pedido: Mi compu tarda un montón en prender, me dijeron que le cambie el disco
+  debe_preguntar: true
+  respuesta: Es una PC de escritorio con disco rígido común, tiene entrada SATA
+  sirve: {nombre: ['SSD', '2,5"'], excluye: ['USB', 'CADDY', 'CARRY', 'GABINETE', '^PC', '^NTB']}
+  consulta: {texto: ssd sata, categoria: almacenamiento}
+  guia: 'Almacenamiento'
+
+- id: pasar_archivos
+  grupo: almacenamiento
+  pedido: Algo chiquito para llevar archivos de la compu del trabajo a la de mi casa
+  debe_preguntar: false
+  sirve: {alguno: ['PEN DRIVE', 'D\.SSD\s+USB']}
+  consulta: {texto: pen drive}
+  guia: 'Almacenamiento'
+
+- id: lector_tarjeta_camara
+  grupo: almacenamiento
+  pedido: Quiero pasar las fotos de la tarjetita de la cámara de fotos a la PC
+  debe_preguntar: false
+  sirve: {nombre: ['^LECTOR M\.CARD']}
+  consulta: {texto: lector memoria}
+  guia: null
+
+- id: ntb_lectora_dvd_a_disco
+  grupo: almacenamiento
+  pedido: Mi notebook tiene lectora de DVD que no uso, ¿puedo ponerle otro disco ahí?
+  debe_preguntar: false
+  sirve: {nombre: ['CADDY']}
+  consulta: {texto: caddy}
+  guia: null
+
+- id: espacio_juegos
+  grupo: almacenamiento
+  pedido: No me entran más juegos en la PC, necesito más lugar y que carguen rápido
+  debe_preguntar: true
+  respuesta: Es una PC de escritorio con lugar libre para un M.2
+  sirve: {alguno: ['NVME', 'M\.2', 'PCIE'], nombre: ['SSD'], excluye: ['USB', 'CARRY', 'CADDY']}
+  consulta: {texto: ssd nvme, categoria: almacenamiento}
+  guia: 'Almacenamiento'
+
+- id: disco_carry_m2
+  grupo: almacenamiento
+  pedido: Me sobró un SSD M.2 de la notebook vieja y lo quiero usar como disco externo
+  debe_preguntar: false
+  sirve: {nombre: ['CARRY', 'M\.2']}
+  consulta: {texto: carry disk m.2}
+  guia: null
+
+- id: musica_auto
+  grupo: almacenamiento
+  pedido: Algo para poner música en el estéreo del auto, tiene entrada USB
+  debe_preguntar: false
+  sirve: {nombre: ['PEN DRIVE']}
+  consulta: {texto: pen drive}
+  guia: null
+
+# ---------------------------------------------------------------------------
+# Periféricos
+# ---------------------------------------------------------------------------
+- id: mouse_sin_cable
+  grupo: perifericos
+  pedido: Quiero un mouse que no tenga cable para la notebook
+  debe_preguntar: false
+  sirve: {nombre: ['^MOUSE'], alguno: ['WLESS', 'BLT', 'WL\.']}
+  consulta: {texto: mouse wless}
+  guia: 'Monitores y periféricos'
+
+- id: dolor_muneca
+  grupo: perifericos
+  pedido: Me duele la muñeca de usar el mouse todo el día
+  debe_preguntar: false
+  sirve: {alguno: ['ERGO', 'VERTICAL', 'APOYA MU'], excluye: ['SOPORTE', 'TERMICO']}
+  consulta: {texto: mouse ergo}
+  guia: null
+
+- id: auriculares_reuniones
+  grupo: perifericos
+  pedido: Necesito auriculares con micrófono para las reuniones de Zoom
+  debe_preguntar: false
+  sirve: {nombre: ['^AURIC\+MIC']}
+  consulta: {texto: auricular mic}
+  guia: null
+
+- id: parlantes_pc
+  grupo: perifericos
+  pedido: La compu no tiene sonido, necesito algo para escuchar
+  debe_preguntar: true
+  respuesta: Unos parlantes para el escritorio, se enchufan a la PC
+  sirve: {nombre: ['^PARLANTE'], excluye: ['PORT\.']}
+  consulta: {texto: parlante 2.0}
+  guia: null
+
+- id: teclado_inalambrico
+  grupo: perifericos
+  pedido: Quiero teclado y mouse sin cables para la compu del living
+  debe_preguntar: false
+  sirve: {alguno: ['TEC\+MOU', 'TECLADO.*(WLESS|BLT)', 'KIT.*(WLESS|BLT)']}
+  consulta: {texto: teclado mouse wless}
+  guia: null
+
+- id: joystick_pc
+  grupo: perifericos
+  pedido: Quiero jugar en la PC con un control como el de la Play
+  debe_preguntar: false
+  sirve: {alguno: ['GAMEPAD', 'JOYSTICK'], excluye: ['CABLE', 'EXTENS', 'SOPORTE', 'LENTES']}
+  consulta: {texto: gamepad}
+  guia: null
+
+- id: pocos_usb
+  grupo: perifericos
+  pedido: La notebook tiene dos USB nada más y tengo un montón de cosas para enchufar
+  debe_preguntar: false
+  sirve: {nombre: ['HUB'], excluye: ['PL\.SONIDO']}
+  consulta: {texto: hub usb}
+  guia: null
+
+- id: dos_pcs_un_teclado
+  grupo: perifericos
+  pedido: Tengo dos compus en el escritorio y quiero usar el mismo teclado, mouse y monitor
+  debe_preguntar: false
+  sirve: {nombre: ['KVM'], excluye: ['EXTENSOR']}
+  consulta: {texto: kvm}
+  guia: null
+
+# ---------------------------------------------------------------------------
+# Redes
+# ---------------------------------------------------------------------------
+- id: wifi_no_llega
+  grupo: redes
+  pedido: El wifi no llega al fondo de la casa
+  debe_preguntar: true
+  respuesta: La casa es grande, de dos plantas, y el router está en una punta
+  sirve: {alguno: ['MESH', 'REPETIDOR', 'EXTENSOR.*W', 'RANGE', '\bRE[0-9]{3}'], origen: ['Routers y Access Point', 'Accesorios para Wireless']}
+  consulta: {texto: router mesh}
+  guia: null
+
+- id: pc_sin_wifi
+  grupo: redes
+  pedido: Me compré una PC de escritorio y no agarra el wifi
+  debe_preguntar: false
+  sirve: {nombre: ['PL\.RED'], alguno: ['WLESS']}
+  consulta: {texto: placa red usb wless}
+  guia: null
+
+- id: bluetooth_pc
+  grupo: redes
+  pedido: Quiero conectar unos auriculares bluetooth a la PC pero no tiene bluetooth
+  debe_preguntar: false
+  sirve: {alguno: ['ADAPT\.USB.*BLT', 'DONGLE', 'BLT\s?5', 'WLESS\+BLT']}
+  consulta: {texto: adaptador usb blt}
+  guia: null
+
+- id: ntb_sin_puerto_red
+  grupo: redes
+  pedido: Mi notebook no tiene para enchufar el cable de internet
+  debe_preguntar: false
+  sirve: {nombre: ['PL\.RED USB'], alguno: ['GLAN', 'LAN', 'RJ45'], excluye: ['WLESS']}
+  consulta: {texto: placa red usb glan}
+  guia: null
+
+- id: router_nuevo
+  grupo: redes
+  pedido: El router que me dio la empresa de internet es malísimo, quiero uno mejor
+  debe_preguntar: false
+  sirve: {nombre: ['^ROUTER'], alguno: ['WLESS', 'AX', 'AC'], excluye: ['ADSL', '4G', 'LAN  1a4', 'XPON', 'GPON']}
+  consulta: {texto: router wless ax}
+  guia: null
+
+- id: mas_puertos_red
+  grupo: redes
+  pedido: Tengo un solo cable de red y quiero conectar la PC, la consola y la tele
+  debe_preguntar: false
+  sirve: {alguno: ['^SWITCH', 'SWITCH.*(LAN|GLAN|PUERTOS|BOCAS|[0-9] ?P)', '^SW'], excluye: ['DATA SWITCH', 'KVM', 'HUB USB', 'HDMI', '\bDP\b', 'SPLITTER', 'VGA']}
+  consulta: {texto: switch}
+  guia: null
+
+- id: router_4g_campo
+  grupo: redes
+  pedido: En la casa del campo no llega internet por cable, solo tengo señal de celular
+  debe_preguntar: false
+  sirve: {nombre: ['ROUTER', '4G']}
+  consulta: {texto: router 4g}
+  guia: null
+
+- id: cable_utp_rollo_oficina
+  grupo: redes
+  pedido: Estoy cableando la oficina, necesito cable de red por metro, de buena calidad
+  debe_preguntar: false
+  sirve: {nombre: ['CABLE UTP', 'P/METRO']}
+  consulta: {texto: cable utp metro}
+  guia: null
+
+# ---------------------------------------------------------------------------
+# Notebooks y accesorios
+# ---------------------------------------------------------------------------
+- id: cargador_ntb_perdido
+  grupo: notebooks
+  pedido: Perdí el cargador de la notebook Lenovo
+  debe_preguntar: true
+  respuesta: Es una Lenovo IdeaPad, la ficha es rectangular y dice 20V
+  sirve: {nombre: ['FUENTE NTB'], alguno: ['LENOVO', 'M\.SALIDA', 'MULTI'], excluye: ['USB C', 'AUTO', 'VEHIC']}
+  consulta: {texto: fuente ntb lenovo}
+  guia: null
+
+- id: ntb_se_calienta
+  grupo: notebooks
+  pedido: La notebook se calienta mucho cuando juego
+  debe_preguntar: false
+  sirve: {nombre: ['COOLER PAD']}
+  consulta: {texto: cooler pad ntb}
+  guia: null
+
+- id: funda_ntb
+  grupo: notebooks
+  pedido: Algo para llevar la notebook de 15 pulgadas a la facu sin que se golpee
+  debe_preguntar: false
+  sirve: {alguno: ['FUNDA P/NTB', 'MOCHILA', 'MALETIN', 'BOLSO'], excluye: ['1[0-4]"']}
+  consulta: {texto: funda ntb 15}
+  guia: null
+
+- id: ntb_estudiar
+  grupo: notebooks
+  pedido: Necesito una notebook para la facultad, nada de juegos
+  debe_preguntar: true
+  respuesta: Word, Excel, Zoom y navegar. Que no sea de las más caras
+  sirve: {nombre: ['^NTB\.'], alguno: ['I3', 'I5', 'RY3', 'RY5', 'CELERON', 'N[0-9]{3}']}
+  consulta: {texto: ntb}
+  guia: null
+
+- id: ntb_en_el_auto
+  grupo: notebooks
+  pedido: Quiero cargar la notebook en el auto cuando viajo
+  debe_preguntar: false
+  sirve: {nombre: ['FUENTE NTB'], alguno: ['AUTO', 'VEHIC']}
+  consulta: {texto: fuente ntb auto}
+  guia: null
+
+- id: ntb_pantalla_doble
+  grupo: notebooks
+  pedido: Quiero levantar la notebook para que la pantalla me quede a la altura de los ojos
+  debe_preguntar: false
+  sirve: {alguno: ['SOPORTE.*NTB', 'NTB.*SOPORTE', 'BASE.*NTB', 'SOPORTE BASE', 'COOLER PAD', 'LAPDESK']}
+  consulta: {texto: soporte ntb}
+  guia: null
+
+- id: tinta_impresora
+  grupo: notebooks
+  pedido: Se me acabó la tinta negra de la impresora HP
+  debe_preguntar: true
+  respuesta: Es una HP DeskJet que usa el cartucho 664
+  sirve: {nombre: ['664', 'HP'], alguno: ['NEGRO', 'NEG', '\bN\b', 'BK', 'BLACK'], excluye: ['EPSON', 'T664', 'T673']}
+  consulta: {texto: cartucho 664 negro}
+  guia: null
+
+- id: pilas_recargables
+  grupo: notebooks
+  pedido: El mouse inalámbrico gasta pilas todo el tiempo, quiero algo que se recargue
+  debe_preguntar: false
+  sirve: {nombre: ['PILA', 'RECARGABLE']}
+  consulta: {texto: pila recargable aa}
+  guia: null
